@@ -6,11 +6,11 @@
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/joegaudet/veneer.git",
+    "url": "git+https://github.com/ember-workbench/veneer.git",
     "directory": "packages/fastify"
   },
   "homepage": "https://ember-workbench.dev/veneer/",
-  "bugs": "https://github.com/joegaudet/veneer/issues",
+  "bugs": "https://github.com/ember-workbench/veneer/issues",
   "keywords": [
     "ember",
     "ssr",

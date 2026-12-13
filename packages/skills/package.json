@@ -13,11 +13,11 @@
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/joegaudet/veneer.git",
+    "url": "git+https://github.com/ember-workbench/veneer.git",
     "directory": "packages/skills"
   },
   "homepage": "https://joegaudet.com/veneer/",
-  "bugs": "https://github.com/joegaudet/veneer/issues",
+  "bugs": "https://github.com/ember-workbench/veneer/issues",
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {

@@ -168,4 +168,4 @@ The tests use Fastify 5.12.8 on Node 24.11.1. The tests do not use a real port.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

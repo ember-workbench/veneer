@@ -92,7 +92,7 @@ export function rewriteManifest(manifest, { version, patches }) {
     description: `ember-source ${manifest.version} with the Veneer patches: ${patches.map(patch => patch.name).join(', ')}.`,
     repository: {
       type: 'git',
-      url: 'git+https://github.com/joegaudet/veneer.git',
+      url: 'git+https://github.com/ember-workbench/veneer.git',
       directory: 'ember-source',
     },
     homepage: 'https://ember-workbench.dev/veneer/',
