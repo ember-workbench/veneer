@@ -589,4 +589,4 @@ first request (with the boot) is 32 ms. The heap is 16 MB.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

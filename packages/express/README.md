@@ -172,4 +172,4 @@ The tests use Express 5.3.0 on Node 24.11.1. Express 4 is not tested.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

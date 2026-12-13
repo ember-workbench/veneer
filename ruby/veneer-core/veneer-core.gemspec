@@ -20,8 +20,8 @@ Gem::Specification.new do |spec|
 
   spec.metadata = {
     "homepage_uri" => spec.homepage,
-    "source_code_uri" => "https://github.com/joegaudet/veneer/tree/main/ruby/veneer-core",
-    "bug_tracker_uri" => "https://github.com/joegaudet/veneer/issues",
+    "source_code_uri" => "https://github.com/ember-workbench/veneer/tree/main/ruby/veneer-core",
+    "bug_tracker_uri" => "https://github.com/ember-workbench/veneer/issues",
     "rubygems_mfa_required" => "true"
   }
 

@@ -24,7 +24,7 @@ test = ["pytest>=8", "pytest-django>=4.8", "ruff>=0.6"]
 
 [project.urls]
 Homepage = "https://ember-workbench.dev/veneer/"
-Source = "https://github.com/joegaudet/veneer"
+Source = "https://github.com/ember-workbench/veneer"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/veneer_django"]
