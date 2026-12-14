@@ -292,4 +292,4 @@ Ember and a test with the package, in [tests/quirks.test.ts](tests/quirks.test.t
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

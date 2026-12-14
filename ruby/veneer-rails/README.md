@@ -33,7 +33,7 @@ finds the two gemspecs of the monorepo, so Bundler gets the core gem `veneer-cor
 source:
 
 ```ruby
-gem "veneer-rails", git: "https://github.com/joegaudet/veneer.git", glob: "ruby/*/*.gemspec"
+gem "veneer-rails", git: "https://github.com/ember-workbench/veneer.git", glob: "ruby/*/*.gemspec"
 ```
 
 Then run `bundle install`.
