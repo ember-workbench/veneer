@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "veneer-core"
-version = "0.0.0"
+version = "0.1.0"
 description = "The Python core of Veneer: the client of the render sidecar, the state script, islands, and WSGI and ASGI helpers."
 readme = "README.md"
 license = "MIT"

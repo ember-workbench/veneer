@@ -175,3 +175,132 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # PyPI. The versions of the Python packages are not tied to the tag: this job builds each
+  # package, and keeps only the versions that PyPI does not have. With nothing new, the
+  # publish job does not run. This job has no publish rights.
+  pypi-build:
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.new.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.11.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'build==1.6.1'
+      - name: Build the sdists and the wheels
+        run: |
+          set -euo pipefail
+          python -m build --outdir "$GITHUB_WORKSPACE/dist/pypi" python/veneer-core
+          python -m build --outdir "$GITHUB_WORKSPACE/dist/pypi" python/veneer-django
+          python -m build --outdir "$GITHUB_WORKSPACE/dist/pypi" python/veneer-fastapi
+      - name: Keep only the versions that PyPI does not have
+        id: new
+        run: node scripts/release-kit/unpublished.mjs pypi dist/pypi
+      - if: steps.new.outputs.publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi
+          path: dist/pypi
+          if-no-files-found: error
+
+  # Only this job can publish to PyPI: it has the OIDC token, in the release environment. The
+  # trusted publisher of each project on PyPI names this repository, release.yml and the
+  # environment `release`. The action attests each file.
+  pypi:
+    needs: pypi-build
+    if: needs.pypi-build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          skip-existing: true
+
+  # RubyGems. As for PyPI: build each gem, and keep only the versions that RubyGems.org does
+  # not have. This job has no publish rights.
+  rubygems-build:
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.new.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.11.1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '3.4'
+          rubygems: latest
+      - name: Build the gems
+        run: |
+          set -euo pipefail
+          mkdir -p dist/gems
+          (cd ruby/veneer-core && gem build veneer-core.gemspec && mv veneer-core-*.gem "$GITHUB_WORKSPACE/dist/gems/")
+          (cd ruby/veneer-rails && gem build veneer-rails.gemspec && mv veneer-rails-*.gem "$GITHUB_WORKSPACE/dist/gems/")
+      - name: Keep only the versions that RubyGems.org does not have
+        id: new
+        run: node scripts/release-kit/unpublished.mjs rubygems dist/gems
+      - if: steps.new.outputs.publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gems
+          path: dist/gems
+          if-no-files-found: error
+
+  # Only this job can publish to RubyGems.org: it has the OIDC token, in the release
+  # environment. The trusted publisher of each gem names this repository, release.yml and the
+  # environment `release`. Each gem is signed with Sigstore, and the push carries the
+  # attestation, as rubygems/release-gem does. That action runs `rake release`, which also
+  # pushes a git tag, so this job pushes with `gem push` instead.
+  rubygems:
+    needs: rubygems-build
+    if: needs.rubygems-build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gems
+          path: dist/gems
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '3.4'
+          rubygems: latest
+      - name: Get a short-lived RubyGems.org key through OIDC
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          # The account that owns a new gem (rubygemsOwner of release-kit.json). RubyGems.org
+          # creates a gem through a pending trusted publisher only with it. The key still
+          # pushes the gems that exist.
+          owner: '257293'
+      - name: Sign and push each gem
+        run: |
+          set -euo pipefail
+          for gem in dist/gems/*.gem; do
+            gem exec sigstore-cli:0.2.3 sign "$gem" --bundle "$gem.sigstore.json"
+            gem push "$gem" --attestation "$gem.sigstore.json"
+          done

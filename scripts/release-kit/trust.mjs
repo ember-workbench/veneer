@@ -107,6 +107,10 @@ export function registryForms(config, { pypi = new Map(), rubygems = new Map() }
         : `RubyGems ${name}: not on RubyGems.org. Add a pending trusted publisher at https://rubygems.org/profile/oidc/pending_trusted_publishers`,
       `  ${exists ? '' : `Gem name: ${name}   `}Repository owner: ${owner}   Repository name: ${repo}   Workflow filename: ${WORKFLOW}   Environment: ${ENVIRONMENT}`,
     )
+    if (!exists && !config.rubygemsOwner)
+      lines.push(
+        '  release-kit.json needs "rubygemsOwner": the ID of your account. RubyGems.org creates a new gem only for the owner that the workflow names.',
+      )
   }
   return lines
 }

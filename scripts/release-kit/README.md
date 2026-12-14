@@ -26,6 +26,38 @@ checks the secrets. Rules 1 and 3 are not visible from outside: `npm trust list 
 the trust of a package. While the `NPM_TOKEN` secret of `token.mjs` is there, rule 4 fails, and
 the audit says so.
 
+## An app with no npm package
+
+A repo with no public npm package, such as an Electron and PWA app, uses the `app` key and no
+`npm` key:
+
+```json
+{
+  "repo": "joegaudet/kiln",
+  "app": {
+    "version": "app/package.json",
+    "build": "pnpm package:desktop",
+    "artifacts": "desktop/out/make/**/*",
+    "os": ["macos-latest"]
+  }
+}
+```
+
+The `v*` tag must be on `main` and must be `v` and the `version` of `app.version`. Another tag
+does not release. The `app` job builds on each `os`, attests each file, and attaches the files
+to the GitHub release. The job runs in the `release` environment. The template gives no secret
+to the build step: to sign the app, add the signing secrets to that environment and to the
+template.
+
+## When is an app done
+
+An app is done when both are true:
+
+1. Each file of the release has a build provenance attestation. Verify a file with
+   `gh attestation verify <file> --repo <owner/name>`.
+2. No token is stored. The only secrets are the signing secrets of the app, and they are in the
+   protected `release` environment.
+
 ## The files
 
 | File                    | What it does                                                                                                                |
@@ -62,14 +94,21 @@ in `_tests/`.
 | ---------------- | -------------- | ---------------------------------------------------------------------------------------------------- |
 | `repo`           | (required)     | `owner/name` on GitHub. The trusted publishers name it.                                              |
 | `node`           | `"24"`         | The Node version of the jobs.                                                                        |
+| `npm`            | none           | The npm packages. A repo needs `npm`, `app` or both. With no `npm`, release.yml has no npm job.      |
 | `npm.packages`   | (required)     | The folder of the npm packages, and `/*`. Each folder with a public `package.json` publishes.        |
 | `npm.tag`        | `"fixed"`      | The `v*` tag must be the version of each public package. Only `fixed` is supported.                  |
 | `npm.build`      | `"pnpm build"` | The build before the publish.                                                                        |
 | `npm.legalFiles` | none           | The files that each tarball must have, such as the licence and the notices of ported code.           |
-| `pages`          | `false`        | After the npm publish, start `pages.yml` on `main`.                                                  |
+| `pages`          | `false`        | After the npm publish, start `pages.yml` on `main`. With no `npm`, it starts after the app job.      |
 | `prebuild`       | none           | A command that runs before the PyPI and RubyGems builds, after `pnpm install`.                       |
 | `pypi`           | none           | The Python packages: the folder with `pyproject.toml`, and the PyPI name.                            |
 | `rubygems`       | none           | The gems: the folder, the gem name, and `gemspec` when the file is not `<name>.gemspec`.             |
+| `app`            | none           | An app with files for the GitHub release, and no npm package. See "An app with no npm package".     |
+| `app.version`    | (required)     | The `package.json` of the app. The `v*` tag must be `v` and its `version`.                           |
+| `app.build`      | (required)     | The command that builds the app files, after `pnpm install`.                                         |
+| `app.artifacts`  | (required)     | A glob of the files to attach to the GitHub release, such as `desktop/out/make/**/*`.               |
+| `app.os`         | `["ubuntu-latest"]` | The runners of the app job. The job runs once on each.                                          |
+| `rubygemsOwner`  | none           | The ID of the RubyGems.org account that owns a new gem. A new gem cannot publish without it.         |
 
 The versions of the Python packages and the gems are not tied to the `v*` tag. A release builds
 them, and publishes only a version that the registry does not have. With nothing new, the
@@ -125,6 +164,12 @@ you push the release tag. A package can have up to 10 trusted publishers. See th
 
 For PyPI and RubyGems.org, the script prints the values to fill in on each site. A name that is
 not published yet gets a pending publisher. The environment is `release`.
+
+RubyGems.org creates a gem through a pending publisher only when the workflow names the account
+that owns it. Put the ID of your account in `rubygemsOwner`, then run `release-kit.mjs`. The ID is
+on the page of your pending trusted publishers. It is also in
+`https://rubygems.org/api/v1/gems/<a gem of yours>/owners.json`. Use the ID, not the handle: a
+handle can change. The key of the release still pushes the gems that exist.
 
 ## Claim a new npm name
 

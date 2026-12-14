@@ -1,0 +1,103 @@
+{
+  "tool": "veneer",
+  "name": "Veneer",
+  "repo": "https://github.com/ember-workbench/veneer",
+  "branch": "main",
+  "accent": [
+    "#854d0e",
+    "#fde047"
+  ],
+  "shelves": [
+    {
+      "label": "Ruby and Python",
+      "entries": [
+        {
+          "host": "rails",
+          "package": "veneer-rails",
+          "registry": "rubygems",
+          "version": null,
+          "path": "ruby/veneer-rails",
+          "install": "bundle add veneer-rails",
+          "note": "A Rails controller sends the data of a page to the render sidecar as props. The gem writes the HTML and the state into a Rails layout."
+        },
+        {
+          "host": "django",
+          "package": "veneer-django",
+          "registry": "pypi",
+          "version": null,
+          "path": "python/veneer-django",
+          "install": "pip install veneer-django",
+          "note": "A Django view sends the data of a page to the render sidecar as props, and sends the HTML to the browser with the props in a state script."
+        },
+        {
+          "host": "fastapi",
+          "package": "veneer-fastapi",
+          "registry": "pypi",
+          "version": null,
+          "path": "python/veneer-fastapi",
+          "install": "pip install veneer-fastapi",
+          "note": "A FastAPI route sends the data of a page to the render sidecar as props, and sends the HTML to the browser with the props in a state script."
+        }
+      ]
+    },
+    {
+      "label": "Node",
+      "entries": [
+        {
+          "host": "express",
+          "package": "@veneer-ts/express",
+          "registry": "npm",
+          "version": null,
+          "path": "packages/express",
+          "install": "pnpm add @veneer-ts/express",
+          "note": "Render an Ember page or an island in an Express route."
+        },
+        {
+          "host": "fastify",
+          "package": "@veneer-ts/fastify",
+          "registry": "npm",
+          "version": null,
+          "path": "packages/fastify",
+          "install": "pnpm add @veneer-ts/fastify",
+          "note": "Render an Ember page or an island in a Fastify route."
+        },
+        {
+          "host": "hono",
+          "package": "@veneer-ts/hono",
+          "registry": "npm",
+          "version": null,
+          "path": "packages/hono",
+          "install": "pnpm add @veneer-ts/hono",
+          "note": "Render an Ember page or an island in a Hono route, with Web Request and Response."
+        },
+        {
+          "host": "nestjs",
+          "package": "@veneer-ts/nestjs",
+          "registry": "npm",
+          "version": null,
+          "path": "packages/nestjs",
+          "install": "pnpm add @veneer-ts/nestjs",
+          "note": "A module and a service that render an Ember page or an island."
+        },
+        {
+          "host": "nextjs",
+          "package": "@veneer-ts/next",
+          "registry": "npm",
+          "version": null,
+          "path": "packages/next",
+          "install": "pnpm add @veneer-ts/next",
+          "note": "Route handlers that render an Ember page or an island, with Web Request and Response."
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "type": "html",
+      "root": "docs/site",
+      "pages": [
+        "index.html"
+      ]
+    }
+  ]
+}

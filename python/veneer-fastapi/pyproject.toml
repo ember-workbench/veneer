@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "veneer-fastapi"
-version = "0.0.0"
+version = "0.1.0"
 description = "The FastAPI adapter of Veneer: render an Ember app on the server with the Veneer render sidecar."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Joe Gaudet" }]
 requires-python = ">=3.10"
-dependencies = ["fastapi>=0.115", "jinja2>=3.1", "veneer-core[async,functions]==0.0.0"]
+dependencies = ["fastapi>=0.115", "jinja2>=3.1", "veneer-core[async,functions]==0.1.0"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Framework :: FastAPI",

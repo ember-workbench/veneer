@@ -48,9 +48,10 @@ const REPLACED = ['scripts/publish.mjs', 'scripts/publish-plan.mjs', 'scripts/pu
 
 /**
  * The template with the settings filled in. The template has three forms of marker:
- *   @@key@@                   a value: node, build, prebuild, packagesDir, repo
- *   # kit:if <flag> ... # kit:end      the lines only when the flag is set: pages, prebuild,
- *                                      pypi, rubygems
+ *   @@key@@                   a value: node, build, prebuild, packagesDir, repo, appVersion,
+ *                             appBuild, appArtifacts, appOs, pagesNeeds, rubygemsOwner
+ *   # kit:if <flag> ... # kit:end      the lines only when the flag is set: npm, app, pages,
+ *                                      prebuild, pypi, rubygems, rubygemsOwner
  *   # kit:each <list> ... # kit:end    the lines once for each entry of pypi or rubygems, with
  *                                      @@dir@@, @@name@@ and @@gemspec@@ of the entry
  */
@@ -58,15 +59,25 @@ export function render(template, config) {
   const values = {
     repo: config.repo,
     node: config.node,
-    build: config.npm.build,
+    build: config.npm?.build ?? '',
     prebuild: config.prebuild ?? '',
-    packagesDir: config.npm.packagesDir,
+    packagesDir: config.npm?.packagesDir ?? '',
+    appVersion: config.app?.version ?? '',
+    appBuild: config.app?.build ?? '',
+    appArtifacts: config.app?.artifacts ?? '',
+    appOs: JSON.stringify(config.app?.os ?? []),
+    // The pages job runs after the npm job, or after the app job in a repo with no npm.
+    pagesNeeds: config.npm ? 'npm' : 'app',
+    rubygemsOwner: config.rubygemsOwner ?? '',
   }
   const flags = {
+    npm: Boolean(config.npm),
+    app: Boolean(config.app),
     pages: config.pages,
     prebuild: Boolean(config.prebuild),
     pypi: config.pypi.length > 0,
     rubygems: config.rubygems.length > 0,
+    rubygemsOwner: Boolean(config.rubygemsOwner),
   }
   const lists = { pypi: config.pypi, rubygems: config.rubygems }
 

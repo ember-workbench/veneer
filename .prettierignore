@@ -13,6 +13,11 @@ scripts/release-kit/
 scripts/workbench-footer/
 .github/workflows/release.yml
 docs/site/workbench-footer.css
+# The Workbench "Works on" kit: a copy, its settings (--registries writes them) and its copies.
+scripts/workbench-works-on/
+workbench-works-on.json
+docs/site/workbench-works-on.css
+docs/site/workbench-works-on.js
 docs/site/docs/
 
 # The local environments of the host adapters (not in git).

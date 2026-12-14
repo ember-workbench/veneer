@@ -1,6 +1,35 @@
 {
-  "repo": "joegaudet/veneer",
+  "repo": "ember-workbench/veneer",
   "node": "24.11.1",
-  "npm": { "packages": "packages/*", "tag": "fixed", "legalFiles": ["LICENSE"] },
-  "pages": true
+  "npm": {
+    "packages": "packages/*",
+    "tag": "fixed",
+    "legalFiles": ["LICENSE"]
+  },
+  "pages": true,
+  "pypi": [
+    {
+      "dir": "python/veneer-core",
+      "name": "veneer-core"
+    },
+    {
+      "dir": "python/veneer-django",
+      "name": "veneer-django"
+    },
+    {
+      "dir": "python/veneer-fastapi",
+      "name": "veneer-fastapi"
+    }
+  ],
+  "rubygems": [
+    {
+      "dir": "ruby/veneer-core",
+      "name": "veneer-core"
+    },
+    {
+      "dir": "ruby/veneer-rails",
+      "name": "veneer-rails"
+    }
+  ],
+  "rubygemsOwner": "257293"
 }
