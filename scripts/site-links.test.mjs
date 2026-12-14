@@ -7,7 +7,7 @@ import { checkSite, localLinks } from './site-links.mjs'
 
 test('localLinks keeps the links that stay on the site', () => {
   const html =
-    '<a href="docs/">Plan</a><a href="https://github.com/joegaudet/veneer">GitHub</a>' +
+    '<a href="docs/">Plan</a><a href="https://github.com/ember-workbench/veneer">GitHub</a>' +
     '<a href="#packages">Packages</a><img src="logo.svg"><pre><a href="nope.html"></a></pre>'
   assert.deepEqual(localLinks(html), ['docs/', 'logo.svg'])
 })
