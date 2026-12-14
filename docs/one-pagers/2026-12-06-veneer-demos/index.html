@@ -486,7 +486,7 @@ img{max-width:100%;height:auto}
 <section id="infrastructure">
   <h2>Infrastructure changes</h2>
   <ul>
-    <li><strong>Vercel project</strong> <code>veneer-demos</code>, linked to <code>joegaudet/veneer</code> with the Git integration, root directory <code>demos/</code>. Production deploys from <code>main</code>. GitHub stores no Vercel token.</li>
+    <li><strong>Vercel project</strong> <code>veneer-demos</code>, linked to <code>ember-workbench/veneer</code> with the Git integration, root directory <code>demos/</code>. Production deploys from <code>main</code>. GitHub stores no Vercel token.</li>
     <li><strong>DNS:</strong> a <code>CNAME</code> record <code>veneer.joegaudet.com</code> to Vercel. The domain is verified in the Vercel project.</li>
     <li><strong>Functions:</strong> the Hono host and the render sidecar, on the Node runtime. No database and no queue.</li>
     <li><strong>Environment variables:</strong> <code>DEMO_PARENT_ORIGIN=https://joegaudet.com</code>. No secret.</li>
@@ -508,7 +508,7 @@ img{max-width:100%;height:auto}
       <tr><td>How do the explainer pages connect to the Vercel app?</td><td>An <code>iframe</code>; the steps control it with <code>postMessage</code>.</td><td>User</td></tr>
       <tr><td>Which domain does the demo app use?</td><td><code>veneer.joegaudet.com</code>.</td><td>User</td></tr>
       <tr><td>What is the content of the demo app?</td><td>One app for each feature.</td><td>User</td></tr>
-      <tr><td>Where does the code live, and how does it deploy?</td><td><code>demos/</code> in <code>joegaudet/veneer</code>, with the Vercel Git integration.</td><td>User</td></tr>
+      <tr><td>Where does the code live, and how does it deploy?</td><td><code>demos/</code> in <code>ember-workbench/veneer</code>, with the Vercel Git integration.</td><td>User</td></tr>
       <tr><td>How do the demos stay correct?</td><td>A Playwright test for each demo in <code>pnpm gate</code>.</td><td>User</td></tr>
       <tr><td>Does <code>@veneer-ts/hono</code> work on Vercel?</td><td>Yes: it imports only <code>@veneer-ts/ssr/fetch</code>, and its runtime tests cover Node, Edge and workerd.</td><td>Code (<code>packages/hono/src/</code>, <code>CLAUDE.md</code>)</td></tr>
       <tr><td>Can a reader type a template or code into a demo?</td><td>No. The demos run fixed samples only, so the server runs no code from a stranger.</td><td>Assumption: the safe default for a public sidecar.</td></tr>
