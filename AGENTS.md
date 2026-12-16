@@ -8,6 +8,10 @@ proceeds one release step at a time, test first. Do not reopen a decision that t
 records without a question to Joe. If a spike shows that a decision is wrong, say so, and record
 the change in the one-pager (see "Plans and decisions").
 
+## Skillsaw
+
+When working in this repository, use the Skillsaw skills that apply to your task.
+
 ## The gate
 
 Use Node 24. The default Node 22 of some machines stops ESLint with `ERR_REQUIRE_CYCLE_MODULE`.

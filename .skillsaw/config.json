@@ -15,7 +15,7 @@
       "docs/site/site.css"
     ],
     "rules": [
-      "CLAUDE.md"
+      "AGENTS.md"
     ]
   }
 }
