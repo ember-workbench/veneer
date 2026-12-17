@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/router",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A typed router for Ember: route types from Router.map, and a typed transitionTo, replaceWith, urlFor and isActive.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
