@@ -101,7 +101,7 @@ function functionRoute(
   timeoutMs: number,
   maxRunning: number,
   onError: (error: unknown) => void,
-): (json: unknown) => Promise<FunctionAnswer> {
+): Route {
   let running = 0
   // The place of a call is free when its run ends, not when the answer goes out.
   const limit = (name: string, aborter: AbortController) => (run: Promise<unknown>) => {
@@ -180,13 +180,13 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
   const limit = options.maxBodyBytes ?? 1_000_000
   const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
   const { render, renderIsland } = options
-  const routes: Record<string, (json: unknown) => Promise<unknown>> = {
-    '/render': json => render(parseRenderRequest(json)),
+  const routes: Record<string, Route> = {
+    '/render': renderRoute(json => render(parseRenderRequest(json)), onError, false),
   }
-  if (renderIsland) routes['/island'] = json => renderIsland(parseIslandRequest(json))
-  const callFunction =
-    options.functions &&
-    functionRoute(
+  if (renderIsland)
+    routes['/island'] = renderRoute(json => renderIsland(parseIslandRequest(json)), onError, true)
+  if (options.functions)
+    routes['/function'] = functionRoute(
       functionCaller(options.functions),
       limitOption('functionTimeoutMs', options.functionTimeoutMs, 10_000),
       limitOption('maxRunningFunctions', options.maxRunningFunctions, 8),
@@ -195,27 +195,47 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
 
   return async (request, response) => {
     const path = (request.url ?? '/').split('?')[0]!
-    if (path === '/health') {
-      response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
-      response.end('ok')
-      return
-    }
+    if (path === '/health') return sendHealth(response)
     // The answer does not tell if the token is missing or bad. The renderer never gets the
     // headers of this request: it gets the `headers` of the JSON body only.
     if (!authorized(request.headers.authorization))
       return send(response, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer' })
     const route = Object.hasOwn(routes, path) ? routes[path] : undefined
-    if (!route && !(path === '/function' && callFunction))
-      return send(response, 404, { error: 'not found' })
+    if (!route) return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
     const body = await readJsonBody(request, limit)
     if (!body.ok) return send(response, body.status, { error: body.error })
-    if (!route) return sendText(response, ...(await callFunction!(body.json)))
+    sendText(response, ...(await route(body.json)))
+  }
+}
+
+function sendHealth(response: ServerResponse): void {
+  response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
+  response.end('ok')
+}
+
+/** A route: the JSON of the body to the status and the body text of the answer. */
+type Route = (json: unknown) => Promise<FunctionAnswer>
+
+/**
+ * The route of a render: 200 with the result, 400 for a bad request, 404 for an island that
+ * does not exist (`island` routes only), or 500 with no detail. It gives the error to `onError`.
+ */
+function renderRoute(
+  run: (json: unknown) => Promise<unknown>,
+  onError: (error: unknown) => void,
+  island: boolean,
+): Route {
+  const answer = (status: number, body: unknown): FunctionAnswer => [status, JSON.stringify(body)]
+  return async json => {
     try {
-      send(response, 200, await route(body.json))
+      return answer(200, await run(json))
     } catch (error) {
-      sendRenderError(response, path, error, onError)
+      if (error instanceof RenderRequestError) return answer(400, { error: error.message })
+      if (island && isIslandNotFound(error)) return answer(404, { error: error.message })
+      onError(error)
+      return answer(500, { error: 'the render failed' })
     }
   }
 }
@@ -237,20 +257,6 @@ async function readJsonBody(request: IncomingMessage, limit: number): Promise<Js
   } catch {
     return { ok: false, status: 400, error: 'the body is not JSON' }
   }
-}
-
-/** The answer for an error of a render route: 400, 404 or 500 with no detail. */
-function sendRenderError(
-  response: ServerResponse,
-  path: string,
-  error: unknown,
-  onError: (error: unknown) => void,
-): void {
-  if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
-  if (path === '/island' && isIslandNotFound(error))
-    return send(response, 404, { error: error.message })
-  onError(error)
-  send(response, 500, { error: 'the render failed' })
 }
 
 /**

@@ -193,8 +193,7 @@ function renderResult(value: unknown): RenderResult {
   if (typeof head !== 'string') throw invalid('head')
   if (typeof body !== 'string') throw invalid('body')
   if (!isTextMap(headers)) throw invalid('headers')
-  if (!isPlainObject(state) || typeof state['url'] !== 'string' || !isPlainObject(state['props']))
-    throw invalid('state')
+  if (!isRenderState(state)) throw invalid('state')
   return {
     status,
     head,
@@ -205,6 +204,9 @@ function renderResult(value: unknown): RenderResult {
     state: { url: state['url'], props: state['props'] },
   }
 }
+
+const isRenderState = (state: unknown): state is { url: string; props: Record<string, unknown> } =>
+  isPlainObject(state) && typeof state['url'] === 'string' && isPlainObject(state['props'])
 
 /** Reads an island result. */
 function islandResult(value: unknown): IslandResult {

@@ -87,13 +87,18 @@ export function parseFunctionCall(value: unknown): FunctionCall {
     throw new FunctionCallError('name must be in kebab case, for example "create-comment"')
   if (!isPlainObject(args)) throw new FunctionCallError('args must be an object')
   if (!isPlainObject(headers)) throw new FunctionCallError('headers must be an object')
+  return { name, args, headers: lowerHeaders(headers) }
+}
+
+/** The headers of a call with the names in lower case. Each value must be a string. */
+function lowerHeaders(headers: Record<string, unknown>): Record<string, string> {
   const lower: Record<string, string> = {}
   for (const [header, text] of Object.entries(headers)) {
     if (typeof text !== 'string')
       throw new FunctionCallError(`headers: the value of "${header}" must be a string`)
     lower[header.toLowerCase()] = text
   }
-  return { name, args, headers: lower }
+  return lower
 }
 
 /** The count of levels of a JSON value. It uses a stack, not recursion. */
@@ -425,40 +430,47 @@ const join = (path: string, key: string | number): string => (path ? `${path}.${
  * first), then the keys that the schema does not declare, in the order of the value. A value
  * that fails its own check gets one message, and its children are not checked.
  */
-function check(
-  schema: FunctionSchema,
-  value: unknown,
-  path: string,
-  fields: Map<string, string[]>,
-): unknown {
+function check(schema: FunctionSchema, value: unknown, at: Place): unknown {
   const message = ownError(schema, value)
   if (message !== undefined) {
-    fields.set(path, [message])
+    at.fields.set(at.path, [message])
     return undefined
   }
   if (value === null || !('type' in schema)) return value
   if (Array.isArray(value) && 'items' in schema)
-    return value.map((item, index) => check(schema.items, item, join(path, index), fields))
-  if ('properties' in schema)
-    return checkProperties(schema, value as Record<string, unknown>, path, fields)
+    return value.map((item, index) => check(schema.items, item, at.child(index)))
+  if ('properties' in schema) return checkProperties(schema, value as Record<string, unknown>, at)
   return value
 }
+
+/** Where a value is: its path, the messages of the check, and the place of a child. */
+interface Place {
+  path: string
+  fields: Map<string, string[]>
+  child(key: string | number): Place
+}
+
+const placeAt = (path: string, fields: Map<string, string[]>): Place => ({
+  path,
+  fields,
+  child: key => placeAt(join(path, key), fields),
+})
 
 /** The checked copy of an object: the declared properties in sorted order, then the rest. */
 function checkProperties(
   schema: FunctionObjectSchema,
   object: Record<string, unknown>,
-  path: string,
-  fields: Map<string, string[]>,
+  at: Place,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(schema.properties).sort()) {
     if (Object.hasOwn(object, key))
-      out[key] = check(schema.properties[key]!, object[key], join(path, key), fields)
-    else if (schema.required.includes(key)) fields.set(join(path, key), ['is required'])
+      out[key] = check(schema.properties[key]!, object[key], at.child(key))
+    else if (schema.required.includes(key)) at.fields.set(join(at.path, key), ['is required'])
   }
   for (const key of Object.keys(object))
-    if (!Object.hasOwn(schema.properties, key)) fields.set(join(path, key), ['is not allowed'])
+    if (!Object.hasOwn(schema.properties, key))
+      at.fields.set(join(at.path, key), ['is not allowed'])
   return out
 }
 
@@ -473,7 +485,7 @@ export function checkFunctionArgs(
   // A Map, then `Object.fromEntries`: a key such as `__proto__` becomes a key of the object, and
   // does not set its prototype.
   const fields = new Map<string, string[]>()
-  const value = check(schema, args, '', fields)
+  const value = check(schema, args, placeAt('', fields))
   return fields.size > 0
     ? { ok: false, fields: Object.fromEntries(fields) }
     : { ok: true, value: value as Record<string, unknown> }
@@ -488,26 +500,28 @@ function hasKey(object: object, key: string): boolean {
   return key in object && !(key in Object.prototype)
 }
 
+/** The name of a key in the value (`read`) and its name in the copy (`write`). */
+interface KeyNames {
+  read: (key: string) => string
+  write: (key: string) => string
+}
+
 /**
  * Copies a value and gives each declared key of each object a new name. `read` gives the name
  * of a key in `value`, and `write` the name in the copy. A key that the schema does not declare
  * is not copied. A value that does not have the form of the schema is copied as it is.
  */
-function walk(
-  schema: FunctionSchema,
-  value: unknown,
-  read: (key: string) => string,
-  write: (key: string) => string,
-): unknown {
+function walk(schema: FunctionSchema, value: unknown, names: KeyNames): unknown {
+  const { read, write } = names
   if (Array.isArray(value))
-    return 'items' in schema ? value.map(item => walk(schema.items, item, read, write)) : value
+    return 'items' in schema ? value.map(item => walk(schema.items, item, names)) : value
   if (typeof value !== 'object' || value === null || !('properties' in schema)) return value
   const object = value as Record<string, unknown>
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(schema.properties)) {
     const from = read(key)
     if (hasKey(object, from) && object[from] !== undefined)
-      out[write(key)] = walk(schema.properties[key]!, object[from], read, write)
+      out[write(key)] = walk(schema.properties[key]!, object[from], names)
   }
   return out
 }
@@ -518,7 +532,7 @@ export function renameKeys(
   value: unknown,
   hostName: (kebab: string) => string,
 ): unknown {
-  return walk(schema, value, key => key, hostName)
+  return walk(schema, value, { read: key => key, write: hostName })
 }
 
 /**
@@ -534,9 +548,8 @@ export function shapeResult(
   const fields = new Map<string, string[]>()
   const shaped = check(
     schema,
-    walk(schema, value ?? null, hostName, key => key),
-    '',
-    fields,
+    walk(schema, value ?? null, { read: hostName, write: key => key }),
+    placeAt('', fields),
   )
   if (fields.size > 0)
     throw new FunctionResultError(
@@ -707,7 +720,7 @@ export function formArgs(
   csrfField?: string,
 ): Record<string, unknown> {
   const args: Record<string, unknown> = {}
-  for (const [name, all] of groupTexts(fields, csrfField)) setField(schema, args, name, all)
+  for (const entry of groupTexts(fields, csrfField)) setField(schema, args, entry)
   uncheckedBoxes(schema, args)
   return args
 }
@@ -728,22 +741,27 @@ function groupTexts(fields: FormFields, csrfField: string | undefined): Map<stri
 function setField(
   schema: FunctionObjectSchema,
   args: Record<string, unknown>,
-  name: string,
-  all: string[],
+  [name, all]: [string, string[]],
 ): void {
   const found = fieldSchema(schema, name)
-  if (found === undefined) {
+  const object = found && parentOf(args, found.keys)
+  const key = found?.keys.at(-1)
+  // An unknown name, a path through a text (`author=x&author.name=y`), or a key that an earlier
+  // field set.
+  if (!found || object === undefined || Object.hasOwn(object, key!)) {
     define(args, name, all.at(-1))
     return
   }
-  const { keys, leaf, optional } = found
-  const object = parentOf(args, keys)
-  const key = keys.at(-1)!
-  // A path through a text (`author=x&author.name=y`), or a key that an earlier field set.
-  if (object === undefined || Object.hasOwn(object, key)) {
-    define(args, name, all.at(-1))
-    return
-  }
+  assignField({ object, key: key! }, found, all)
+}
+
+/** Sets the value of a known field: a list for a list of the schema, else the last text. */
+function assignField(
+  slot: { object: Record<string, unknown>; key: string },
+  { leaf, optional }: { leaf: FunctionSchema; optional: boolean },
+  all: string[],
+): void {
+  const { object, key } = slot
   if ('items' in leaf) {
     object[key] = all.map(text => fromText(leaf.items, text))
     return
@@ -770,9 +788,9 @@ export function formValues(
   csrfField?: string,
 ): Record<string, string | string[]> {
   const values: Record<string, string | string[]> = {}
-  for (const [name, text] of fields) {
-    if (dropped(name, csrfField) || isPassword(name)) continue
-    addValue(values, name, text, fieldSchema(schema, name)?.leaf)
+  for (const field of fields) {
+    if (dropped(field[0], csrfField) || isPassword(field[0])) continue
+    addValue(values, field, fieldSchema(schema, field[0])?.leaf)
   }
   return values
 }
@@ -780,8 +798,7 @@ export function formValues(
 /** Adds one text to the values: a list for a list of the schema, else the last text. */
 function addValue(
   values: Record<string, string | string[]>,
-  name: string,
-  text: string,
+  [name, text]: [string, string],
   leaf: FunctionSchema | undefined,
 ): void {
   if (leaf === undefined || !('items' in leaf)) {
