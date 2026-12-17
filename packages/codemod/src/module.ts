@@ -108,16 +108,11 @@ function rewriteHbs(source: string, options: ModuleOptions): ModuleResult {
   }
 }
 
-function rewriteStrict(source: string, filename: string, options: ModuleOptions): ModuleResult {
-  let parsed
-  try {
-    preprocessor ??= new Preprocessor()
-    parsed = preprocessor.parse(source, { filename })
-  } catch (error) {
-    return { status: 'error', message: `content-tag cannot parse the module: ${String(error)}` }
-  }
-  if (parsed.length === 0) return { status: 'unchanged', skipped: [] }
-  // The JavaScript of the module, with spaces in place of each <template>.
+type Parsed = ReturnType<Preprocessor['parse']>
+type HelperImport = ReturnType<typeof namedImports>[number]
+
+/** The JavaScript of the module, with spaces in place of each <template>. */
+function scriptOf(source: string, parsed: Parsed): string {
   let script = source
   for (const { range } of parsed) {
     const start = range.startUtf16Codepoint
@@ -125,6 +120,21 @@ function rewriteStrict(source: string, filename: string, options: ModuleOptions)
     script =
       script.slice(0, start) + source.slice(start, end).replace(/[^\n]/g, ' ') + script.slice(end)
   }
+  return script
+}
+
+/** What the JavaScript of a module says about the helpers. */
+interface HelperScope {
+  helperImports: HelperImport[]
+  /** The helpers that the module imports from '@ember/helper' with their own name. */
+  imported: Set<Kind>
+  /** The number of uses of each helper in the JavaScript, without its import. */
+  usesInScript: Map<Helper, number>
+  /** The names that the module binds to a different value, or has no import for. */
+  shadowed: Set<string>
+}
+
+function helperScope(source: string, script: string): HelperScope {
   const code = codeOnly(script)
   const helperImports = namedImports(source, code).filter(
     statement => statement.from === '@ember/helper',
@@ -133,13 +143,11 @@ function rewriteStrict(source: string, filename: string, options: ModuleOptions)
   // other use of the name in the JavaScript can bind it to a different value.
   const imported = new Set<Kind>()
   const specifierStarts = new Set<number>()
-  for (const statement of helperImports) {
-    for (const specifier of statement.specifiers) {
-      const name = specifier.text
-      if (name === 'array' || name === 'hash' || name === 'concat') {
-        imported.add(name)
-        specifierStarts.add(specifier.start)
-      }
+  for (const specifier of helperImports.flatMap(statement => statement.specifiers)) {
+    const name = specifier.text
+    if (name === 'array' || name === 'hash' || name === 'concat') {
+      imported.add(name)
+      specifierStarts.add(specifier.start)
     }
   }
   const usesInScript = new Map<Helper, number>()
@@ -154,88 +162,130 @@ function rewriteStrict(source: string, filename: string, options: ModuleOptions)
   // and the Veneer build is then not the source. A concat call changes only with the import, and
   // the import stays.
   if (!imported.has('concat')) shadowed.add('concat')
+  return { helperImports, imported, usesInScript, shadowed }
+}
 
+/** The rewrite of the <template> tags of a module. */
+interface TagsRewrite {
+  edits: Edit[]
+  changes: Change[]
+  skipped: Skipped[]
+  /** The paths that start with a helper name and stay, in all the templates. */
+  references: Record<Helper, number>
+  rewrittenByHelper: Record<Helper, number>
+  rewritten: number
+}
+
+/** The skipped call, with its line and column in the module. */
+function skippedInModule(skip: Skipped, at: { line: number; column: number }): Skipped {
+  return {
+    ...skip,
+    line: at.line + skip.line - 1,
+    column: skip.line === 1 ? at.column + skip.column - 1 : skip.column,
+  }
+}
+
+/** Rewrites each <template> tag. Gives an error result when Glimmer cannot parse a template. */
+function rewriteTags(
+  source: string,
+  parsed: Parsed,
+  options: ModuleOptions,
+  shadowed: ReadonlySet<string>,
+): TagsRewrite | ModuleResult {
   const position = locator(source)
-  const edits: Edit[] = []
-  const changes: Change[] = []
-  const skipped: Skipped[] = []
-  const references: Record<Helper, number> = { array: 0, hash: 0 }
-  const rewrittenByHelper: Record<Helper, number> = { array: 0, hash: 0 }
-  let rewritten = 0
+  const tags: TagsRewrite = {
+    edits: [],
+    changes: [],
+    skipped: [],
+    references: { array: 0, hash: 0 },
+    rewrittenByHelper: { array: 0, hash: 0 },
+    rewritten: 0,
+  }
   for (const { contentRange } of parsed) {
     const start = contentRange.startUtf16Codepoint
-    const end = contentRange.endUtf16Codepoint
-    const text = source.slice(start, end)
     const at = position(start)
     let template
     try {
-      template = rewriteTemplate(text, {
+      template = rewriteTemplate(source.slice(start, contentRange.endUtf16Codepoint), {
         helpers: options.helpers ?? new Set(HELPERS),
         shadowed,
       })
     } catch (error) {
-      if (error instanceof TemplateParseError) {
-        return {
-          status: 'error',
-          message: `Glimmer cannot parse the template at line ${at.line}: ${error.message}`,
-        }
+      if (!(error instanceof TemplateParseError)) throw error
+      return {
+        status: 'error',
+        message: `Glimmer cannot parse the template at line ${at.line}: ${error.message}`,
       }
-      throw error
     }
-    for (const skip of template.skipped) {
-      skipped.push({
-        ...skip,
-        line: at.line + skip.line - 1,
-        column: skip.line === 1 ? at.column + skip.column - 1 : skip.column,
+    tags.skipped.push(...template.skipped.map(skip => skippedInModule(skip, at)))
+    for (const helper of HELPERS) tags.references[helper] += template.references[helper]
+    if (template.rewritten === 0) continue
+    tags.rewritten += template.rewritten
+    for (const helper of HELPERS) tags.rewrittenByHelper[helper] += template.rewrittenBy[helper]
+    tags.edits.push({ start, end: contentRange.endUtf16Codepoint, text: template.code })
+    for (const offset of template.padding) {
+      tags.changes.push({ offset: start + offset, remove: '', insert: ' ' })
+    }
+  }
+  return tags
+}
+
+/** The helpers with an import that no use needs after the rewrite. */
+function unusedHelpers(scope: HelperScope, tags: TagsRewrite): Set<Helper> {
+  return new Set<Helper>(
+    HELPERS.filter(
+      helper =>
+        scope.imported.has(helper) &&
+        tags.rewrittenByHelper[helper] > 0 &&
+        tags.references[helper] === 0 &&
+        scope.usesInScript.get(helper) === 0,
+    ),
+  )
+}
+
+/** Removes the imports of the helpers that no use needs. Gives the helpers that went. */
+function removeHelperImports(source: string, scope: HelperScope, tags: TagsRewrite): Helper[] {
+  const remove = unusedHelpers(scope, tags)
+  const removed = new Set<Helper>()
+  for (const statement of scope.helperImports) {
+    const importEdits = removeSpecifiers(source, statement, remove)
+    if (!importEdits) continue
+    for (const edit of importEdits) {
+      tags.edits.push(edit)
+      tags.changes.push({
+        offset: edit.start,
+        remove: source.slice(edit.start, edit.end),
+        insert: edit.text,
       })
     }
-    for (const helper of HELPERS) references[helper] += template.references[helper]
-    if (template.rewritten === 0) continue
-    rewritten += template.rewritten
-    for (const helper of HELPERS) rewrittenByHelper[helper] += template.rewrittenBy[helper]
-    edits.push({ start, end, text: template.code })
-    for (const offset of template.padding) {
-      changes.push({ offset: start + offset, remove: '', insert: ' ' })
+    if (importEdits.length === 0) continue
+    for (const { text } of statement.specifiers) {
+      if ((text === 'array' || text === 'hash') && remove.has(text)) removed.add(text)
     }
   }
-  if (rewritten === 0) return { status: 'unchanged', skipped }
+  return HELPERS.filter(helper => removed.has(helper))
+}
 
-  const removedImports: Helper[] = []
-  if (options.removeImports) {
-    const remove = new Set<Helper>(
-      HELPERS.filter(
-        helper =>
-          imported.has(helper) &&
-          rewrittenByHelper[helper] > 0 &&
-          references[helper] === 0 &&
-          usesInScript.get(helper) === 0,
-      ),
-    )
-    for (const statement of helperImports) {
-      const importEdits = removeSpecifiers(source, statement, remove)
-      if (!importEdits) continue
-      for (const edit of importEdits) {
-        edits.push(edit)
-        changes.push({
-          offset: edit.start,
-          remove: source.slice(edit.start, edit.end),
-          insert: edit.text,
-        })
-      }
-      for (const specifier of statement.specifiers) {
-        const name = specifier.text
-        if ((name === 'array' || name === 'hash') && remove.has(name) && importEdits.length > 0) {
-          if (!removedImports.includes(name)) removedImports.push(name)
-        }
-      }
-    }
+function rewriteStrict(source: string, filename: string, options: ModuleOptions): ModuleResult {
+  let parsed
+  try {
+    preprocessor ??= new Preprocessor()
+    parsed = preprocessor.parse(source, { filename })
+  } catch (error) {
+    return { status: 'error', message: `content-tag cannot parse the module: ${String(error)}` }
   }
+  if (parsed.length === 0) return { status: 'unchanged', skipped: [] }
+  const scope = helperScope(source, scriptOf(source, parsed))
+  const tags = rewriteTags(source, parsed, options, scope.shadowed)
+  if ('status' in tags) return tags
+  if (tags.rewritten === 0) return { status: 'unchanged', skipped: tags.skipped }
+  const removedImports = options.removeImports ? removeHelperImports(source, scope, tags) : []
   return {
     status: 'rewritten',
-    code: applyEdits(source, edits),
-    rewritten,
-    changes: changes.sort((a, b) => a.offset - b.offset),
-    skipped: skipped.sort((a, b) => a.line - b.line || a.column - b.column),
-    removedImports: HELPERS.filter(helper => removedImports.includes(helper)),
+    code: applyEdits(source, tags.edits),
+    rewritten: tags.rewritten,
+    changes: tags.changes.sort((a, b) => a.offset - b.offset),
+    skipped: tags.skipped.sort((a, b) => a.line - b.line || a.column - b.column),
+    removedImports,
   }
 }
