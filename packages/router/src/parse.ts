@@ -362,20 +362,16 @@ class Reader {
     }
     const key = property.key.type === 'Identifier' ? property.key.name : stringOf(property.key)
     const value = property.type === 'ObjectProperty' ? unwrap(property.value) : undefined
-    if (key === 'path') return this.readPath(name, property, value, options)
-    if (key === 'resetNamespace') return this.readReset(name, property, value, options)
+    if (key === 'path') return this.readPath(name, { property, value }, options)
+    if (key === 'resetNamespace') return this.readReset(name, { property, value }, options)
     if (key !== 'overrideNameAssertion') {
       this.warn(property, `Ember does not use the option '${key ?? '?'}' of route '${name}'.`)
     }
     return true
   }
 
-  private readPath(
-    name: string,
-    property: Located,
-    value: Value | undefined,
-    options: RouteOptions,
-  ): boolean {
+  private readPath(name: string, option: OptionEntry, options: RouteOptions): boolean {
+    const { property, value } = option
     const path = value ? stringOf(value) : undefined
     if (path === undefined) {
       this.warn(
@@ -388,12 +384,8 @@ class Reader {
     return true
   }
 
-  private readReset(
-    name: string,
-    property: Located,
-    value: Value | undefined,
-    options: RouteOptions,
-  ): boolean {
+  private readReset(name: string, option: OptionEntry, options: RouteOptions): boolean {
+    const { property, value } = option
     if (value?.type !== 'BooleanLiteral') {
       this.warn(
         value ?? property,
@@ -404,6 +396,12 @@ class Reader {
     options.resetNamespace = value.value
     return true
   }
+}
+
+/** One property of the options object, with its value when it has one. */
+interface OptionEntry {
+  property: Located
+  value: Value | undefined
 }
 
 const isFunction = (node: Value): boolean =>
