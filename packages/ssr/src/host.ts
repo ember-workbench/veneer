@@ -1,4 +1,4 @@
-import type { Render, RenderIsland, RenderRequest, RenderResult } from './contract.js'
+import type { FormState, Render, RenderIsland, RenderRequest, RenderResult } from './contract.js'
 import { isRendererUnavailable, UnsafeRedirectError } from './errors.js'
 import {
   FORM_COOKIE_DELETE,
@@ -140,6 +140,80 @@ function varyAccept(result: RenderResult): string {
     : `${vary}, Accept`
 }
 
+const notFoundAnswer = (): PageAnswer => ({
+  redirect: false,
+  status: 404,
+  headers: { 'content-type': 'text/plain; charset=utf-8' },
+  html: 'Not Found',
+})
+
+/** The form state of the cookie, and the headers that delete the cookie of the scheme. */
+interface CookieState {
+  formState: { form?: FormState }
+  deleteCookie: Record<string, string>
+}
+
+/** The state of a form post that failed. The answer deletes the cookie, also a bad one. */
+function cookieState(cookie: string | undefined, secure: boolean): CookieState {
+  const scheme = { secure }
+  const form = readFormCookie(cookie, scheme)
+  const name = formCookieName(scheme)
+  const hadCookie = (cookie ?? '').split(';').some(part => part.split('=')[0]!.trim() === name)
+  return {
+    formState: form ? { form } : {},
+    deleteCookie: hadCookie
+      ? { 'set-cookie': secure ? FORM_COOKIE_DELETE_SECURE : FORM_COOKIE_DELETE }
+      : {},
+  }
+}
+
+/** The page for the browser only, when the renderer is not available. */
+function fallbackAnswer(
+  page: { request: PageRequest; props: Record<string, unknown>; state: CookieState },
+  options: PageHtmlOptions,
+): PageAnswer {
+  const { request, props, state } = page
+  return {
+    redirect: false,
+    status: request.status ?? 200,
+    headers: { 'content-type': HTML, vary: 'Accept', ...state.deleteCookie },
+    html: fallbackPageHtml({ url: request.url, props, ...state.formState }, options),
+  }
+}
+
+/** The answer of a result: a redirect to a path on this site, or the HTML document. */
+function resultAnswer(
+  result: RenderResult,
+  { formState, deleteCookie }: CookieState,
+  page: { status: number | undefined; options: PageHtmlOptions },
+): PageAnswer {
+  const location = result.headers['location']
+  if (result.status >= 300 && result.status < 400 && location !== undefined) {
+    if (!isSitePath(location))
+      throw new UnsafeRedirectError(
+        `veneer: the renderer sent a redirect to a location that is not a path on this site: ${JSON.stringify(location)}`,
+      )
+    return {
+      redirect: true,
+      status: result.status,
+      headers: { ...responseHeaders(result), ...deleteCookie },
+      location,
+    }
+  }
+  return {
+    redirect: false,
+    status: page.status ?? result.status,
+    headers: {
+      ...responseHeaders(result),
+      'content-type': HTML,
+      vary: varyAccept(result),
+      ...deleteCookie,
+    },
+    // The renderer gives the state with no form: the host adds it, after the props.
+    html: pageHtml({ ...result, state: { ...result.state, ...formState } }, page.options),
+  }
+}
+
 /**
  * The part of each Node host adapter that does not know the framework: the page and the island,
  * with the forwarded headers and the fallback. It is the Node form of `render_veneer` and
@@ -184,24 +258,11 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
   return {
     async page(request) {
       const { url } = request
-      if (!isSitePath(url))
-        return {
-          redirect: false,
-          status: 404,
-          headers: { 'content-type': 'text/plain; charset=utf-8' },
-          html: 'Not Found',
-        }
+      if (!isSitePath(url)) return notFoundAnswer()
       const props = jsonProps(request.props)
       const { accept, cookie } = forwardedHeaders(request.headers, ['accept', 'cookie'])
-      // The state of a form post that failed. The answer deletes the cookie, also a bad one.
-      const scheme = { secure: request.secure === true }
-      const form = readFormCookie(cookie, scheme)
-      const formState = form ? { form } : {}
-      const name = formCookieName(scheme)
-      const hadCookie = (cookie ?? '').split(';').some(part => part.split('=')[0]!.trim() === name)
-      const deleteCookie: Record<string, string> = hadCookie
-        ? { 'set-cookie': scheme.secure ? FORM_COOKIE_DELETE_SECURE : FORM_COOKIE_DELETE }
-        : {}
+      const state = cookieState(cookie, request.secure === true)
+      const { formState, deleteCookie } = state
       if (wantsProps(accept)) {
         const answer = propsAnswer({ url, props, ...formState }, request.status)
         return {
@@ -222,39 +283,9 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
           `veneer: the renderer is not available (${error.message}). ` +
             `The page ${url} renders in the browser only.`,
         )
-        return {
-          redirect: false,
-          status: request.status ?? 200,
-          headers: { 'content-type': HTML, vary: 'Accept', ...deleteCookie },
-          html: fallbackPageHtml({ url, props, ...formState }, pageOptions),
-        }
+        return fallbackAnswer({ request, props, state }, pageOptions)
       }
-
-      const location = result.headers['location']
-      if (result.status >= 300 && result.status < 400 && location !== undefined) {
-        if (!isSitePath(location))
-          throw new UnsafeRedirectError(
-            `veneer: the renderer sent a redirect to a location that is not a path on this site: ${JSON.stringify(location)}`,
-          )
-        return {
-          redirect: true,
-          status: result.status,
-          headers: { ...responseHeaders(result), ...deleteCookie },
-          location,
-        }
-      }
-      return {
-        redirect: false,
-        status: request.status ?? result.status,
-        headers: {
-          ...responseHeaders(result),
-          'content-type': HTML,
-          vary: varyAccept(result),
-          ...deleteCookie,
-        },
-        // The renderer gives the state with no form: the host adds it, after the props.
-        html: pageHtml({ ...result, state: { ...result.state, ...formState } }, pageOptions),
-      }
+      return resultAnswer(result, state, { status: request.status, options: pageOptions })
     },
 
     async island(call) {
