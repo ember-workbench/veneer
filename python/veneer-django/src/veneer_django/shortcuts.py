@@ -83,7 +83,7 @@ def render(
         _copy_headers(response, answer.headers)
         return _delete_form_cookie(response, cookie, secure)
 
-    page = _render_page(request, url, props, csrf, form)
+    page = _render_page(request, _Target(url, props, csrf, form))
     if page.location is not None:
         response = HttpResponseRedirect(page.location)
         _copy_headers(response, page.headers)
@@ -103,24 +103,28 @@ def render(
     return _delete_form_cookie(response, cookie, secure)
 
 
-def _render_page(
-    request: HttpRequest,
-    url: str,
-    props: Mapping[str, Any],
-    csrf: Mapping[str, str],
-    form: Mapping[str, Any] | None,
-) -> veneer.Page:
+@dataclass(frozen=True)
+class _Target:
+    """What the sidecar renders: the URL, the props, the CSRF values and the form state."""
+
+    url: str
+    props: Mapping[str, Any]
+    csrf: Mapping[str, str]
+    form: Mapping[str, Any] | None
+
+
+def _render_page(request: HttpRequest, target: _Target) -> veneer.Page:
     config = veneer_settings()
     try:
         return veneer.render_page(
             client.from_settings(),
-            url,
-            props,
+            target.url,
+            target.props,
             headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
             fallback=config["FALLBACK"],
             logger=logger,
-            csrf=csrf,
-            form=form,
+            csrf=target.csrf,
+            form=target.form,
         )
     except veneer.UnsafeRedirect as error:
         raise DisallowedRedirect(str(error)) from error
