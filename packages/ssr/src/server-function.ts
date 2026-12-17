@@ -129,38 +129,49 @@ function renameKey(key: unknown, path: string): string {
 function toSubset(value: unknown, path: string): unknown {
   if (!isPlainObject(value)) return value
   const out = Object.fromEntries(Object.entries(value).filter(([key]) => !ANNOTATIONS.has(key)))
-  const anyOf = out['anyOf']
-  if (Array.isArray(anyOf) && anyOf.length === 2) {
-    const isNull = (item: unknown) =>
-      isPlainObject(item) && item['type'] === 'null' && Object.keys(item).length === 1
-    const other = isNull(anyOf[1]) ? anyOf[0] : isNull(anyOf[0]) ? anyOf[1] : undefined
-    const inner = toSubset(other, path)
-    if (isPlainObject(inner) && 'enum' in inner)
-      throw new ManifestError(`${path}: an enum cannot be null`)
-    if (isPlainObject(inner) && typeof inner['type'] === 'string') {
-      delete out['anyOf']
-      return { ...out, ...inner, type: [inner['type'], 'null'] }
-    }
-  }
+  const nullable = nullableSubset(out, path)
+  if (nullable !== undefined) return nullable
   if ('enum' in out) delete out['type']
   if (out['type'] === 'integer') {
     if (out['minimum'] === -SAFE) delete out['minimum']
     if (out['maximum'] === SAFE) delete out['maximum']
   }
   if ('items' in out) out['items'] = toSubset(out['items'], `${path}.items`)
-  if (out['type'] === 'object') {
-    const properties = isPlainObject(out['properties']) ? out['properties'] : {}
-    out['properties'] = Object.fromEntries(
-      Object.entries(properties).map(([key, child]) => {
-        const name = renameKey(key, path)
-        return [name, toSubset(child, `${path}.properties.${name}`)]
-      }),
-    )
-    const required = out['required'] ?? []
-    out['required'] = Array.isArray(required) ? required.map(key => renameKey(key, path)) : required
-    out['additionalProperties'] ??= false
-  }
+  if (out['type'] === 'object') objectSubset(out, path)
   return out
+}
+
+const isNullSchema = (item: unknown): boolean =>
+  isPlainObject(item) && item['type'] === 'null' && Object.keys(item).length === 1
+
+/**
+ * The subset form of `anyOf: [<schema>, {type: "null"}]` (in any order), or undefined when
+ * `out` has no such `anyOf`. An enum cannot be null.
+ */
+function nullableSubset(out: Record<string, unknown>, path: string): unknown {
+  const anyOf = out['anyOf']
+  if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined
+  const other = isNullSchema(anyOf[1]) ? anyOf[0] : isNullSchema(anyOf[0]) ? anyOf[1] : undefined
+  const inner = toSubset(other, path)
+  if (isPlainObject(inner) && 'enum' in inner)
+    throw new ManifestError(`${path}: an enum cannot be null`)
+  if (!isPlainObject(inner) || typeof inner['type'] !== 'string') return undefined
+  delete out['anyOf']
+  return { ...out, ...inner, type: [inner['type'], 'null'] }
+}
+
+/** Gives the keys of an object schema the kebab case, and a default `additionalProperties`. */
+function objectSubset(out: Record<string, unknown>, path: string): void {
+  const properties = isPlainObject(out['properties']) ? out['properties'] : {}
+  out['properties'] = Object.fromEntries(
+    Object.entries(properties).map(([key, child]) => {
+      const name = renameKey(key, path)
+      return [name, toSubset(child, `${path}.properties.${name}`)]
+    }),
+  )
+  const required = out['required'] ?? []
+  out['required'] = Array.isArray(required) ? required.map(key => renameKey(key, path)) : required
+  out['additionalProperties'] ??= false
 }
 
 function jsonSchemaOf(schema: StandardJSONSchema, io: 'input' | 'output', path: string): unknown {
@@ -221,6 +232,15 @@ export interface CallOutcome {
   error?: unknown
 }
 
+/** What `FunctionCaller.call` needs for one call. */
+export interface CallInput {
+  name: string
+  args: Record<string, unknown>
+  context: () => unknown
+  signal: AbortSignal
+  wrap?: (run: Promise<unknown>) => Promise<unknown>
+}
+
 /** The steps of a call after the body: `has` for the name, `call` for the rest. */
 export interface FunctionCaller {
   /** True for the name on the wire of a function of the module. */
@@ -232,13 +252,7 @@ export interface FunctionCaller {
    * error, with no detail). The run gets `signal`. `wrap` gets the promise of the run, for
    * example to add a time limit.
    */
-  call(
-    name: string,
-    args: Record<string, unknown>,
-    context: () => unknown,
-    signal: AbortSignal,
-    wrap?: (run: Promise<unknown>) => Promise<unknown>,
-  ): Promise<CallOutcome>
+  call(input: CallInput): Promise<CallOutcome>
 }
 
 const refusal = (kind: 'forbidden' | 'not-found' | 'invalid' | 'failed'): FunctionResult => ({
@@ -260,7 +274,7 @@ export function functionCaller(functions: Record<string, unknown>): FunctionCall
   return {
     has,
     args: name => (has(name) ? entries.get(name)!.args : undefined),
-    async call(name, args, context, signal, wrap = run => run) {
+    async call({ name, args, context, signal, wrap = run => run }) {
       if (!has(name)) return { status: 404, result: refusal('not-found') }
       const entry = entries.get(name)!
       const checked = checkFunctionArgs(entry.args, args)
@@ -396,12 +410,12 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     }
     const schema = caller.args(name)
     if (schema === undefined) return refuse(404, 'not-found')
-    const outcome = await caller.call(
+    const outcome = await caller.call({
       name,
-      formArgs(schema, fields),
-      async () => context?.(),
-      request.signal,
-    )
+      args: formArgs(schema, fields),
+      context: async () => context?.(),
+      signal: request.signal,
+    })
     if ('error' in outcome) logFailure(logger, name, outcome.error)
     if (request.headers.get('veneer-function') === '1')
       return answer(outcome.status, outcome.result)
@@ -418,23 +432,11 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     return new Response(null, { status: 303, headers })
   }
 
-  return async (request, name, context) => {
-    // A refusal before the body check does not read the body: it cancels it, so a large body of
-    // a refused call is not kept in memory.
-    const unread = async (status: number, kind: 'forbidden' | 'not-found' | 'invalid') => {
-      await request.body?.cancel()
-      return refuse(status, kind)
-    }
-    const origin = request.headers.get('origin')
-    if (origin === null || (origin !== new URL(request.url).origin && !allowed.has(origin)))
-      return unread(403, 'forbidden')
-    const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-    // A form post: a plain HTML form cannot send `Veneer-Function`, so the Origin protects it.
-    if (type === FORM_CONTENT_TYPE) return formPost(request, name, context)
-    if (type === 'multipart/form-data') return unread(415, 'invalid')
-    if (request.headers.get('veneer-function') !== '1') return unread(403, 'forbidden')
-    if (!caller.has(name)) return unread(404, 'not-found')
-    if (type !== 'application/json') return unread(415, 'invalid')
+  /**
+   * The JSON path, after the checks of the headers and the name: the body (413, 400), then the
+   * call.
+   */
+  const jsonPost: FunctionHandler = async (request, name, context) => {
     let args: Record<string, unknown>
     try {
       const bytes = await readBody(request.body)
@@ -446,8 +448,36 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     }
     // The signal of a `Request` that Hono or Next.js gives aborts when the client goes, where the
     // runtime does that. `nodeFunctionRequest` gives a `Request` with no signal: it never aborts.
-    const outcome = await caller.call(name, args, async () => context?.(), request.signal)
+    const outcome = await caller.call({
+      name,
+      args,
+      context: async () => context?.(),
+      signal: request.signal,
+    })
     if ('error' in outcome) logFailure(logger, name, outcome.error)
     return answer(outcome.status, outcome.result)
+  }
+
+  const originAllowed = (request: Request): boolean => {
+    const origin = request.headers.get('origin')
+    return origin !== null && (origin === new URL(request.url).origin || allowed.has(origin))
+  }
+
+  return async (request, name, context) => {
+    // A refusal before the body check does not read the body: it cancels it, so a large body of
+    // a refused call is not kept in memory.
+    const unread = async (status: number, kind: 'forbidden' | 'not-found' | 'invalid') => {
+      await request.body?.cancel()
+      return refuse(status, kind)
+    }
+    if (!originAllowed(request)) return unread(403, 'forbidden')
+    const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+    // A form post: a plain HTML form cannot send `Veneer-Function`, so the Origin protects it.
+    if (type === FORM_CONTENT_TYPE) return formPost(request, name, context)
+    if (type === 'multipart/form-data') return unread(415, 'invalid')
+    if (request.headers.get('veneer-function') !== '1') return unread(403, 'forbidden')
+    if (!caller.has(name)) return unread(404, 'not-found')
+    if (type !== 'application/json') return unread(415, 'invalid')
+    return jsonPost(request, name, context)
   }
 }

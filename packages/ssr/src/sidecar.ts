@@ -138,13 +138,13 @@ function functionRoute(
       return [503, JSON.stringify({ error: 'busy' })]
     }
     const aborter = new AbortController()
-    const outcome = await caller.call(
+    const outcome = await caller.call({
       name,
       args,
-      () => context,
-      aborter.signal,
-      limit(name, aborter),
-    )
+      context: () => context,
+      signal: aborter.signal,
+      wrap: limit(name, aborter),
+    })
     if ('error' in outcome) onError(outcome.error)
     return [outcome.status, functionResultJson(outcome.result)]
   }
