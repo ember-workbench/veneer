@@ -374,6 +374,9 @@ class Accessors {
   }
 }
 
+// The code before a class body: `class`, then no "{", "}", ";" or "=".
+const CLASS_HEADER = /\bclass\b[^{};=]*$/
+
 /**
  * The offsets of the "{" of the class bodies around `at` in `code`, from the inner to the outer.
  * The first is the body of the class of a class-member template at `at`. A different "{" around
@@ -388,7 +391,7 @@ function classBodies(code: string, at: number): number[] {
     if (char === '}') depth += 1
     if (char !== '{') continue
     if (depth > 0) depth -= 1
-    else if (bodies.length === 0 || /\bclass\b[^{};=]*$/.test(code.slice(0, i))) bodies.push(i)
+    else if (bodies.length === 0 || CLASS_HEADER.test(code.slice(0, i))) bodies.push(i)
   }
   return bodies
 }

@@ -130,6 +130,13 @@ interface Literal {
   call: Call | undefined
 }
 
+/** A mustache: the offset of its "{{", the offset of its body, and true for a triple-stash. */
+interface Mustache {
+  open: number
+  start: number
+  triple: boolean
+}
+
 /** A part of a mustache: its end, its helper call (a literal only) and its private "#" or -1. */
 interface Part extends Literal {
   head: number
@@ -165,6 +172,15 @@ const isQuote = (char: string | undefined) => char === '"' || char === "'"
 
 /** True when `char` starts an array, an object or a template string. */
 const isLiteralStart = (char: string | undefined) => char !== undefined && '[{`'.includes(char)
+
+/** The text after the value of a step: ")" for a private name, else the path as a `get` key. */
+const stepEnd = (step: Step): string => (step.name !== undefined ? ')' : ` "${step.path!}")`)
+
+const strayMessage = (char: string): string =>
+  `Unexpected "${char}". An array item is a value. For a named value, use an object: { name: value }.`
+
+const duplicateMessage = (key: string): string =>
+  `The key "${key}" occurs two times in this object.`
 
 const plain = (end: number): Part => ({ end, call: undefined, head: -1 })
 
@@ -295,7 +311,7 @@ export class Scanner {
     if (s[at] === '!') return this.after(/\}\}/g, at + 1, end)
     // "{{{" (and "{{~{") opens one triple-stash mustache, not a mustache and an object.
     const triple = s[at] === '{'
-    return this.body(open, triple ? at + 1 : at, triple, end)
+    return this.body({ open, start: triple ? at + 1 : at, triple }, end)
   }
 
   private after(pattern: RegExp, from: number, end: number): number {
@@ -316,14 +332,15 @@ export class Scanner {
   }
 
   /** Reads the body of a mustache and gives the offset after the mustache. */
-  private body(open: number, start: number, triple: boolean, end: number): number {
+  private body(mustache: Mustache, end: number): number {
+    const { open, start, triple } = mustache
     const s = this.source
     let at = start
     let parts = 0
     let sole: Call | undefined
     // The "#" of a private name that is the first part of the mustache, or -1.
     let head = -1
-    const key = this.bodyHash(open, start, triple, end)
+    const key = this.bodyHash(mustache, end)
     while (at < end) {
       const close = this.closeAt(at, triple)
       if (close > 0) {
@@ -355,7 +372,7 @@ export class Scanner {
    * Starts the hash literal of a mustache, `{{key=value}}` (rule 22 of the Handlebars grammar),
    * and gives the offset of its key, or -1. The grammar has no hash literal in a triple-stash.
    */
-  private bodyHash(open: number, start: number, triple: boolean, end: number): number {
+  private bodyHash({ open, start, triple }: Mustache, end: number): number {
     const key = triple ? -1 : this.hashLiteralKey(start, end, true)
     if (key !== -1) this.hashLiteral(open, key)
     return key
@@ -432,7 +449,7 @@ export class Scanner {
     this.enter('private', start)
     this.edit(start, start, calls.reverse().join(''))
     for (const step of steps) {
-      this.edit(step.start, step.end, step.name !== undefined ? ')' : ` "${step.path!}")`)
+      this.edit(step.start, step.end, stepEnd(step))
     }
     this.leave('private', start, end)
     return first + 1
@@ -605,7 +622,8 @@ export class Scanner {
   }
 
   /** Changes the closing "]" or "}" at `at` to ")". The spaces before it go, with no newline. */
-  private close(kind: LiteralKind, open: Edit, last: number, at: number): Literal {
+  private close(kind: LiteralKind, open: Edit, spaces: { last: number; at: number }): Literal {
+    const { last, at } = spaces
     const start = this.source.slice(last, at).includes('\n') ? at : last
     const close = this.edit(start, at + 1, ')')
     this.leave(kind, open.start, at + 1)
@@ -634,7 +652,7 @@ export class Scanner {
       at = this.skipSpace(at, end)
       const char = s[at]
       if (this.endsEarly(at, end, '}')) this.fail(start, 'This array has no "]".')
-      if (char === ']') return this.close('array', open, last, at)
+      if (char === ']') return this.close('array', open, { last, at })
       if (char === ',') {
         comma = this.comma(at, items, comma)
         at += 1
@@ -643,10 +661,7 @@ export class Scanner {
       }
       if (s.startsWith('...', at)) this.fail(at, 'A spread ("...") is not supported in a literal.')
       if (ARRAY_STRAY.test(s.charAt(at))) {
-        this.fail(
-          at,
-          `Unexpected "${char!}". An array item is a value. For a named value, use an object: { name: value }.`,
-        )
+        this.fail(at, strayMessage(char!))
       }
       this.separate(previousEnd, at)
       at = this.value(at, end)
@@ -673,17 +688,15 @@ export class Scanner {
       at = this.skipSpace(at, end)
       const char = s[at]
       if (this.endsEarly(at, end, ']')) this.fail(start, 'This object has no "}".')
-      if (char === '}') return this.close('hash', open, last, at)
+      if (char === '}') return this.close('hash', open, { last, at })
       if (char === ',') {
         comma = this.comma(at, pairs, comma)
         at += 1
         last = at
         continue
       }
-      const pair = this.pairKey(at, end, pairs > 0 && comma === -1, previousKey)
-      if (keys.has(pair.key)) {
-        this.fail(pair.keyStart, `The key "${pair.key}" occurs two times in this object.`)
-      }
+      const pair = this.pairKey(at, end, pairs > 0 && comma === -1 ? previousKey : undefined)
+      if (keys.has(pair.key)) this.fail(pair.keyStart, duplicateMessage(pair.key))
       keys.add(pair.key)
       const valueStart = this.pairValueStart(start, pair, end)
       this.separate(previousEnd, pair.keyStart)
@@ -706,46 +719,49 @@ export class Scanner {
   }
 
   /**
-   * Reads the key of an object pair at `at`, and the ":" after it. `afterValue` is true when no
-   * comma comes between the pair and the value before it.
+   * Reads the key of an object pair at `at`, and the ":" after it. `after` is the key of the
+   * pair before it when no comma comes between them, else undefined.
    */
-  private pairKey(at: number, end: number, afterValue: boolean, previousKey: string): Pair {
+  private pairKey(at: number, end: number, after: string | undefined): Pair {
     const s = this.source
     const char = s[at]
-    if (isQuote(char)) this.quotedKey(at, end, afterValue, previousKey)
+    if (isQuote(char)) this.quotedKey(at, end, after)
     if (s.startsWith('...', at)) this.fail(at, 'A spread ("...") is not supported in a literal.')
     if (char === '[') this.fail(at, 'A computed key is not supported. A key must be a name.')
     let keyEnd = at
     while (keyEnd < end && KEY_CHAR.test(s[keyEnd]!)) keyEnd += 1
-    if (keyEnd === at) this.missingKey(keyEnd, afterValue, previousKey)
+    if (keyEnd === at) this.missingKey(keyEnd, after)
     const colon = this.skipSpace(keyEnd, end)
     const pair = { key: s.slice(at, keyEnd), keyStart: at, keyEnd, colon }
-    if (s[colon] !== ':') this.missingColon(pair, afterValue, previousKey)
+    if (s[colon] !== ':') this.missingColon(pair, after)
     return pair
   }
 
   /** Fails: a key in quotes, or a helper call after a value. */
-  private quotedKey(at: number, end: number, afterValue: boolean, previousKey: string): never {
+  private quotedKey(at: number, end: number, previous: string | undefined): never {
     const after = this.stringEnd(at, end)
-    if (afterValue && (after === -1 || this.source[this.skipSpace(after, end)] !== ':')) {
-      this.helperCallError(at, previousKey)
-    }
+    if (previous !== undefined && this.notKey(after, end)) this.helperCallError(at, previous)
     return this.fail(
       at,
       'A key in quotes is not supported. Write the key with no quotes: name: value.',
     )
   }
 
+  /** True when no key follows the string that ends at `after`: no ":" comes after it. */
+  private notKey(after: number, end: number): boolean {
+    return after === -1 || this.source[this.skipSpace(after, end)] !== ':'
+  }
+
   /** Fails: no key at `at`. */
-  private missingKey(at: number, afterValue: boolean, previousKey: string): never {
-    if (afterValue) this.helperCallError(at, previousKey)
+  private missingKey(at: number, previous: string | undefined): never {
+    if (previous !== undefined) this.helperCallError(at, previous)
     return this.fail(at, `Expected a key. A key is a name, for example "title".`)
   }
 
   /** Fails: the key of `pair` has no ":" after it. */
-  private missingColon(pair: Pair, afterValue: boolean, previousKey: string): never {
+  private missingColon(pair: Pair, previous: string | undefined): never {
     const { key, keyStart, colon } = pair
-    if (afterValue) this.helperCallError(keyStart, previousKey)
+    if (previous !== undefined) this.helperCallError(keyStart, previous)
     if (this.source[colon] === '=') this.fail(colon, 'Use ":" between a key and its value.')
     return this.fail(keyStart, `The key "${key}" has no value. Write "${key}: value".`)
   }
@@ -835,10 +851,7 @@ export class Scanner {
       const char = s[at]
       if (at >= end || char === ']' || char === '}')
         this.fail(start, 'This sub-expression has no ")".')
-      if (char === ')') {
-        if (key !== -1) this.leave('hash', start, at + 1)
-        return at + 1
-      }
+      if (char === ')') return this.subEnd(key, start, at)
       if (isSpace(char)) {
         at += 1
         continue
@@ -846,6 +859,12 @@ export class Scanner {
       at = this.subPart(at, end, first)
       first = false
     }
+  }
+
+  /** Ends the sub-expression that starts at `start`, with its ")" at `at`. */
+  private subEnd(key: number, start: number, at: number): number {
+    if (key !== -1) this.leave('hash', start, at + 1)
+    return at + 1
   }
 
   /** Reads the part of a sub-expression at `at`. `helper` is true for the first part. */
@@ -998,16 +1017,17 @@ export class Scanner {
     params.lastIndex = start
     for (let match = params.exec(this.source); match; match = params.exec(this.source)) {
       if (match.index + match[0].length > end) break
-      const namesStart = match.index + match[0].indexOf('|') + 1
-      const names = /\S+/g
-      for (let name = names.exec(match[1]!); name; name = names.exec(match[1]!)) {
-        const helper = name[0]
-        if (isHelperName(helper) && this.inTemplate.has(helper)) {
-          this.fail(
-            namesStart + name.index,
-            `The block param "${helper}" hides the ${helper} helper that ${needs(helper)} needs. Rename the block param.`,
-          )
-        }
+      this.checkParamNames(match[1]!, match.index + match[0].indexOf('|') + 1)
+    }
+  }
+
+  /** Stops for a block param, in the text `names` at `namesStart`, that hides a needed helper. */
+  private checkParamNames(names: string, namesStart: number): void {
+    const words = /\S+/g
+    for (let name = words.exec(names); name; name = words.exec(names)) {
+      const helper = name[0]
+      if (isHelperName(helper) && this.inTemplate.has(helper)) {
+        this.fail(namesStart + name.index, blockParamMessage(helper))
       }
     }
   }
@@ -1016,6 +1036,9 @@ export class Scanner {
 /** True when `name` is the name of a helper that the rewrite calls. */
 export const isHelperName = (name: string): name is HelperName =>
   name === 'array' || name === 'hash' || name === 'concat' || name === 'get'
+
+const blockParamMessage = (helper: HelperName): string =>
+  `The block param "${helper}" hides the ${helper} helper that ${needs(helper)} needs. Rename the block param.`
 
 /** What needs the helper: "a literal", "a template string" or "a private name". */
 export const needs = (helper: HelperName): string =>
