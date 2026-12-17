@@ -11,6 +11,7 @@ import { keysAt, removeProperty, setProperty } from '../src/json'
 import { rewriteModule, type ModuleOptions } from '../src/module'
 import { codeOnly, namedImports, occurrences, removeSpecifiers, wholeLines } from '../src/script'
 import { planString, rewriteTemplate, type Kind, type RewriteOptions } from '../src/template'
+import { addVeneerLiterals, hasVeneerLiterals, removeVeneerLiterals } from '../src/vite'
 import { templateTest, packageJsonTest, viteTest, parseWrittenTest } from '../src/written-tests'
 
 const fixture = fileURLToPath(new URL('fixtures/pinned-output.json', import.meta.url))
@@ -503,6 +504,59 @@ const WRITTEN: (() => unknown)[] = [
   ].map(text => () => parseWrittenTest(text)),
 ]
 
+// -- Vite configs ----------------------------------------------------------------------------
+
+const IMPORT = "import { veneerLiterals } from '@veneer-ts/compiler/vite'"
+const VITE_CONFIGS: string[] = [
+  '',
+  'export default {}\n',
+  'export default { plugins: [] }\n',
+  'export default { plugins: [ ] }\n',
+  'export default defineConfig({ plugins: [ember(), babel()] })\n',
+  'export default defineConfig({ plugins: [ember(),\n babel()] })\n',
+  "import { defineConfig } from 'vite';\nexport default defineConfig({\n  plugins: [\n    ember(),\n    babel(),\n  ],\n});\n",
+  'import { defineConfig } from "vite"\r\nexport default defineConfig({\r\n  plugins: [\r\n    ember(),\r\n  ],\r\n})\r\n',
+  "import a from 'a'\nimport b from 'b'\n\nexport default { plugins: [\n\n\n  a(),\n] }\n",
+  "import a from 'a'\nexport default { plugins: [\n  ] }\n",
+  "import a from 'a'\nexport default { plugins: [\n  // comment\n  a(),\n] }\n",
+  '#!/usr/bin/env node\nexport default { plugins: [a()] }\n',
+  "import a from 'a'\nimport {\n  b,\n  c,\n} from 'bc'\nexport default { plugins: [a()] }",
+  "import a, { b } from 'a'; export default { plugins: [a()] }",
+  "import 'side-effect'\nexport default { plugins: [a()] }\n",
+  "import * as a from 'a'\nexport default { plugins: [a()] }\n",
+  "const a = require('a')\nmodule.exports = { plugins: [a()] }\n",
+  'export default { plugins: [a()], other: { plugins: [b()] } }\n',
+  'export default { plugins: [a()] }\nconst x = { plugins: [b()] }\n',
+  '// plugins: [\nexport default { plugins: [a()] }\n',
+  "const s = 'plugins: ['\nexport default { plugins: [a()] }\n",
+  `${IMPORT}\nexport default { plugins: [veneerLiterals()] }\n`,
+  `${IMPORT};\nexport default { plugins: [veneerLiterals(), a()] }\n`,
+  `${IMPORT}\nexport default { plugins: [a(), veneerLiterals()] }\n`,
+  `${IMPORT}\nexport default { plugins: [\n  veneerLiterals(),\n  a(),\n] }\n`,
+  `${IMPORT}\nexport default { plugins: [\n  a(),\n  veneerLiterals(),\n] }\n`,
+  `${IMPORT}\nexport default { plugins: [\n  a(),\n  veneerLiterals(),\n  b(),\n] }\n`,
+  `${IMPORT}\nexport default { plugins: [\n  veneerLiterals()\n] }\n`,
+  `${IMPORT}\nexport default { plugins: [a(),   veneerLiterals( ) ,b()] }\n`,
+  `${IMPORT}\nexport default { plugins: [a() , veneerLiterals(), b()] }\n`,
+  `${IMPORT}\nexport default { plugins: [a(),\n  veneerLiterals(), // c\n  b()] }\n`,
+  `${IMPORT}\nexport default { plugins: [veneerLiterals(), veneerLiterals()] }\n`,
+  `${IMPORT}\nexport default { plugins: [veneerLiterals({ a: (1) })] }\n`,
+  `${IMPORT}\nexport default { plugins: [veneerLiterals(] }\n`,
+  `import { veneerLiterals, other } from '@veneer-ts/compiler/vite'\nexport default { plugins: [veneerLiterals()] }\n`,
+  `import {\n  veneerLiterals,\n  other,\n} from '@veneer-ts/compiler/vite'\nexport default { plugins: [veneerLiterals()] }\n`,
+  `import { other, veneerLiterals } from "@veneer-ts/compiler/vite";\nexport default { plugins: [veneerLiterals()] }\n`,
+  `import { veneerLiterals as v } from '@veneer-ts/compiler/vite'\nexport default { plugins: [v()] }\n`,
+  `import { veneerLiterals } from 'other'\nexport default { plugins: [veneerLiterals()] }\n`,
+  `${IMPORT}\nexport default { plugins: [a()] }\n`,
+  `export default { plugins: [veneerLiterals()] }\n`,
+  `// veneerLiterals()\nexport default { plugins: [a()] }\n`,
+  `const x = veneerLiterals\nexport default { plugins: [a()] }\n`,
+  `${IMPORT}\nconst x = veneerLiterals\nexport default { plugins: [veneerLiterals()] }\n`,
+  `${IMPORT}\nexport default { plugins: [veneerLiterals()],\n}\n`,
+  `export default { plugins: [a()] \n`,
+  `export default { plugins: [ a( }\n`,
+]
+
 // -- the groups ------------------------------------------------------------------------------
 
 const GROUPS: Record<string, readonly (() => unknown)[]> = {
@@ -557,6 +611,14 @@ const GROUPS: Record<string, readonly (() => unknown)[]> = {
     DIFF_TEXTS.map(after => () => unifiedDiff('app/x.txt', before, after)),
   ),
   written: WRITTEN,
+  vite: VITE_CONFIGS.flatMap(source =>
+    ['vite.config.mjs', 'vite.config.ts'].map(name => () => ({
+      has: hasVeneerLiterals(source),
+      add: outcome(() => addVeneerLiterals(source, name)),
+      remove: outcome(() => removeVeneerLiterals(source, name)),
+      addRemove: outcome(() => removeVeneerLiterals(addVeneerLiterals(source, name), name)),
+    })),
+  ),
 }
 
 describe('the output of the rewrite, the JSON edits, the diff and the script reader', () => {
