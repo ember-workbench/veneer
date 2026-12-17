@@ -157,4 +157,37 @@ describe('readState', () => {
     expect(read({ url: '/', props: {}, csrf: 7 })).toEqual({ url: '/', props: {} })
     expect(read({ url: '/', props: {} })).toEqual({ url: '/', props: {} })
   })
+
+  it('reads the CSRF field name, and ignores a name that is not a string', () => {
+    const read = (state: object) =>
+      readState({ getElementById: () => ({ textContent: JSON.stringify(state) }) })
+    expect(read({ url: '/', props: {}, csrfField: '_token' })).toEqual({
+      url: '/',
+      props: {},
+      csrfField: '_token',
+    })
+    expect(read({ url: '/', props: {}, csrfField: 7 })).toEqual({ url: '/', props: {} })
+  })
+
+  it('reads the state of a failed form post, and keeps a bad shape out', () => {
+    const read = (state: object) =>
+      readState({ getElementById: () => ({ textContent: JSON.stringify(state) }) })
+    const base = { url: '/', props: {} }
+    const form = { name: 'create-post', error: { kind: 'invalid' }, values: { title: 'Hi' } }
+    expect(read({ ...base, form })).toEqual({ ...base, form })
+    const noValues = { name: 'create-post', error: { kind: 'failed' } }
+    expect(read({ ...base, form: noValues })).toEqual({ ...base, form: noValues })
+    expect(read({ ...base, form: 'x' })).toEqual(base)
+    expect(read({ ...base, form: { ...form, name: 7 } })).toEqual(base)
+    expect(read({ ...base, form: { ...form, error: 'invalid' } })).toEqual(base)
+    expect(read({ ...base, form: { ...form, error: { kind: 'other' } } })).toEqual(base)
+    expect(read({ ...base, form: { ...form, values: 'x' } })).toEqual(base)
+  })
+
+  it('returns undefined when the url or the props have a bad type', () => {
+    const read = (state: object) =>
+      readState({ getElementById: () => ({ textContent: JSON.stringify(state) }) })
+    expect(read({ url: 7, props: {} })).toBeUndefined()
+    expect(read({ url: '/', props: [] })).toBeUndefined()
+  })
 })
