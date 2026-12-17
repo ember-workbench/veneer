@@ -83,20 +83,7 @@ def render(
         _copy_headers(response, answer.headers)
         return _delete_form_cookie(response, cookie, secure)
 
-    try:
-        page = veneer.render_page(
-            client.from_settings(),
-            url,
-            props,
-            headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
-            fallback=config["FALLBACK"],
-            logger=logger,
-            csrf=csrf,
-            form=form,
-        )
-    except veneer.UnsafeRedirect as error:
-        raise DisallowedRedirect(str(error)) from error
-
+    page = _render_page(request, url, props, csrf, form)
     if page.location is not None:
         response = HttpResponseRedirect(page.location)
         _copy_headers(response, page.headers)
@@ -114,6 +101,29 @@ def render(
     # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
     patch_vary_headers(response, ("Accept",))
     return _delete_form_cookie(response, cookie, secure)
+
+
+def _render_page(
+    request: HttpRequest,
+    url: str,
+    props: Mapping[str, Any],
+    csrf: Mapping[str, str],
+    form: Mapping[str, Any] | None,
+) -> veneer.Page:
+    config = veneer_settings()
+    try:
+        return veneer.render_page(
+            client.from_settings(),
+            url,
+            props,
+            headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
+            fallback=config["FALLBACK"],
+            logger=logger,
+            csrf=csrf,
+            form=form,
+        )
+    except veneer.UnsafeRedirect as error:
+        raise DisallowedRedirect(str(error)) from error
 
 
 def _copy_headers(response: HttpResponse, headers: Mapping[str, str]) -> None:
