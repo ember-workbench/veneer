@@ -139,6 +139,37 @@ const isExtendCall = (
   init.callee.property.type === 'Identifier' &&
   init.callee.property.name === 'extend'
 
+/** The name that a top-level statement declares, and whether it is a router. */
+function declared(
+  statement: Statement,
+  extendsBase: (node: Callee | null | undefined) => boolean,
+): { name: string; router: boolean; isClass: boolean }[] {
+  const declaration =
+    statement.type === 'ExportDefaultDeclaration' || statement.type === 'ExportNamedDeclaration'
+      ? statement.declaration
+      : statement
+  if (!declaration) return []
+  if (declaration.type === 'ClassDeclaration') {
+    if (!declaration.id) return []
+    return [
+      { name: declaration.id.name, router: extendsBase(declaration.superClass), isClass: true },
+    ]
+  }
+  if (declaration.type !== 'VariableDeclaration') return []
+  return declaration.declarations.flatMap(({ id, init }) =>
+    id.type !== 'Identifier' || !init
+      ? []
+      : [{ name: id.name, router: isRouterValue(init, extendsBase), isClass: false }],
+  )
+}
+
+const isRouterValue = (
+  init: Expression,
+  extendsBase: (node: Callee | null | undefined) => boolean,
+): boolean =>
+  (init.type === 'ClassExpression' && extendsBase(init.superClass)) ||
+  isExtendCall(init, extendsBase)
+
 /** The names of the router classes in the file: each class that extends the Ember router. */
 function routerNames(program: Statement[]): Set<string> {
   const bases = routerBases(program)
@@ -147,26 +178,21 @@ function routerNames(program: Statement[]): Set<string> {
   const routers = new Set<string>()
   const classes = new Set<string>()
   for (const statement of program) {
-    const declaration =
-      statement.type === 'ExportDefaultDeclaration' || statement.type === 'ExportNamedDeclaration'
-        ? statement.declaration
-        : statement
-    if (!declaration) continue
-    if (declaration.type === 'ClassDeclaration' && declaration.id) {
-      classes.add(declaration.id.name)
-      if (extendsBase(declaration.superClass)) routers.add(declaration.id.name)
-    }
-    if (declaration.type !== 'VariableDeclaration') continue
-    for (const { id, init } of declaration.declarations) {
-      if (id.type !== 'Identifier' || !init) continue
-      const isRouter =
-        (init.type === 'ClassExpression' && extendsBase(init.superClass)) ||
-        isExtendCall(init, extendsBase)
-      if (isRouter) routers.add(id.name)
+    for (const item of declared(statement, extendsBase)) {
+      if (item.isClass) classes.add(item.name)
+      if (item.router) routers.add(item.name)
     }
   }
   // A base class from a module that veneer-routes does not know: each class can be the router.
   return routers.size > 0 ? routers : classes
+}
+
+/** True for a call `<router>.map(...)`, with `<router>` a name in `routers`. */
+function isMapCall(call: CallExpression, routers: Set<string>): boolean {
+  if (call.callee.type !== 'MemberExpression') return false
+  const { object, property, computed } = call.callee
+  if (computed || property.type !== 'Identifier' || property.name !== 'map') return false
+  return object.type === 'Identifier' && routers.has(object.name)
 }
 
 /** The `Router.map(...)` calls at the top of the file, in order. */
@@ -175,10 +201,7 @@ function mapCalls(program: Statement[], routers: Set<string>): CallExpression[] 
   for (const statement of program) {
     if (statement.type !== 'ExpressionStatement') continue
     const call = statement.expression
-    if (call.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') continue
-    const { object, property, computed } = call.callee
-    if (computed || property.type !== 'Identifier' || property.name !== 'map') continue
-    if (object.type === 'Identifier' && routers.has(object.name)) calls.push(call)
+    if (call.type === 'CallExpression' && isMapCall(call, routers)) calls.push(call)
   }
   return calls
 }
@@ -232,7 +255,7 @@ class Reader {
       this.warn(call, 'A spread argument is not supported. veneer-routes skips this route.')
       return
     }
-    const [first, second, third] = args
+    const [first] = args
     if (!first || args.length > 3) {
       this.warn(
         call,
@@ -247,7 +270,7 @@ class Reader {
     }
     if (!this.nameIsValid(call, name)) return
 
-    const { options, callback } = this.routeArgs(name, second, third, args.length)
+    const { options, callback } = this.routeArgs(name, args)
     if (!options) return
 
     if (!callback) {
@@ -287,17 +310,15 @@ class Reader {
     return true
   }
 
-  /** The options and the callback of a route, from its second and third argument. */
+  /** The options and the callback of a route, from its arguments after the name. */
   private routeArgs(
     name: string,
-    second: Value | undefined,
-    third: Value | undefined,
-    count: number,
+    args: Value[],
   ): { options: RouteOptions | undefined; callback: Value | undefined } {
-    if (count !== 3 && second && isFunction(second)) return { options: {}, callback: second }
-    if (count !== 3 && !second) return { options: {}, callback: undefined }
-    const callback = count === 3 ? third : undefined
-    if (!second) return { options: {}, callback }
+    const [, second, third] = args
+    if (!second) return { options: {}, callback: undefined }
+    if (args.length !== 3 && isFunction(second)) return { options: {}, callback: second }
+    const callback = args.length === 3 ? third : undefined
     const options = second.type === 'ObjectExpression' ? this.options(name, second) : undefined
     if (second.type !== 'ObjectExpression') this.notOptions(name, second)
     return { options, callback }

@@ -331,6 +331,45 @@ AppRouter.map(function () {
     expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
   })
 
+  it('reads a router that is a class expression', () => {
+    const source = `import EmberRouter from '@ember/routing/router'
+export const Router = class extends EmberRouter {}
+Router.map(function () {
+  this.route('about')
+})
+`
+    expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
+  })
+
+  it('reads a router when the file imports the default as a named import', () => {
+    const source = `import { default as Base } from '@ember/routing/router'
+export default class Router extends Base {}
+class Other {}
+Other.map(function () {
+  this.route('nope')
+})
+Router.map(function () {
+  this.route('about')
+})
+`
+    expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
+  })
+
+  it('does not take a destructured declaration or an unnamed class as a router', () => {
+    const source = `import EmberRouter from '@ember/routing/router'
+const { Other } = EmberRouter
+export default class extends EmberRouter {}
+class Router extends EmberRouter {}
+Other.map(function () {
+  this.route('nope')
+})
+Router.map(function () {
+  this.route('about')
+})
+`
+    expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
+  })
+
   it('reads a router class with a base class from a module that it does not know', () => {
     const source = `import BaseRouter from 'my-app/lib/router'
 export default class Router extends BaseRouter {}
