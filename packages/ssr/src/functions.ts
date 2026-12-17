@@ -241,6 +241,18 @@ function checkLimitValues(value: Record<string, unknown>, path: string): void {
       schemaFail(path, `${key} must be a number`)
 }
 
+function readProperties(
+  properties: Record<string, unknown>,
+  path: string,
+): Record<string, FunctionSchema> {
+  const read: Record<string, FunctionSchema> = {}
+  for (const [key, child] of Object.entries(properties)) {
+    if (!isFunctionName(key)) schemaFail(path, `property "${key}" must be in kebab case`)
+    read[key] = readSchema(child, `${path}.properties.${key}`)
+  }
+  return read
+}
+
 function readObjectSchema(value: Record<string, unknown>, path: string): FunctionSchema {
   if (value['additionalProperties'] !== false)
     schemaFail(path, 'additionalProperties must be false')
@@ -248,11 +260,7 @@ function readObjectSchema(value: Record<string, unknown>, path: string): Functio
   if (!isPlainObject(properties)) return schemaFail(path, 'properties must be an object')
   const required = value['required']
   if (!Array.isArray(required)) return schemaFail(path, 'required must be a list')
-  const read: Record<string, FunctionSchema> = {}
-  for (const [key, child] of Object.entries(properties)) {
-    if (!isFunctionName(key)) schemaFail(path, `property "${key}" must be in kebab case`)
-    read[key] = readSchema(child, `${path}.properties.${key}`)
-  }
+  const read = readProperties(properties, path)
   for (const key of required)
     if (typeof key !== 'string' || !(key in read))
       schemaFail(path, `required has "${key}", not a property`)
@@ -294,25 +302,28 @@ export function parseManifest(value: unknown): FunctionManifest {
   const list = value['functions']
   if (!Array.isArray(list)) throw new ManifestError('functions must be a list')
   const seen = new Set<string>()
-  const functions = list.map((entry: unknown, index): ManifestFunction => {
-    if (!isPlainObject(entry)) throw new ManifestError(`functions.${index} must be an object`)
-    const { name, runtime } = entry
-    if (!isFunctionName(name))
-      throw new ManifestError(`functions.${index}: name must be in kebab case`)
-    for (const key of Object.keys(entry))
-      if (!['name', 'runtime', 'args', 'result'].includes(key))
-        throw new ManifestError(`${name}: a function has no key "${key}"`)
-    if (seen.has(name)) throw new ManifestError(`two functions have the name ${name}`)
-    seen.add(name)
-    if (runtime !== 'host' && runtime !== 'js')
-      throw new ManifestError(`${name}: runtime must be "host" or "js"`)
-    const args = readSchema(entry['args'], `${name}.args`)
-    if (!('type' in args) || args.type !== 'object')
-      throw new ManifestError(`${name}.args: args must be an object schema that cannot be null`)
-    const result = readSchema(entry['result'], `${name}.result`)
-    return { name, runtime, args: args as ManifestFunction['args'], result }
-  })
+  const functions = list.map((entry: unknown, index) => readManifestEntry(entry, index, seen))
   return { version: 1, functions }
+}
+
+/** Reads one function of a manifest. `seen` has the names that were read before. */
+function readManifestEntry(entry: unknown, index: number, seen: Set<string>): ManifestFunction {
+  if (!isPlainObject(entry)) throw new ManifestError(`functions.${index} must be an object`)
+  const { name, runtime } = entry
+  if (!isFunctionName(name))
+    throw new ManifestError(`functions.${index}: name must be in kebab case`)
+  for (const key of Object.keys(entry))
+    if (!['name', 'runtime', 'args', 'result'].includes(key))
+      throw new ManifestError(`${name}: a function has no key "${key}"`)
+  if (seen.has(name)) throw new ManifestError(`two functions have the name ${name}`)
+  seen.add(name)
+  if (runtime !== 'host' && runtime !== 'js')
+    throw new ManifestError(`${name}: runtime must be "host" or "js"`)
+  const args = readSchema(entry['args'], `${name}.args`)
+  if (!('type' in args) || args.type !== 'object')
+    throw new ManifestError(`${name}.args: args must be an object schema that cannot be null`)
+  const result = readSchema(entry['result'], `${name}.result`)
+  return { name, runtime, args: args as ManifestFunction['args'], result }
 }
 
 /** A copy of a schema with the keys of each object in sorted order, and `required` sorted. */

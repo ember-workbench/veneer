@@ -169,10 +169,9 @@ function cookieState(cookie: string | undefined, secure: boolean): CookieState {
 
 /** The answer of a result: a redirect to a path on this site, or the HTML document. */
 function resultAnswer(
-  request: PageRequest,
   result: RenderResult,
   { formState, deleteCookie }: CookieState,
-  pageOptions: PageHtmlOptions,
+  page: { status: number | undefined; options: PageHtmlOptions },
 ): PageAnswer {
   const location = result.headers['location']
   if (result.status >= 300 && result.status < 400 && location !== undefined) {
@@ -189,7 +188,7 @@ function resultAnswer(
   }
   return {
     redirect: false,
-    status: request.status ?? result.status,
+    status: page.status ?? result.status,
     headers: {
       ...responseHeaders(result),
       'content-type': HTML,
@@ -197,7 +196,7 @@ function resultAnswer(
       ...deleteCookie,
     },
     // The renderer gives the state with no form: the host adds it, after the props.
-    html: pageHtml({ ...result, state: { ...result.state, ...formState } }, pageOptions),
+    html: pageHtml({ ...result, state: { ...result.state, ...formState } }, page.options),
   }
 }
 
@@ -277,7 +276,7 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
           html: fallbackPageHtml({ url, props, ...formState }, pageOptions),
         }
       }
-      return resultAnswer(request, result, state, pageOptions)
+      return resultAnswer(result, state, { status: request.status, options: pageOptions })
     },
 
     async island(call) {

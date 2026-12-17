@@ -182,18 +182,19 @@ const isTextMap = (value: unknown): value is Record<string, string> =>
   isPlainObject(value) && Object.values(value).every(item => typeof item === 'string')
 
 /** Reads a render result, as `Veneer::Result.from_json` of Rails does. */
+const invalidResult = (field: string) =>
+  new RendererUnavailableError(
+    `the sidecar sent a result that does not keep the contract: ${field}`,
+  )
+
 function renderResult(value: unknown): RenderResult {
-  const invalid = (field: string) =>
-    new RendererUnavailableError(
-      `the sidecar sent a result that does not keep the contract: ${field}`,
-    )
-  if (!isPlainObject(value)) throw invalid('result')
+  if (!isPlainObject(value)) throw invalidResult('result')
   const { status, head, body, headers, state } = value
-  if (typeof status !== 'number' || !Number.isInteger(status)) throw invalid('status')
-  if (typeof head !== 'string') throw invalid('head')
-  if (typeof body !== 'string') throw invalid('body')
-  if (!isTextMap(headers)) throw invalid('headers')
-  if (!isRenderState(state)) throw invalid('state')
+  if (typeof status !== 'number' || !Number.isInteger(status)) throw invalidResult('status')
+  if (typeof head !== 'string') throw invalidResult('head')
+  if (typeof body !== 'string') throw invalidResult('body')
+  if (!isTextMap(headers)) throw invalidResult('headers')
+  if (!isRenderState(state)) throw invalidResult('state')
   return {
     status,
     head,
