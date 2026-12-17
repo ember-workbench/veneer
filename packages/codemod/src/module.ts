@@ -11,6 +11,7 @@ import {
   type Helper,
   type Kind,
   type Skipped,
+  type TemplateResult,
 } from './template.js'
 
 export interface ModuleOptions {
@@ -197,6 +198,22 @@ function skippedInModule(skip: Skipped, at: { line: number; column: number }): S
   }
 }
 
+/** Adds the result of one template to the rewrite of the module. */
+function addTemplate(
+  tags: TagsRewrite,
+  at: { start: number; end: number },
+  template: TemplateResult,
+): void {
+  for (const helper of HELPERS) tags.references[helper] += template.references[helper]
+  if (template.rewritten === 0) return
+  tags.rewritten += template.rewritten
+  for (const helper of HELPERS) tags.rewrittenByHelper[helper] += template.rewrittenBy[helper]
+  tags.edits.push({ start: at.start, end: at.end, text: template.code })
+  for (const offset of template.padding) {
+    tags.changes.push({ offset: at.start + offset, remove: '', insert: ' ' })
+  }
+}
+
 /** Rewrites each <template> tag. Gives an error result when Glimmer cannot parse a template. */
 function rewriteTags(
   module: { source: string; parsed: Parsed },
@@ -214,11 +231,11 @@ function rewriteTags(
     rewritten: 0,
   }
   for (const { contentRange } of parsed) {
-    const start = contentRange.startUtf16Codepoint
-    const at = position(start)
+    const range = { start: contentRange.startUtf16Codepoint, end: contentRange.endUtf16Codepoint }
+    const at = position(range.start)
     let template
     try {
-      template = rewriteTemplate(source.slice(start, contentRange.endUtf16Codepoint), {
+      template = rewriteTemplate(source.slice(range.start, range.end), {
         helpers: options.helpers ?? new Set(HELPERS),
         shadowed,
       })
@@ -230,14 +247,7 @@ function rewriteTags(
       }
     }
     tags.skipped.push(...template.skipped.map(skip => skippedInModule(skip, at)))
-    for (const helper of HELPERS) tags.references[helper] += template.references[helper]
-    if (template.rewritten === 0) continue
-    tags.rewritten += template.rewritten
-    for (const helper of HELPERS) tags.rewrittenByHelper[helper] += template.rewrittenBy[helper]
-    tags.edits.push({ start, end: contentRange.endUtf16Codepoint, text: template.code })
-    for (const offset of template.padding) {
-      tags.changes.push({ offset: start + offset, remove: '', insert: ' ' })
-    }
+    addTemplate(tags, range, template)
   }
   return tags
 }

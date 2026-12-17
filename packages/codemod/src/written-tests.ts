@@ -155,52 +155,64 @@ export interface PackageJsonTestInput {
   script: boolean
 }
 
-/** The test of package.json: the Veneer packages (and the ember-source alias) are there. */
-export function packageJsonTest(input: PackageJsonTestInput): string {
-  const lines = [
-    HEADER,
-    '//',
-    '// package.json must have the packages of Veneer.',
-    `// Run: ${TEST_SCRIPT}`,
-    "import assert from 'node:assert/strict'",
-    "import { readFileSync } from 'node:fs'",
-    "import { join } from 'node:path'",
-    "import { test } from 'node:test'",
-    '',
-    "const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../..', 'package.json'), 'utf8'))",
+const PACKAGE_TEST_HEADER = [
+  HEADER,
+  '//',
+  '// package.json must have the packages of Veneer.',
+  `// Run: ${TEST_SCRIPT}`,
+  "import assert from 'node:assert/strict'",
+  "import { readFileSync } from 'node:fs'",
+  "import { join } from 'node:path'",
+  "import { test } from 'node:test'",
+  '',
+  "const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../..', 'package.json'), 'utf8'))",
+  '',
+]
+
+/** The test of the Veneer packages in devDependencies. */
+function devDependenciesCheck(names: readonly string[]): string[] {
+  return [
+    "test('package.json: the Veneer packages are dev dependencies', () => {",
+    `  for (const name of [${names.map(quote).join(', ')}]) {`,
+    '    assert.ok(pkg.devDependencies?.[name], `${name} is not in devDependencies`)',
+    '  }',
+    '})',
     '',
   ]
-  if (input.devDependencies.length > 0) {
-    lines.push(
-      "test('package.json: the Veneer packages are dev dependencies', () => {",
-      `  for (const name of [${input.devDependencies.map(quote).join(', ')}]) {`,
-      '    assert.ok(pkg.devDependencies?.[name], `${name} is not in devDependencies`)',
-      '  }',
-      '})',
-      '',
-    )
-  }
-  if (input.emberSource) {
-    lines.push(
-      '// ember-source before veneer adopt. veneer eject gives it back.',
-      `const emberSourceBefore = ${quote(input.emberSource.before)}`,
-      '',
-      "test('package.json: ember-source is the Veneer build of Ember', () => {",
-      `  const range = pkg.${input.emberSource.field}?.['ember-source']`,
-      '  assert.match(range, /^npm:@veneer-ts\\/ember-source@/, `ember-source was ${emberSourceBefore}`)',
-      '})',
-      '',
-    )
-  }
-  if (input.script) {
-    lines.push(
-      "test('package.json: the test:veneer script runs these tests', () => {",
-      `  assert.equal(pkg.scripts?.['test:veneer'], ${quote(TEST_SCRIPT)})`,
-      '})',
-      '',
-    )
-  }
-  return lines.join('\n')
+}
+
+/** The test of the ember-source alias, with the range from before veneer adopt. */
+function emberSourceCheck(emberSource: { field: string; before: string }): string[] {
+  return [
+    '// ember-source before veneer adopt. veneer eject gives it back.',
+    `const emberSourceBefore = ${quote(emberSource.before)}`,
+    '',
+    "test('package.json: ember-source is the Veneer build of Ember', () => {",
+    `  const range = pkg.${emberSource.field}?.['ember-source']`,
+    '  assert.match(range, /^npm:@veneer-ts\\/ember-source@/, `ember-source was ${emberSourceBefore}`)',
+    '})',
+    '',
+  ]
+}
+
+/** The test of the `test:veneer` script. */
+function scriptCheck(): string[] {
+  return [
+    "test('package.json: the test:veneer script runs these tests', () => {",
+    `  assert.equal(pkg.scripts?.['test:veneer'], ${quote(TEST_SCRIPT)})`,
+    '})',
+    '',
+  ]
+}
+
+/** The test of package.json: the Veneer packages (and the ember-source alias) are there. */
+export function packageJsonTest(input: PackageJsonTestInput): string {
+  return [
+    ...PACKAGE_TEST_HEADER,
+    ...(input.devDependencies.length > 0 ? devDependenciesCheck(input.devDependencies) : []),
+    ...(input.emberSource ? emberSourceCheck(input.emberSource) : []),
+    ...(input.script ? scriptCheck() : []),
+  ].join('\n')
 }
 
 /** The test of the Vite config: it imports veneerLiterals and has it in the plugins. */

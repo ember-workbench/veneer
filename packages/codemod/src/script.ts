@@ -59,20 +59,20 @@ class CodeReader {
 
   private step(): void {
     const char = this.source[this.at]!
-    if (char === '/') this.slash()
-    else if (char === '"' || char === "'") this.string(char)
-    else if (char === '`') this.templateStart()
-    else if (char === '}' && this.templates.at(-1) === this.depth - 1) this.templateResume()
-    else this.code(char)
+    if (char === '/') return this.slash()
+    if (char === '"' || char === "'") return this.string(char)
+    if (char === '`') return this.templateStart()
+    if (char === '}' && this.templates.at(-1) === this.depth - 1) return this.templateResume()
+    this.code(char)
   }
 
   /** A "/" starts a comment, a regular expression or a division. */
   private slash(): void {
     const next = this.source[this.at + 1]
-    if (next === '/') this.comment(this.source.indexOf('\n', this.at), 0)
-    else if (next === '*') this.comment(this.source.indexOf('*/', this.at + 2), 2)
-    else if (startsValue(this.previous, this.word)) this.regex()
-    else this.code('/')
+    if (next === '/') return this.comment(this.source.indexOf('\n', this.at), 0)
+    if (next === '*') return this.comment(this.source.indexOf('*/', this.at + 2), 2)
+    if (startsValue(this.previous, this.word)) return this.regex()
+    this.code('/')
   }
 
   /** Blanks a comment that ends at `end` (-1 for a comment that has no end). */
@@ -168,6 +168,13 @@ function startsValue(previous: string, word: string): boolean {
   return previous !== ')' && previous !== ']' && previous !== '}'
 }
 
+/** The offset after the flags of a regular expression, from the offset after its last "/". */
+function afterFlags(source: string, from: number): number {
+  let i = from
+  while (i < source.length && /[a-z]/i.test(source[i]!)) i += 1
+  return i
+}
+
 /** The end of the regular expression at `start`, or -1 when no "/" closes it on the line. */
 function regexEnd(source: string, start: number): number {
   let i = start + 1
@@ -178,13 +185,9 @@ function regexEnd(source: string, start: number): number {
       i += 2
       continue
     }
+    if (char === '/' && !inClass) return afterFlags(source, i + 1)
     if (char === '[') inClass = true
     else if (char === ']') inClass = false
-    else if (char === '/' && !inClass) {
-      i += 1
-      while (i < source.length && /[a-z]/i.test(source[i]!)) i += 1
-      return i
-    }
     i += 1
   }
   return -1

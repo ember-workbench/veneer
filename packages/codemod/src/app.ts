@@ -15,7 +15,7 @@ import { LiteralError, transformModule, type LiteralKind } from '@veneer-ts/comp
 import { applyChanges, type Change } from './changes.js'
 import { unifiedDiff } from './diff.js'
 import { keysAt, removeProperty, setProperty } from './json.js'
-import { rewriteModule } from './module.js'
+import { rewriteModule, type ModuleResult } from './module.js'
 import type { Helper, Kind } from './template.js'
 import {
   atLeast,
@@ -535,37 +535,46 @@ interface TemplateOptions {
   addTest: ((file: string, text: string) => boolean) | null
 }
 
+/** The message for a rewritten file. */
+function rewroteMessage(file: string, result: Extract<ModuleResult, { status: 'rewritten' }>) {
+  const removed =
+    result.removedImports.length > 0
+      ? `, and removed the import of ${result.removedImports.join(' and ')}`
+      : ''
+  return `${file}: rewrote ${result.rewritten} ${result.rewritten === 1 ? 'call' : 'calls'}${removed}.`
+}
+
+/** The rewrite of one template file. */
+function rewriteTemplateFile(
+  plan: PlanBuilder,
+  file: string,
+  options: TemplateOptions & { source: string },
+) {
+  const { source } = options
+  const result = rewriteModule(source, file, {
+    helpers: options.helpers,
+    removeImports: options.removeImports,
+  })
+  if (result.status === 'error') return plan.error(`${file}: ${result.message}`)
+  if (result.status === 'has-literals') {
+    return plan.info(
+      `${file}: not changed. It has a Veneer ${SYNTAX[result.kind]} at line ${result.line}, column ${result.column} already.`,
+    )
+  }
+  for (const skip of result.skipped) {
+    plan.warn(`${file}:${skip.line}:${skip.column}: ${skip.call} stays: ${skip.reason}.`)
+  }
+  if (result.status === 'unchanged') return
+  const test = templateTest({ file, original: source, changes: result.changes })
+  if (options.addTest && !options.addTest(file, test)) return
+  plan.change(file, source, result.code)
+  plan.info(rewroteMessage(file, result))
+}
+
 function rewriteTemplates(plan: PlanBuilder, root: string, options: TemplateOptions): void {
   for (const file of templateFiles(root)) {
     const source = readFileSync(join(root, file), 'utf8')
-    const result = rewriteModule(source, file, {
-      helpers: options.helpers,
-      removeImports: options.removeImports,
-    })
-    if (result.status === 'error') {
-      plan.error(`${file}: ${result.message}`)
-      continue
-    }
-    if (result.status === 'has-literals') {
-      plan.info(
-        `${file}: not changed. It has a Veneer ${SYNTAX[result.kind]} at line ${result.line}, column ${result.column} already.`,
-      )
-      continue
-    }
-    for (const skip of result.skipped) {
-      plan.warn(`${file}:${skip.line}:${skip.column}: ${skip.call} stays: ${skip.reason}.`)
-    }
-    if (result.status === 'unchanged') continue
-    const test = templateTest({ file, original: source, changes: result.changes })
-    if (options.addTest && !options.addTest(file, test)) continue
-    plan.change(file, source, result.code)
-    const removed =
-      result.removedImports.length > 0
-        ? `, and removed the import of ${result.removedImports.join(' and ')}`
-        : ''
-    plan.info(
-      `${file}: rewrote ${result.rewritten} ${result.rewritten === 1 ? 'call' : 'calls'}${removed}.`,
-    )
+    rewriteTemplateFile(plan, file, { ...options, source })
   }
 }
 
