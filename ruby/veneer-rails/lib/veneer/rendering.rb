@@ -79,20 +79,29 @@ module Veneer
         return veneer_render_props(veneer_state({ "url" => request.fullpath, "props" => props }, csrf, form), status || 200)
       end
 
-      # Veneer.render_page (the core gem) gives the result of the sidecar, or the result of the
-      # fallback (Veneer::Result.fallback: status 200, an empty body and the props).
-      result = Veneer.render_page(url: request.fullpath, headers: Veneer.forwarded_headers(request), props:,
-                                  csrf:, form:) do |error|
+      result = veneer_sidecar_result(props, csrf, form)
+      veneer_respond(result, status, layout) { |state| veneer_state(state, csrf, form) }
+    end
+
+    # Veneer.render_page (the core gem) gives the result of the sidecar, or the result of the
+    # fallback (Veneer::Result.fallback: status 200, an empty body and the props).
+    def veneer_sidecar_result(props, csrf, form)
+      Veneer.render_page(url: request.fullpath, headers: Veneer.forwarded_headers(request), props:,
+                         csrf:, form:) do |error|
         logger&.warn("veneer: the sidecar is not available (#{error.message}). " \
                      "The page renders in the browser only.")
       end
+    end
 
+    # Writes the headers of the result, then redirects or renders the page. The block gives the
+    # state of the page, after the props.
+    def veneer_respond(result, status, layout)
       result.headers.each { |name, value| response.headers[name] = value unless name == "location" }
       if result.redirect?
         # The location is a path on this site. Rails refuses a location on a different host.
         redirect_to result.location, status: result.status, allow_other_host: false
       else
-        page = Page.new(head: result.head, body: result.body, state: veneer_state(result.state, csrf, form))
+        page = Page.new(head: result.head, body: result.body, state: yield(result.state))
         veneer_render_page(page, status: status || result.status, layout:)
       end
     end
