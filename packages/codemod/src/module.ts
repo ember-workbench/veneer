@@ -280,7 +280,6 @@ function removeHelperImports(source: string, scope: HelperScope, tags: TagsRewri
         insert: edit.text,
       })
     }
-    if (importEdits.length === 0) continue
     for (const { text } of statement.specifiers) {
       if ((text === 'array' || text === 'hash') && remove.has(text)) removed.add(text)
     }

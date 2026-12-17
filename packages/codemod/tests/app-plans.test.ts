@@ -129,6 +129,14 @@ const APPS: Record<string, App> = {
       'app/a.gts': GJS,
     },
   },
+  'no-ember': {
+    files: {
+      'package.json': pkg({ devDependencies: {} }),
+      'vite.config.mjs': VITE,
+      'app/a.gjs': GJS,
+      'app/t.hbs': HBS,
+    },
+  },
   'no-vite': { files: { 'package.json': EMBER('^7.4.2'), 'app/a.gjs': GJS } },
   'vite-done': {
     files: { 'package.json': EMBER('^7.4.2'), 'vite.config.mjs': VITE_DONE, 'app/a.gjs': GJS },
