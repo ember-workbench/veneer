@@ -185,6 +185,14 @@ const strayMessage = (char: string): string =>
 const duplicateMessage = (key: string): string =>
   `The key "${key}" occurs two times in this object.`
 
+/** Removes the "(" and the ")" of a literal that is the whole mustache: `{{array 1 2}}`. */
+const unwrap = (call: Call | undefined): void => {
+  if (call) {
+    call.open.text = call.open.text.slice(1)
+    call.close.text = call.close.text.slice(0, -1)
+  }
+}
+
 const plain = (end: number): Part => ({ end, call: undefined, head: -1 })
 
 /** True when a template string text ends at `at`: a closing backtick or a "${". */
@@ -240,7 +248,7 @@ export class Scanner {
         break
       }
       // "\{{" is an escaped mustache, so it is text. "\\{{" is a backslash and a mustache.
-      if (open > start && s[open - 1] === '\\' && !(open - 1 > start && s[open - 2] === '\\')) {
+      if (this.isEscaped(open, start)) {
         at = open + 2
         continue
       }
@@ -250,6 +258,12 @@ export class Scanner {
     text.push([at, end])
     this.checkTags(text)
     this.checkBlockParams(start, end)
+  }
+
+  /** True when a backslash escapes the "{{" at `open`: "\\{{" is a backslash and a mustache. */
+  private isEscaped(open: number, start: number): boolean {
+    const s = this.source
+    return open > start && s[open - 1] === '\\' && !(open - 1 > start && s[open - 2] === '\\')
   }
 
   /**
@@ -366,9 +380,8 @@ export class Scanner {
       const close = this.closeAt(at, triple)
       if (close > 0) {
         // A literal that is the whole mustache is the helper call itself: `{{array 1 2}}`.
-        if (parts === 1 && sole) {
-          sole.open.text = sole.open.text.slice(1)
-          sole.close.text = sole.close.text.slice(0, -1)
+        if (parts === 1) {
+          unwrap(sole)
         }
         if (key !== -1) {
           this.leave('hash', open, at + close)
@@ -779,20 +792,30 @@ export class Scanner {
         continue
       }
       const pair = this.pairKey(at, end, pairs > 0 && comma === -1 ? previousKey : undefined)
-      if (keys.has(pair.key)) {
-        this.fail(pair.keyStart, duplicateMessage(pair.key))
-      }
-      keys.add(pair.key)
-      const valueStart = this.pairValueStart(start, pair, end)
-      this.separate(previousEnd, pair.keyStart)
-      this.pairEdits(pair, valueStart)
-      at = this.value(valueStart, end)
+      this.addKey(keys, pair)
+      at = this.pairValue(start, pair, previousEnd, end)
       pairs += 1
       comma = -1
       previousEnd = at
       last = at
       previousKey = pair.key
     }
+  }
+
+  /** Adds the key of `pair` to the keys of the object. A key that is already there is an error. */
+  private addKey(keys: Set<string>, pair: Pair): void {
+    if (keys.has(pair.key)) {
+      this.fail(pair.keyStart, duplicateMessage(pair.key))
+    }
+    keys.add(pair.key)
+  }
+
+  /** Reads the value of `pair`, with the edits of the pair, and gives the offset after it. */
+  private pairValue(start: number, pair: Pair, previousEnd: number, end: number): number {
+    const valueStart = this.pairValueStart(start, pair, end)
+    this.separate(previousEnd, pair.keyStart)
+    this.pairEdits(pair, valueStart)
+    return this.value(valueStart, end)
   }
 
   /** Fails: a value in an object is followed by something that is not "," or "}". */

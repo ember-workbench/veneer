@@ -234,11 +234,15 @@ function* clauseBindings(clause: string, from: string, clauseStart: number): Gen
     yield { local: namespace[1]!, imported: '*', from, offset }
   }
   const braces = /\{([^}]*)\}/.exec(clause)
-  if (!braces) {
-    return
+  if (braces) {
+    yield* namedBindings(braces[1]!, from, clauseStart + braces.index + 1)
   }
-  let offset = clauseStart + braces.index + 1
-  for (const part of braces[1]!.split(',')) {
+}
+
+/** The bindings of the names in the braces of an import: `{ a, b as c }`. */
+function* namedBindings(names: string, from: string, start: number): Generator<Binding> {
+  let offset = start
+  for (const part of names.split(',')) {
     const spec = /^(\s*)(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part)
     if (spec && !spec[2]) {
       const local = spec[4] ?? spec[3]!
@@ -436,16 +440,9 @@ function declaredNames(code: string, open: number): string[] {
   let depth = 0
   for (let i = open + 1; i < code.length; i += 1) {
     const char = code[i]
-    if (char === '{') {
-      depth += 1
-      continue
-    }
-    if (char === '}') {
-      if (depth === 0) {
-        break
-      }
-      depth -= 1
-      continue
+    depth += braceDelta(char)
+    if (depth < 0) {
+      break
     }
     if (char !== '#' || depth !== 0) {
       continue
@@ -462,6 +459,9 @@ function declaredNames(code: string, open: number): string[] {
   }
   return names
 }
+
+/** The change of the brace depth that `char` makes. */
+const braceDelta = (char: string | undefined): number => (char === '{' ? 1 : char === '}' ? -1 : 0)
 
 /** True when the "#name" at `at` declares the name: it does not come after a "." or before `in`. */
 function declares(code: string, open: number, name: RegExpExecArray): boolean {
