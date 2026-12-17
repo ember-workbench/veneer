@@ -1,6 +1,7 @@
 // `veneer adopt` and `veneer eject`. Each command makes a plan: the new text of each file, and
 // the messages. `writePlan` writes it; `planDiff` shows it as a unified diff (`--dry-run`).
 import {
+  type Dirent,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -16,7 +17,14 @@ import { unifiedDiff } from './diff.js'
 import { keysAt, removeProperty, setProperty } from './json.js'
 import { rewriteModule } from './module.js'
 import type { Helper, Kind } from './template.js'
-import { atLeast, lowerBound, parseVersion, veneerAlias, veneerAliasVersion } from './version.js'
+import {
+  atLeast,
+  lowerBound,
+  parseVersion,
+  veneerAlias,
+  veneerAliasVersion,
+  type Version,
+} from './version.js'
 import {
   addVeneerLiterals,
   hasVeneerLiterals,
@@ -159,9 +167,12 @@ const parsePackage = (text: string) => JSON.parse(text) as PackageJson
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies'] as const
 
-function emberSource(
-  text: string,
-): { field: (typeof DEPENDENCY_FIELDS)[number]; range: string } | null {
+interface EmberSource {
+  field: (typeof DEPENDENCY_FIELDS)[number]
+  range: string
+}
+
+function emberSource(text: string): EmberSource | null {
   const pkg = parsePackage(text)
   for (const field of DEPENDENCY_FIELDS) {
     const range = pkg[field]?.['ember-source']
@@ -179,18 +190,33 @@ function installedEmberVersion(root: string): string | null {
 
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'tmp', 'declarations'])
 
+/** The path from the root, with "/". */
+function relativePath(root: string, path: string): string {
+  return relative(root, path).split(sep).join('/')
+}
+
+const TEMPLATE_FILE = /\.(hbs|gjs|gts)$/
+
+/** The entries of a folder, in order of name. */
+function sortedEntries(folder: string): Dirent[] {
+  const entries = readdirSync(folder, { withFileTypes: true })
+  return entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+}
+
+/** `true` for a folder that the search of templates enters. */
+function entersFolder(entry: Dirent): boolean {
+  return entry.isDirectory() && !SKIPPED_FOLDERS.has(entry.name) && !entry.name.startsWith('.')
+}
+
 /** The .hbs, .gjs and .gts files of the app, from the root, with "/", in order. */
 function templateFiles(root: string): string[] {
   const files: string[] = []
   const walk = (folder: string) => {
-    const entries = readdirSync(folder, { withFileTypes: true })
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    for (const entry of entries) {
+    for (const entry of sortedEntries(folder)) {
       const path = join(folder, entry.name)
-      if (entry.isDirectory()) {
-        if (!SKIPPED_FOLDERS.has(entry.name) && !entry.name.startsWith('.')) walk(path)
-      } else if (entry.isFile() && /\.(hbs|gjs|gts)$/.test(entry.name)) {
-        files.push(relative(root, path).split(sep).join('/'))
+      if (entersFolder(entry)) walk(path)
+      else if (entry.isFile() && TEMPLATE_FILE.test(entry.name)) {
+        files.push(relativePath(root, path))
       }
     }
   }
@@ -207,28 +233,42 @@ function writtenTests(root: string): Map<string, string> {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const path = join(current, entry.name)
       if (entry.isDirectory()) walk(path)
-      else if (entry.isFile()) {
-        const text = readFileSync(path, 'utf8')
-        if (isWrittenTest(text)) found.set(relative(root, path).split(sep).join('/'), text)
-      }
+      else if (entry.isFile()) addWrittenTest(found, root, path)
     }
   }
   walk(folder)
   return found
 }
 
+function addWrittenTest(found: Map<string, string>, root: string, path: string): void {
+  const text = readFileSync(path, 'utf8')
+  if (isWrittenTest(text)) found.set(relativePath(root, path), text)
+}
+
 function findViteConfig(root: string): string | null {
   return VITE_CONFIGS.find(name => existsSync(join(root, name))) ?? null
 }
 
-/** Makes the plan of `veneer adopt`. Throws a `UsageError` when the folder has no package.json. */
-export function planAdopt(options: AdoptOptions): Plan {
+/** What a step of `veneer adopt` reads and writes. */
+interface AdoptContext {
+  root: string
+  plan: PlanBuilder
+  features: ReadonlySet<Feature>
+  writeTests: boolean
+  /** The tests to write, by path. */
+  tests: Map<string, string>
+  /** Adds the test of a file. Gives `false` when the test cannot go there. */
+  addTest: (file: string, text: string) => boolean
+}
+
+interface EmberAlias {
+  field: string
+  before: string
+  after: string
+}
+
+function makeAdoptContext(options: AdoptOptions, plan: PlanBuilder): AdoptContext {
   const root = options.root
-  const features = new Set(options.features ?? DEFAULT_FEATURES)
-  const writeTests = options.tests ?? true
-  const plan = new PlanBuilder('adopt', root)
-  const pkgText = readPackageJson(root)
-  const existingTests = writtenTests(root)
   const tests = new Map<string, string>()
   const addTest = (file: string, text: string): boolean => {
     const path = testPath(file)
@@ -240,166 +280,260 @@ export function planAdopt(options: AdoptOptions): Plan {
     tests.set(path, text)
     return true
   }
-
-  // ember-source: the version decides if the imports of array and hash can go.
-  const ember = emberSource(pkgText)
-  let emberRange = ember?.range ?? null
-  let alias: { field: string; before: string; after: string } | null = null
-  if (features.has('ember-source')) {
-    if (!ember) {
-      plan.error('ember-source: package.json has no ember-source dependency.')
-    } else if (veneerAliasVersion(ember.range)) {
-      plan.info(`ember-source: ${ember.range} is the Veneer build already.`)
-    } else {
-      const installed = installedEmberVersion(root)
-      const version = installed ?? lowerBound(ember.range)?.text ?? null
-      const parsed = version === null ? null : parseVersion(version)
-      if (!parsed) {
-        plan.error(
-          `ember-source: the codemod cannot read a version from "${ember.range}". Install the dependencies, then run veneer adopt again.`,
-        )
-      } else if (!atLeast(parsed, 7, 4, 2)) {
-        // ember-source/README.md: the Veneer patches apply to 7.4.2 and later.
-        plan.error(
-          `ember-source: Veneer has no build of ember-source ${parsed.text}. The Veneer patches apply to 7.4.2 and later.`,
-        )
-      } else {
-        alias = { field: ember.field, before: ember.range, after: veneerAlias(parsed.text) }
-        emberRange = alias.after
-        if (!installed) {
-          plan.info(
-            `ember-source: the alias uses ${parsed.text}, the lowest version of "${ember.range}" (ember-source is not in node_modules).`,
-          )
-        }
-      }
-    }
+  return {
+    root,
+    plan,
+    features: new Set(options.features ?? DEFAULT_FEATURES),
+    writeTests: options.tests ?? true,
+    tests,
+    addTest,
   }
-  const bound = emberRange === null ? null : lowerBound(emberRange)
-  const installed = installedEmberVersion(root)
+}
+
+/** `true` when ember-source has `array` and `hash` as keywords: from 7.1. */
+function hasKeywords(bound: Version | null, installed: string | null): boolean {
   const installedVersion = installed === null ? null : parseVersion(installed)
-  const keywords =
+  return (
     bound !== null &&
     atLeast(bound, 7, 1) &&
     (installedVersion === null || atLeast(installedVersion, 7, 1))
+  )
+}
 
-  // Vite: the Veneer compiler runs only as a Vite plugin.
-  const viteFile = findViteConfig(root)
-  const viteText = viteFile === null ? null : read(root, viteFile)
-  let buildRunsPlugin = viteText !== null && hasVeneerLiterals(viteText)
-  let compilerNeeded = false
-  if (features.has('vite')) {
-    if (viteFile === null || viteText === null) {
-      plan.error(
-        `vite: the app has no ${VITE_CONFIGS.join(', ')}. The Veneer compiler runs only as a Vite plugin: move the app to Vite (Embroider) first.`,
-      )
-    } else {
-      try {
-        const after = addVeneerLiterals(viteText, viteFile)
-        if (after === viteText || !writeTests || addTest(viteFile, viteTest({ file: viteFile }))) {
-          compilerNeeded = true
-          buildRunsPlugin = true
-          if (after !== viteText) {
-            plan.change(viteFile, viteText, after)
-            plan.info(`vite: added veneerLiterals() to ${viteFile}.`)
-          }
-        }
-      } catch (error) {
-        if (!(error instanceof ViteConfigError)) throw error
-        plan.error(`vite: ${error.message}`)
-        buildRunsPlugin = false
+/** The alias of the `ember-source` feature, or `null` when the dependency does not change. */
+function planEmberSource(ctx: AdoptContext, ember: EmberSource | null): EmberAlias | null {
+  const { plan, root } = ctx
+  if (!ember) {
+    plan.error('ember-source: package.json has no ember-source dependency.')
+    return null
+  }
+  if (veneerAliasVersion(ember.range)) {
+    plan.info(`ember-source: ${ember.range} is the Veneer build already.`)
+    return null
+  }
+  const installed = installedEmberVersion(root)
+  const version = installed ?? lowerBound(ember.range)?.text ?? null
+  const parsed = version === null ? null : parseVersion(version)
+  if (!parsed) {
+    plan.error(
+      `ember-source: the codemod cannot read a version from "${ember.range}". Install the dependencies, then run veneer adopt again.`,
+    )
+    return null
+  }
+  if (!atLeast(parsed, 7, 4, 2)) {
+    // ember-source/README.md: the Veneer patches apply to 7.4.2 and later.
+    plan.error(
+      `ember-source: Veneer has no build of ember-source ${parsed.text}. The Veneer patches apply to 7.4.2 and later.`,
+    )
+    return null
+  }
+  if (!installed) {
+    plan.info(
+      `ember-source: the alias uses ${parsed.text}, the lowest version of "${ember.range}" (ember-source is not in node_modules).`,
+    )
+  }
+  return { field: ember.field, before: ember.range, after: veneerAlias(parsed.text) }
+}
+
+interface ViteState {
+  /** `true` when the build of the app runs `veneerLiterals()`. */
+  buildRunsPlugin: boolean
+  /** `true` when the app needs the compiler package. */
+  compilerNeeded: boolean
+}
+
+/** Adds the plugin to the Vite config, with its test. */
+function addVitePlugin(ctx: AdoptContext, viteFile: string, viteText: string, state: ViteState) {
+  const { plan } = ctx
+  try {
+    const after = addVeneerLiterals(viteText, viteFile)
+    if (
+      after === viteText ||
+      !ctx.writeTests ||
+      ctx.addTest(viteFile, viteTest({ file: viteFile }))
+    ) {
+      state.compilerNeeded = true
+      state.buildRunsPlugin = true
+      if (after !== viteText) {
+        plan.change(viteFile, viteText, after)
+        plan.info(`vite: added veneerLiterals() to ${viteFile}.`)
       }
     }
+  } catch (error) {
+    if (!(error instanceof ViteConfigError)) throw error
+    plan.error(`vite: ${error.message}`)
+    state.buildRunsPlugin = false
   }
+}
 
-  // The templates.
-  const helpers = new Set<Kind>([
+/** The `vite` feature: the Veneer compiler runs only as a Vite plugin. */
+function planVite(ctx: AdoptContext): ViteState {
+  const viteFile = findViteConfig(ctx.root)
+  const viteText = viteFile === null ? null : read(ctx.root, viteFile)
+  const state: ViteState = {
+    buildRunsPlugin: viteText !== null && hasVeneerLiterals(viteText),
+    compilerNeeded: false,
+  }
+  if (!ctx.features.has('vite')) return state
+  if (viteFile === null || viteText === null) {
+    ctx.plan.error(
+      `vite: the app has no ${VITE_CONFIGS.join(', ')}. The Veneer compiler runs only as a Vite plugin: move the app to Vite (Embroider) first.`,
+    )
+    return state
+  }
+  addVitePlugin(ctx, viteFile, viteText, state)
+  return state
+}
+
+/** The helpers that the features `literals` and `strings` rewrite. */
+function adoptHelpers(features: ReadonlySet<Feature>): Set<Kind> {
+  return new Set<Kind>([
     ...(features.has('literals') ? (['array', 'hash'] as const) : []),
     ...(features.has('strings') ? (['concat'] as const) : []),
   ])
-  if (helpers.size > 0) {
+}
+
+/** The templates. Gives `true` when the app needs the compiler package. */
+function planAdoptTemplates(
+  ctx: AdoptContext,
+  buildRunsPlugin: boolean,
+  bound: Version | null,
+  keywords: boolean,
+): boolean {
+  const { plan, features } = ctx
+  const helpers = adoptHelpers(features)
+  if (helpers.size === 0) return false
+  if (!buildRunsPlugin) {
     const names = ['literals', 'strings']
       .filter(name => features.has(name as Feature))
       .join(' and ')
-    if (!buildRunsPlugin) {
-      plan.error(
-        `${names}: the templates do not change, because the build of the app does not run veneerLiterals(). Add it to the Vite config (veneer adopt --features vite), then run veneer adopt again.`,
-      )
-    } else {
-      compilerNeeded = true
-      rewriteTemplates(plan, root, {
-        helpers,
-        removeImports: keywords,
-        addTest: writeTests ? addTest : null,
-      })
-      if (
-        !keywords &&
-        features.has('literals') &&
-        plan.changes.some(change => /\.g[jt]s$/.test(change.path))
-      ) {
-        plan.info(
-          `literals: the imports of array and hash from '@ember/helper' stay. ${bound ? `ember-source ${bound.text}` : 'This ember-source'} does not have them as keywords: they are keywords from ember-source 7.1.`,
-        )
-      }
-    }
+    plan.error(
+      `${names}: the templates do not change, because the build of the app does not run veneerLiterals(). Add it to the Vite config (veneer adopt --features vite), then run veneer adopt again.`,
+    )
+    return false
   }
+  rewriteTemplates(plan, ctx.root, {
+    helpers,
+    removeImports: keywords,
+    addTest: ctx.writeTests ? ctx.addTest : null,
+  })
+  if (
+    !keywords &&
+    features.has('literals') &&
+    plan.changes.some(change => /\.g[jt]s$/.test(change.path))
+  ) {
+    plan.info(
+      `literals: the imports of array and hash from '@ember/helper' stay. ${bound ? `ember-source ${bound.text}` : 'This ember-source'} does not have them as keywords: they are keywords from ember-source 7.1.`,
+    )
+  }
+  return true
+}
 
-  // package.json.
-  const version = `^${veneerVersion()}`
+/** The text of package.json with `name` in devDependencies, unless it is there already. */
+function withDevDependency(pkgText: string, name: string): string {
+  const pkg = parsePackage(pkgText)
+  if (pkg.dependencies?.[name] !== undefined || pkg.devDependencies?.[name] !== undefined)
+    return pkgText
+  return setProperty(pkgText, ['devDependencies'], name, `^${veneerVersion()}`, {
+    after: 'dependencies',
+  })
+}
+
+/** The text of package.json after `veneer adopt`, with the `test:veneer` script. */
+function adoptedPackageJson(
+  ctx: AdoptContext,
+  pkgText: string,
+  alias: EmberAlias | null,
+  compilerNeeded: boolean,
+): string {
   let pkgAfter = pkgText
-  const addDevDependency = (name: string) => {
-    const pkg = parsePackage(pkgAfter)
-    if (pkg.dependencies?.[name] !== undefined || pkg.devDependencies?.[name] !== undefined) return
-    pkgAfter = setProperty(pkgAfter, ['devDependencies'], name, version, { after: 'dependencies' })
-  }
-  if (compilerNeeded) addDevDependency(COMPILER_PACKAGE)
-  if (features.has('service')) addDevDependency(EMBER_PACKAGE)
+  if (compilerNeeded) pkgAfter = withDevDependency(pkgAfter, COMPILER_PACKAGE)
+  if (ctx.features.has('service')) pkgAfter = withDevDependency(pkgAfter, EMBER_PACKAGE)
   if (alias) pkgAfter = setProperty(pkgAfter, [alias.field], 'ember-source', alias.after)
-  const changesTests = writeTests && (tests.size > 0 || pkgAfter !== pkgText)
-  if (changesTests) {
-    const script = parsePackage(pkgAfter).scripts?.['test:veneer']
-    if (script === undefined) {
-      pkgAfter = setProperty(pkgAfter, ['scripts'], 'test:veneer', TEST_SCRIPT)
-    } else if (script !== TEST_SCRIPT) {
-      plan.warn(
-        `package.json has a test:veneer script that is not "${TEST_SCRIPT}". The script does not change.`,
-      )
-    }
+  if (!(ctx.writeTests && (ctx.tests.size > 0 || pkgAfter !== pkgText))) return pkgAfter
+  const script = parsePackage(pkgAfter).scripts?.['test:veneer']
+  if (script === undefined) {
+    return setProperty(pkgAfter, ['scripts'], 'test:veneer', TEST_SCRIPT)
   }
+  if (script !== TEST_SCRIPT) {
+    ctx.plan.warn(
+      `package.json has a test:veneer script that is not "${TEST_SCRIPT}". The script does not change.`,
+    )
+  }
+  return pkgAfter
+}
+
+/** The test of package.json. */
+function addPackageTest(
+  ctx: AdoptContext,
+  pkgAfter: string,
+  alias: EmberAlias | null,
+  existingTests: ReadonlyMap<string, string>,
+): void {
+  const final = parsePackage(pkgAfter)
+  const aliasNow = emberSource(pkgAfter)
+  const before =
+    alias?.before ??
+    parseWrittenTest(existingTests.get(testPath('package.json')) ?? '')?.emberSourceBefore
+  ctx.addTest(
+    'package.json',
+    packageJsonTest({
+      devDependencies: [COMPILER_PACKAGE, EMBER_PACKAGE].filter(
+        name => final.devDependencies?.[name] !== undefined,
+      ),
+      ...(aliasNow && veneerAliasVersion(aliasNow.range) && before !== undefined
+        ? { emberSource: { field: aliasNow.field, before } }
+        : {}),
+      script: final.scripts?.['test:veneer'] === TEST_SCRIPT,
+    }),
+  )
+}
+
+/** The messages about package.json. */
+function packageMessages(
+  plan: PlanBuilder,
+  pkgText: string,
+  pkgAfter: string,
+  alias: EmberAlias | null,
+): void {
+  const added = [COMPILER_PACKAGE, EMBER_PACKAGE].filter(
+    name =>
+      parsePackage(pkgText).devDependencies?.[name] === undefined &&
+      parsePackage(pkgAfter).devDependencies?.[name] !== undefined,
+  )
+  if (added.length > 0) plan.info(`package.json: added ${added.join(' and ')} to devDependencies.`)
+  if (alias) {
+    plan.info(
+      `ember-source: "${alias.before}" became "${alias.after}". @veneer-ts/ember-source is not on npm yet: the install fails until Veneer is released.`,
+    )
+  }
+}
+
+/** Makes the plan of `veneer adopt`. Throws a `UsageError` when the folder has no package.json. */
+export function planAdopt(options: AdoptOptions): Plan {
+  const plan = new PlanBuilder('adopt', options.root)
+  const ctx = makeAdoptContext(options, plan)
+  const pkgText = readPackageJson(ctx.root)
+  const existingTests = writtenTests(ctx.root)
+
+  // ember-source: the version decides if the imports of array and hash can go.
+  const ember = emberSource(pkgText)
+  const alias = ctx.features.has('ember-source') ? planEmberSource(ctx, ember) : null
+  const emberRange = alias?.after ?? ember?.range ?? null
+  const bound = emberRange === null ? null : lowerBound(emberRange)
+  const keywords = hasKeywords(bound, installedEmberVersion(ctx.root))
+
+  const vite = planVite(ctx)
+  const templatesNeedCompiler = planAdoptTemplates(ctx, vite.buildRunsPlugin, bound, keywords)
+  const compilerNeeded = vite.compilerNeeded || templatesNeedCompiler
+
+  const pkgAfter = adoptedPackageJson(ctx, pkgText, alias, compilerNeeded)
   if (pkgAfter !== pkgText) {
     plan.change('package.json', pkgText, pkgAfter)
-    if (writeTests) {
-      const final = parsePackage(pkgAfter)
-      const aliasNow = emberSource(pkgAfter)
-      const before =
-        alias?.before ??
-        parseWrittenTest(existingTests.get(testPath('package.json')) ?? '')?.emberSourceBefore
-      addTest(
-        'package.json',
-        packageJsonTest({
-          devDependencies: [COMPILER_PACKAGE, EMBER_PACKAGE].filter(
-            name => final.devDependencies?.[name] !== undefined,
-          ),
-          ...(aliasNow && veneerAliasVersion(aliasNow.range) && before !== undefined
-            ? { emberSource: { field: aliasNow.field, before } }
-            : {}),
-          script: final.scripts?.['test:veneer'] === TEST_SCRIPT,
-        }),
-      )
-    }
-    const added = [COMPILER_PACKAGE, EMBER_PACKAGE].filter(
-      name =>
-        parsePackage(pkgText).devDependencies?.[name] === undefined &&
-        parsePackage(pkgAfter).devDependencies?.[name] !== undefined,
-    )
-    if (added.length > 0)
-      plan.info(`package.json: added ${added.join(' and ')} to devDependencies.`)
-    if (alias) {
-      plan.info(
-        `ember-source: "${alias.before}" became "${alias.after}". @veneer-ts/ember-source is not on npm yet: the install fails until Veneer is released.`,
-      )
-    }
+    if (ctx.writeTests) addPackageTest(ctx, pkgAfter, alias, existingTests)
+    packageMessages(plan, pkgText, pkgAfter, alias)
   }
-  for (const [path, text] of tests) plan.change(path, read(root, path), text)
+  for (const [path, text] of ctx.tests) plan.change(path, read(ctx.root, path), text)
   return plan
 }
 
@@ -459,94 +593,123 @@ export interface EjectOptions {
   root: string
 }
 
-/** Makes the plan of `veneer eject`. Throws a `UsageError` when the folder has no package.json. */
-export function planEject(options: EjectOptions): Plan {
-  const root = options.root
-  const plan = new PlanBuilder('eject', root)
-  const pkgText = readPackageJson(root)
-  const tests = writtenTests(root)
+/** The records of the tests that `veneer adopt` wrote, by the file that each one tests. */
+function writtenRecords(tests: ReadonlyMap<string, string>): Map<string, WrittenTest> {
   const records = new Map<string, WrittenTest>()
   for (const text of tests.values()) {
     const record = parseWrittenTest(text)
     if (record?.file !== undefined) records.set(record.file, record)
   }
+  return records
+}
 
-  // ember-source after eject: the range from before veneer adopt, in place of the Veneer build.
-  // ember-source 7.1 and later has array and hash as keywords in strict mode (CHANGELOG of
-  // v7.1.0: https://github.com/emberjs/ember.js/blob/v7.4.2/CHANGELOG.md). An older version
-  // needs the import of the helpers that eject writes.
+/**
+ * `true` when ember-source has `array` and `hash` as keywords after eject. The range is the
+ * range from before veneer adopt, in place of the Veneer build.
+ * ember-source 7.1 and later has them as keywords in strict mode (CHANGELOG of
+ * v7.1.0: https://github.com/emberjs/ember.js/blob/v7.4.2/CHANGELOG.md). An older version
+ * needs the import of the helpers that eject writes.
+ */
+function ejectKeywords(root: string, pkgText: string, records: Map<string, WrittenTest>): boolean {
   const ember = emberSource(pkgText)
   const aliasVersion = ember ? veneerAliasVersion(ember.range) : null
   const rangeAfter = aliasVersion
     ? (records.get('package.json')?.emberSourceBefore ?? aliasVersion)
     : (ember?.range ?? null)
   const bound = rangeAfter === null ? null : lowerBound(rangeAfter)
-  const installed = aliasVersion ? null : installedEmberVersion(root)
-  const installedVersion = installed === null ? null : parseVersion(installed)
-  const keywords =
-    bound !== null &&
-    atLeast(bound, 7, 1) &&
-    (installedVersion === null || atLeast(installedVersion, 7, 1))
+  return hasKeywords(bound, aliasVersion ? null : installedEmberVersion(root))
+}
 
+/** The Veneer build of a template file, and the kinds of Veneer syntax in it. */
+function veneerBuild(
+  source: string,
+  file: string,
+  keywords: boolean,
+): { code: string; kinds: Set<LiteralKind> } | null {
+  const result = transformModule(source, file, { importHelpers: !keywords })
+  if (!result.changed) return null
+  return { code: result.code, kinds: new Set(result.literals.map(literal => literal.kind)) }
+}
+
+/** The messages about a template file that eject changed. */
+function ejectMessages(
+  plan: PlanBuilder,
+  file: string,
+  kinds: ReadonlySet<LiteralKind>,
+  record: WrittenTest | undefined,
+  after: string,
+): void {
+  const literals = [...kinds].some(kind => kind !== 'private')
+  if (record?.original === undefined) {
+    if (literals) plan.info(`${file}: wrote ${HELPER_CALLS} in place of each literal.`)
+  } else if (after === record.original) {
+    plan.info(`${file}: gave back the text from before veneer adopt.`)
+  } else {
+    plan.info(
+      `${file}: changed after veneer adopt. Eject wrote ${HELPER_CALLS} in place of each literal.`,
+    )
+    if (record.changes?.some(change => change.remove !== '')) {
+      plan.info(
+        `${file}: the import of array or hash from '@ember/helper' does not come back. ember-source 7.1 and later does not need it.`,
+      )
+    }
+  }
+  if (kinds.has('private')) {
+    plan.info(
+      `${file}: wrote an accessor function for each private name in a template (this.#name), and set it in a static block of the class.`,
+    )
+    if (file.endsWith('.gts')) {
+      plan.warn(
+        `${file}: the accessor of a private name has the type any. Glint does not check the value that the template reads.`,
+      )
+    }
+  }
+}
+
+/** The eject of each template file. */
+function ejectTemplates(
+  plan: PlanBuilder,
+  root: string,
+  records: Map<string, WrittenTest>,
+  keywords: boolean,
+): void {
   for (const file of templateFiles(root)) {
     const source = readFileSync(join(root, file), 'utf8')
-    let build: string
-    const kinds = new Set<LiteralKind>()
+    let build: { code: string; kinds: Set<LiteralKind> } | null
     try {
-      const result = transformModule(source, file, { importHelpers: !keywords })
-      if (!result.changed) continue
-      build = result.code
-      for (const literal of result.literals) kinds.add(literal.kind)
+      build = veneerBuild(source, file, keywords)
     } catch (error) {
       const message = error instanceof LiteralError ? error.message : String(error)
       plan.error(`${file}: the Veneer compiler stops at this file: ${message}`)
       continue
     }
+    if (build === null) continue
     const record = records.get(file)
-    const after = restore(build, record)
+    const after = restore(build.code, record)
     plan.change(file, source, after)
-    const literals = [...kinds].some(kind => kind !== 'private')
-    if (record?.original === undefined) {
-      if (literals) plan.info(`${file}: wrote ${HELPER_CALLS} in place of each literal.`)
-    } else if (after === record.original) {
-      plan.info(`${file}: gave back the text from before veneer adopt.`)
-    } else {
-      plan.info(
-        `${file}: changed after veneer adopt. Eject wrote ${HELPER_CALLS} in place of each literal.`,
-      )
-      if (record.changes?.some(change => change.remove !== '')) {
-        plan.info(
-          `${file}: the import of array or hash from '@ember/helper' does not come back. ember-source 7.1 and later does not need it.`,
-        )
-      }
-    }
-    if (kinds.has('private')) {
-      plan.info(
-        `${file}: wrote an accessor function for each private name in a template (this.#name), and set it in a static block of the class.`,
-      )
-      if (file.endsWith('.gts')) {
-        plan.warn(
-          `${file}: the accessor of a private name has the type any. Glint does not check the value that the template reads.`,
-        )
-      }
-    }
+    ejectMessages(plan, file, build.kinds, record, after)
   }
+}
 
+/** Removes the plugin from the Vite config. */
+function ejectVite(plan: PlanBuilder, root: string): void {
   const viteFile = findViteConfig(root)
   const viteText = viteFile === null ? null : read(root, viteFile)
-  if (viteFile !== null && viteText !== null) {
-    try {
-      const after = removeVeneerLiterals(viteText, viteFile)
-      if (after !== viteText) {
-        plan.change(viteFile, viteText, after)
-        plan.info(`vite: removed veneerLiterals() from ${viteFile}.`)
-      }
-    } catch (error) {
-      if (!(error instanceof ViteConfigError)) throw error
-      plan.error(`vite: ${error.message}`)
+  if (viteFile === null || viteText === null) return
+  try {
+    const after = removeVeneerLiterals(viteText, viteFile)
+    if (after !== viteText) {
+      plan.change(viteFile, viteText, after)
+      plan.info(`vite: removed veneerLiterals() from ${viteFile}.`)
     }
+  } catch (error) {
+    if (!(error instanceof ViteConfigError)) throw error
+    plan.error(`vite: ${error.message}`)
   }
+}
 
+/** The text of package.json without the Veneer packages and the `test:veneer` script. */
+function withoutVeneerPackages(plan: PlanBuilder, pkgText: string): string {
   let pkgAfter = pkgText
   for (const field of DEPENDENCY_FIELDS) {
     for (const name of [COMPILER_PACKAGE, EMBER_PACKAGE]) {
@@ -554,31 +717,62 @@ export function planEject(options: EjectOptions): Plan {
     }
   }
   const script = parsePackage(pkgAfter).scripts?.['test:veneer']
-  if (script === TEST_SCRIPT) pkgAfter = removeProperty(pkgAfter, ['scripts'], 'test:veneer')
-  else if (script !== undefined)
+  if (script === TEST_SCRIPT) return removeProperty(pkgAfter, ['scripts'], 'test:veneer')
+  if (script !== undefined)
     plan.warn(
       'package.json: the test:veneer script is not the one that veneer adopt wrote. It stays.',
     )
-  const emberNow = emberSource(pkgAfter)
+  return pkgAfter
+}
+
+/** The text of package.json with the range of ember-source from before veneer adopt. */
+function withEmberSourceBefore(
+  plan: PlanBuilder,
+  pkgText: string,
+  records: Map<string, WrittenTest>,
+): string {
+  const emberNow = emberSource(pkgText)
   const aliasNow = emberNow ? veneerAliasVersion(emberNow.range) : null
-  if (emberNow && aliasNow) {
-    const before = records.get('package.json')?.emberSourceBefore
-    pkgAfter = setProperty(pkgAfter, [emberNow.field], 'ember-source', before ?? aliasNow)
-    if (before !== undefined) {
-      plan.info(`ember-source: "${emberNow.range}" became "${before}" again.`)
-    } else {
-      plan.warn(
-        `ember-source: the range from before veneer adopt is not known (${testPath('package.json')} is not there). ember-source is ${aliasNow} now: change the range if necessary.`,
-      )
-    }
+  if (!emberNow || !aliasNow) return pkgText
+  const before = records.get('package.json')?.emberSourceBefore
+  const pkgAfter = setProperty(pkgText, [emberNow.field], 'ember-source', before ?? aliasNow)
+  if (before !== undefined) {
+    plan.info(`ember-source: "${emberNow.range}" became "${before}" again.`)
+  } else {
+    plan.warn(
+      `ember-source: the range from before veneer adopt is not known (${testPath('package.json')} is not there). ember-source is ${aliasNow} now: change the range if necessary.`,
+    )
   }
-  // An object that eject made empty goes, as veneer adopt added it.
+  return pkgAfter
+}
+
+/** The text of package.json without an object that eject made empty, as veneer adopt added it. */
+function withoutEmptied(pkgAfter: string, pkgText: string): string {
+  let result = pkgAfter
   for (const field of ['devDependencies', 'scripts']) {
-    const keys = keysAt(pkgAfter, [field])
+    const keys = keysAt(result, [field])
     if (keys?.length === 0 && (keysAt(pkgText, [field])?.length ?? 0) > 0) {
-      pkgAfter = removeProperty(pkgAfter, [], field)
+      result = removeProperty(result, [], field)
     }
   }
+  return result
+}
+
+/** Makes the plan of `veneer eject`. Throws a `UsageError` when the folder has no package.json. */
+export function planEject(options: EjectOptions): Plan {
+  const root = options.root
+  const plan = new PlanBuilder('eject', root)
+  const pkgText = readPackageJson(root)
+  const tests = writtenTests(root)
+  const records = writtenRecords(tests)
+
+  ejectTemplates(plan, root, records, ejectKeywords(root, pkgText, records))
+  ejectVite(plan, root)
+
+  const pkgAfter = withoutEmptied(
+    withEmberSourceBefore(plan, withoutVeneerPackages(plan, pkgText), records),
+    pkgText,
+  )
   if (pkgAfter !== pkgText) {
     plan.change('package.json', pkgText, pkgAfter)
     plan.info('package.json: removed the Veneer packages.')
