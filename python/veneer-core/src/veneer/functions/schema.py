@@ -52,20 +52,31 @@ def _fail(path: str, message: str) -> SchemaError:
     return SchemaError(f"{path}: {message}")
 
 
-def _convert_ref(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
+def _without_notes(schema: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in schema.items() if key not in NOTES}
+
+
+def _follow_ref(
+    schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple
+) -> tuple[dict[str, Any], tuple]:
+    """The schema that a reference names, and the names that were followed."""
     name = schema.pop("$ref").removeprefix("#/$defs/")
     if schema:
         raise _fail(path, f'a reference has no key "{next(iter(schema))}"')
     if name in seen or name not in defs:
         raise _fail(path, f"the model {name} refers to itself, and the subset has no recursion")
-    return convert(defs[name], defs, path, (*seen, name))
+    return _without_notes(defs[name]), (*seen, name)
 
 
-def _convert_union(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
+def _union_option(schema: dict[str, Any], path: str) -> dict[str, Any]:
+    """The option of `<type> | None` that is not None."""
     options = schema.pop("anyOf")
     if schema or len(options) != 2 or NULL not in options or options[0] == options[1]:
         raise _fail(path, "a union is in the subset only as <type> | None")
-    other = convert(next(o for o in options if o != NULL), defs, path, seen)
+    return next(o for o in options if o != NULL)
+
+
+def _nullable_union(other: dict[str, Any], path: str) -> dict:
     if "type" not in other or isinstance(other["type"], list):
         raise _fail(path, "an enum or a type that can be null cannot also be None")
     return {**other, "type": [other["type"], "null"]}
@@ -94,32 +105,42 @@ def _inclusive_bounds(schema: dict[str, Any], path: str) -> None:
             schema[bound] = int(value) + step
 
 
-def _convert_object(
-    schema: dict[str, Any], out: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple
-) -> None:
+def _object_properties(schema: dict[str, Any], path: str) -> dict[str, Any]:
     if schema.get("additionalProperties", False) is not False:
         raise _fail(path, "an object with free keys, such as a dict, is not in the subset")
-    properties = {}
-    for key, child in schema.get("properties", {}).items():
-        name = _kebab(key, path)
-        properties[name] = convert(child, defs, f"{path}.properties.{name}", seen)
-    out["properties"] = properties
-    out["required"] = [_kebab(key, path) for key in schema.get("required", [])]
-    out["additionalProperties"] = False
+    return schema.get("properties", {})
+
+
+def _object_required(schema: dict[str, Any], path: str) -> list[str]:
+    return [_kebab(key, path) for key in schema.get("required", [])]
 
 
 def convert(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple = ()) -> dict:
-    """Converts one Pydantic schema to the subset. `defs` is the `$defs` of the top schema."""
-    schema = {key: value for key, value in schema.items() if key not in NOTES}
-    if "$ref" in schema:
-        return _convert_ref(schema, defs, path, seen)
+    """Converts one Pydantic schema to the subset. `defs` is the `$defs` of the top schema.
+    The recursion is direct: a helper between would use more stack frames for each level.
+    """
+    schema = _without_notes(schema)
+    while "$ref" in schema:
+        schema, seen = _follow_ref(schema, defs, path, seen)
     if "anyOf" in schema:
-        return _convert_union(schema, defs, path, seen)
+        return _nullable_union(convert(_union_option(schema, path), defs, path, seen), path)
     if "const" in schema:
         schema["enum"] = [schema.pop("const")]
     if "enum" in schema:
         return _convert_enum(schema, path)
-    return _convert_typed(schema, defs, path, seen)
+    kind = _typed_kind(schema, path)
+    out = {key: _number(value) for key, value in schema.items()}
+    if kind == "array":
+        out["items"] = convert(_items_schema(schema, path), defs, f"{path}.items", seen)
+    if kind == "object":
+        properties = {}
+        for key, child in _object_properties(schema, path).items():
+            name = _kebab(key, path)
+            properties[name] = convert(child, defs, f"{path}.properties.{name}", seen)
+        out["properties"] = properties
+        out["required"] = _object_required(schema, path)
+        out["additionalProperties"] = False
+    return out
 
 
 def _check_keys(schema: dict[str, Any], kind: str, path: str) -> None:
@@ -128,13 +149,14 @@ def _check_keys(schema: dict[str, Any], kind: str, path: str) -> None:
             raise _fail(path, f'the subset has no key "{key}" for the type {kind}')
 
 
-def _convert_items(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
+def _items_schema(schema: dict[str, Any], path: str) -> dict[str, Any]:
     if "items" not in schema:
         raise _fail(path, "a list must give the type of its items")
-    return convert(schema["items"], defs, f"{path}.items", seen)
+    return schema["items"]
 
 
-def _convert_typed(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
+def _typed_kind(schema: dict[str, Any], path: str) -> str:
+    """The type name of a typed schema, after the checks of its type and of its keys."""
     kind = schema.get("type")
     if kind not in KEYS:
         raise _fail(
@@ -143,9 +165,4 @@ def _convert_typed(schema: dict[str, Any], defs: dict[str, Any], path: str, seen
     if kind == "integer":
         _inclusive_bounds(schema, path)
     _check_keys(schema, kind, path)
-    out = {key: _number(value) for key, value in schema.items()}
-    if kind == "array":
-        out["items"] = _convert_items(schema, defs, path, seen)
-    if kind == "object":
-        _convert_object(schema, out, defs, path, seen)
-    return out
+    return kind

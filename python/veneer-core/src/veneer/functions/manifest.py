@@ -95,14 +95,13 @@ def _read_pairs(value: dict[str, Any], path: str) -> None:
             raise _fail(path, f"{low} must not be more than {high}")
 
 
-def _read_properties(properties: dict[str, Any], path: str) -> None:
-    for key, child in properties.items():
-        if not is_function_name(key):
-            raise _fail(path, f'property "{key}" must be in kebab case')
-        _read_schema(child, f"{path}.properties.{key}")
+def _check_property_key(key: str, path: str) -> None:
+    if not is_function_name(key):
+        raise _fail(path, f'property "{key}" must be in kebab case')
 
 
-def _read_object(value: dict[str, Any], path: str) -> None:
+def _read_object_parts(value: dict[str, Any], path: str) -> tuple[dict[str, Any], list[Any]]:
+    """The `properties` and the `required` of an object schema, after their type checks."""
     if value.get("additionalProperties") is not False:
         raise _fail(path, "additionalProperties must be false")
     properties = value.get("properties")
@@ -111,7 +110,10 @@ def _read_object(value: dict[str, Any], path: str) -> None:
     required = value.get("required")
     if not isinstance(required, list):
         raise _fail(path, "required must be a list")
-    _read_properties(properties, path)
+    return properties, required
+
+
+def _read_required(properties: dict[str, Any], required: list[Any], path: str) -> None:
     for key in required:
         if not isinstance(key, str) or key not in properties:
             raise _fail(path, f'required has "{key}", not a property')
@@ -120,7 +122,9 @@ def _read_object(value: dict[str, Any], path: str) -> None:
 
 
 def _read_schema(value: Any, path: str) -> None:
-    """Checks that `value` is a schema of the subset. It raises a `ManifestError` with the path."""
+    """Checks that `value` is a schema of the subset. It raises a `ManifestError` with the path.
+    The recursion is direct: a helper between would use more stack frames for each level.
+    """
     if not isinstance(value, dict):
         raise _fail(path, "a schema must be an object")
     if "enum" in value:
@@ -133,7 +137,11 @@ def _read_schema(value: Any, path: str) -> None:
             raise _fail(path, "an array schema must have items")
         _read_schema(value["items"], f"{path}.items")
     if name == "object":
-        _read_object(value, path)
+        properties, required = _read_object_parts(value, path)
+        for key, child in properties.items():
+            _check_property_key(key, path)
+            _read_schema(child, f"{path}.properties.{key}")
+        _read_required(properties, required, path)
 
 
 def _read_entry_keys(entry: dict[str, Any], name: str) -> None:
