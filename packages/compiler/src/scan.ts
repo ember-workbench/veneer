@@ -161,6 +161,11 @@ interface TemplateParts {
   before: Edit[]
 }
 
+const isQuote = (char: string | undefined) => char === '"' || char === "'"
+
+/** True when `char` starts an array, an object or a template string. */
+const isLiteralStart = (char: string | undefined) => char !== undefined && '[{`'.includes(char)
+
 const plain = (end: number): Part => ({ end, call: undefined, head: -1 })
 
 /** True when a template string text ends at `at`: a closing backtick or a "${". */
@@ -318,10 +323,7 @@ export class Scanner {
     let sole: Call | undefined
     // The "#" of a private name that is the first part of the mustache, or -1.
     let head = -1
-    // A mustache that is a hash literal: `{{key=value}}` (rule 22 of the Handlebars grammar).
-    // The grammar has no hash literal in a triple-stash.
-    const key = triple ? -1 : this.hashLiteralKey(start, end, true)
-    if (key !== -1) this.hashLiteral(open, key)
+    const key = this.bodyHash(open, start, triple, end)
     while (at < end) {
       const close = this.closeAt(at, triple)
       if (close > 0) {
@@ -349,28 +351,39 @@ export class Scanner {
     return end
   }
 
+  /**
+   * Starts the hash literal of a mustache, `{{key=value}}` (rule 22 of the Handlebars grammar),
+   * and gives the offset of its key, or -1. The grammar has no hash literal in a triple-stash.
+   */
+  private bodyHash(open: number, start: number, triple: boolean, end: number): number {
+    const key = triple ? -1 : this.hashLiteralKey(start, end, true)
+    if (key !== -1) this.hashLiteral(open, key)
+    return key
+  }
+
   /** Reads the part of a mustache at `at`. `first` is true for the first part. */
   private bodyPart(at: number, end: number, first: boolean): Part {
     const s = this.source
     const char = s[at]!
-    if (char === '"' || char === "'") {
-      // A string with no end is an error for Glimmer, not for the rewrite.
-      const after = this.stringEnd(at, end)
-      if (after === -1 && char === '"') {
-        this.quote ??= { offset: at, reason: 'This string has no closing quote.' }
-      }
-      return plain(after === -1 ? at + 1 : after)
-    }
+    if (isQuote(char)) return plain(this.bodyString(at, end))
     if (char === '[' && isSegmentPrefix(s[at - 1])) {
       const after = this.segmentEnd(at, end)
       return plain(after === -1 ? at + 1 : after)
     }
-    if (char === '[' || char === '{' || char === '`')
-      return { ...this.literal(char, at, end), head: -1 }
+    if (isLiteralStart(char)) return { ...this.literal(char, at, end), head: -1 }
     if (char === '(') return plain(this.subExpression(at, end))
     const after = this.word(at, end)
     const name = this.privatePath(at, after)
     return { end: after, call: undefined, head: first ? name : -1 }
+  }
+
+  /** The end of the string at `at` in a mustache. A string with no end is an error for Glimmer. */
+  private bodyString(at: number, end: number): number {
+    const after = this.stringEnd(at, end)
+    if (after === -1 && this.source[at] === '"') {
+      this.quote ??= { offset: at, reason: 'This string has no closing quote.' }
+    }
+    return after === -1 ? at + 1 : after
   }
 
   /** Reads the array, the object or the template string that starts with `char` at `at`. */
@@ -699,30 +712,42 @@ export class Scanner {
   private pairKey(at: number, end: number, afterValue: boolean, previousKey: string): Pair {
     const s = this.source
     const char = s[at]
-    if (char === '"' || char === "'") {
-      const after = this.stringEnd(at, end)
-      if (afterValue && (after === -1 || s[this.skipSpace(after, end)] !== ':')) {
-        this.helperCallError(at, previousKey)
-      }
-      this.fail(at, 'A key in quotes is not supported. Write the key with no quotes: name: value.')
-    }
+    if (isQuote(char)) this.quotedKey(at, end, afterValue, previousKey)
     if (s.startsWith('...', at)) this.fail(at, 'A spread ("...") is not supported in a literal.')
     if (char === '[') this.fail(at, 'A computed key is not supported. A key must be a name.')
-    const keyStart = at
     let keyEnd = at
     while (keyEnd < end && KEY_CHAR.test(s[keyEnd]!)) keyEnd += 1
-    if (keyEnd === keyStart) {
-      if (afterValue) this.helperCallError(keyEnd, previousKey)
-      this.fail(keyEnd, `Expected a key. A key is a name, for example "title".`)
-    }
-    const key = s.slice(keyStart, keyEnd)
+    if (keyEnd === at) this.missingKey(keyEnd, afterValue, previousKey)
     const colon = this.skipSpace(keyEnd, end)
-    if (s[colon] !== ':') {
-      if (afterValue) this.helperCallError(keyStart, previousKey)
-      if (s[colon] === '=') this.fail(colon, 'Use ":" between a key and its value.')
-      this.fail(keyStart, `The key "${key}" has no value. Write "${key}: value".`)
+    const pair = { key: s.slice(at, keyEnd), keyStart: at, keyEnd, colon }
+    if (s[colon] !== ':') this.missingColon(pair, afterValue, previousKey)
+    return pair
+  }
+
+  /** Fails: a key in quotes, or a helper call after a value. */
+  private quotedKey(at: number, end: number, afterValue: boolean, previousKey: string): never {
+    const after = this.stringEnd(at, end)
+    if (afterValue && (after === -1 || this.source[this.skipSpace(after, end)] !== ':')) {
+      this.helperCallError(at, previousKey)
     }
-    return { key, keyStart, keyEnd, colon }
+    return this.fail(
+      at,
+      'A key in quotes is not supported. Write the key with no quotes: name: value.',
+    )
+  }
+
+  /** Fails: no key at `at`. */
+  private missingKey(at: number, afterValue: boolean, previousKey: string): never {
+    if (afterValue) this.helperCallError(at, previousKey)
+    return this.fail(at, `Expected a key. A key is a name, for example "title".`)
+  }
+
+  /** Fails: the key of `pair` has no ":" after it. */
+  private missingColon(pair: Pair, afterValue: boolean, previousKey: string): never {
+    const { key, keyStart, colon } = pair
+    if (afterValue) this.helperCallError(keyStart, previousKey)
+    if (this.source[colon] === '=') this.fail(colon, 'Use ":" between a key and its value.')
+    return this.fail(keyStart, `The key "${key}" has no value. Write "${key}: value".`)
   }
 
   /** The offset of the value of a pair: it fails when the pair has no value. */
@@ -753,9 +778,9 @@ export class Scanner {
   private value(start: number, end: number): number {
     const s = this.source
     const char = s[start]
-    if (char === '[' || char === '{' || char === '`') return this.literal(char, start, end).end
+    if (isLiteralStart(char)) return this.literal(char, start, end).end
     if (char === '(') return this.subExpression(start, end)
-    if (char === '"' || char === "'") return this.quoted(start, end)
+    if (isQuote(char)) return this.quoted(start, end)
     if (s.startsWith('...', start))
       this.fail(start, 'A spread ("...") is not supported in a literal.')
     // A path, a number or a keyword: `@post.title`, `this.[a b]`, `-1`, `true`.
@@ -827,10 +852,10 @@ export class Scanner {
   private subPart(at: number, end: number, helper: boolean): number {
     const s = this.source
     const char = s[at]!
-    if (char === '"' || char === "'") return this.quoted(at, end)
+    if (isQuote(char)) return this.quoted(at, end)
     if (char === '(') return this.subExpression(at, end)
     if (char === '[' && isSegmentPrefix(s[at - 1])) return this.pathSegment(at, end)
-    if (char === '[' || char === '{' || char === '`') return this.literal(char, at, end).end
+    if (isLiteralStart(char)) return this.literal(char, at, end).end
     const after = this.word(at, end)
     const name = this.privatePath(at, after)
     if (helper && name !== -1) this.fail(name, CALLEE)

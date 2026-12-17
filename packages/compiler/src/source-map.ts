@@ -26,6 +26,14 @@ function vlq(value: number): string {
 
 const kindOf = (char: string) => (/\s/.test(char) ? 0 : /[\w$@]/.test(char) ? 1 : 2)
 
+/** True when a segment starts at `i`: at a line start, at `start`, or at a new word. */
+function startsSegment(source: string, i: number, start: number): boolean {
+  const before = source[i - 1]
+  if (i === start || before === undefined || before === '\n') return true
+  const kind = kindOf(source[i]!)
+  return kind !== 0 && kind !== kindOf(before)
+}
+
 /**
  * Gives the source map of `applyEdits(source, edits)`. Each line, each edit and each word of the
  * text that does not change starts a segment, as magic-string does with `hires: 'boundary'`.
@@ -62,10 +70,7 @@ export function sourceMap(source: string, edits: readonly Edit[], filename: stri
         continue
       }
       if (kept) {
-        const before = source[i - 1]
-        const lineStart = i === start || before === undefined || before === '\n'
-        const kind = kindOf(char)
-        if (lineStart || (kind !== 0 && kind !== kindOf(before))) mark()
+        if (startsSegment(source, i, start)) mark()
         column += 1
       }
       sourceColumn += 1
