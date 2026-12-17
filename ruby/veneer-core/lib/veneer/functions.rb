@@ -167,7 +167,8 @@ module Veneer
 
           error = { "kind" => "failed" } unless status == 200
         end
-        form_redirect(name, definition, fields, csrf_field, error, secure)
+        cookie = error && Veneer::Form.cookie({ "name" => name, "error" => error, "values" => Veneer::Form.values(definition.args, fields, csrf_field) }, secure:)
+        form_redirect(fields, cookie)
       end
 
       def refusal(status, kind)
@@ -187,13 +188,10 @@ module Veneer
       end
 
       # The 303 of a form post to the return path, with the veneer-form cookie when error is set.
-      def form_redirect(name, definition, fields, csrf_field, error, secure)
+      def form_redirect(fields, cookie)
         path = Veneer::Form.return_path(fields.reverse.find { |field, _| field == "_veneer_return" }&.last)
         headers = { "location" => path, "cache-control" => "no-store" }
-        if error
-          values = Veneer::Form.values(definition.args, fields, csrf_field)
-          headers["set-cookie"] = Veneer::Form.cookie({ "name" => name, "error" => error, "values" => values }, secure:)
-        end
+        headers["set-cookie"] = cookie if cookie
         [303, headers, ""]
       end
 
@@ -413,6 +411,7 @@ module Veneer
         end
       end
 
+      # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
       def array(name = nil, min: nil, max: nil, null: false, optional: false, &items)
         add(name, optional) do |label|
           raise ArgumentError, "#{label}an array needs a block with the type of its items" unless items
@@ -431,15 +430,19 @@ module Veneer
       def add(name, optional)
         key = name.nil? ? nil : Veneer.snake_to_kebab(name)
         label = key ? "#{name}: " : ""
-        raise ArgumentError, "#{label}the key is declared two times" if key && @properties.key?(key)
-        raise ArgumentError, "a schema of keys needs a name for each key" if @bare || (key.nil? && !@properties.empty?)
-        raise ArgumentError, "optional: applies only to a key with a name" if optional && key.nil?
+        check_key(key, label, optional)
 
         schema = yield(label)
         return @bare = schema if key.nil?
 
         @properties[key] = schema
         @required << key unless optional
+      end
+
+      def check_key(key, label, optional)
+        raise ArgumentError, "#{label}the key is declared two times" if key && @properties.key?(key)
+        raise ArgumentError, "a schema of keys needs a name for each key" if @bare || (key.nil? && !@properties.empty?)
+        raise ArgumentError, "optional: applies only to a key with a name" if optional && key.nil?
       end
 
       def typed(type, null)
