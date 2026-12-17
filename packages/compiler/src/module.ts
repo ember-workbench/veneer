@@ -134,7 +134,7 @@ function scanScript(source: string, path: string, options: TransformOptions): Sc
       template.type === 'class-member' ? privates.scope(template.range.startUtf16Codepoint) : null
     scanner.template(range.start, range.end, scope)
   }
-  const header = importHeader(source, ranges, scanner, options) + privates.declaration()
+  const header = importHeader({ source, ranges }, scanner, options) + privates.declaration()
   if (header !== '') {
     scanner.edits.unshift({ start: importPoint(source), end: importPoint(source), text: header })
   }
@@ -143,14 +143,9 @@ function scanScript(source: string, path: string, options: TransformOptions): Sc
 }
 
 /** The import of the helpers that the templates need and the module does not have. */
-function importHeader(
-  source: string,
-  ranges: { start: number; end: number }[],
-  scanner: Scanner,
-  options: TransformOptions,
-): string {
+function importHeader(text: ModuleText, scanner: Scanner, options: TransformOptions): string {
   if (scanner.used.size === 0) return ''
-  const helpers = moduleHelpers(source, ranges, scanner)
+  const helpers = moduleHelpers(text, scanner)
   const missing = (['array', 'concat', 'get', 'hash'] as const).filter(
     helper =>
       scanner.used.has(helper) &&
@@ -158,6 +153,12 @@ function importHeader(
       (options.importHelpers || !STRICT_KEYWORDS.has(helper)),
   )
   return missing.length > 0 ? `import { ${missing.join(', ')} } from '@ember/helper';` : ''
+}
+
+/** The source of a module, and the ranges of the template text in it. */
+interface ModuleText {
+  source: string
+  ranges: { start: number; end: number }[]
 }
 
 interface Binding {
@@ -176,11 +177,7 @@ interface Binding {
  * and the template uses a local name before the import that the transform adds.
  * The check reads the imports and the declarations at the start of a line. It is not a parser.
  */
-function moduleHelpers(
-  source: string,
-  ranges: { start: number; end: number }[],
-  scanner: Scanner,
-): Set<HelperName> {
+function moduleHelpers({ source, ranges }: ModuleText, scanner: Scanner): Set<HelperName> {
   // The JavaScript of the module, with spaces in place of the template text.
   let script = source
   for (const { start, end } of ranges) {
@@ -388,15 +385,10 @@ function classBodies(code: string, at: number): number[] {
   let depth = 0
   for (let i = at - 1; i >= 0; i -= 1) {
     const char = code[i]
-    if (char === '}') {
-      depth += 1
-    } else if (char === '{') {
-      if (depth > 0) {
-        depth -= 1
-      } else if (bodies.length === 0 || /\bclass\b[^{};=]*$/.test(code.slice(0, i))) {
-        bodies.push(i)
-      }
-    }
+    if (char === '}') depth += 1
+    if (char !== '{') continue
+    if (depth > 0) depth -= 1
+    else if (bodies.length === 0 || /\bclass\b[^{};=]*$/.test(code.slice(0, i))) bodies.push(i)
   }
   return bodies
 }
@@ -429,16 +421,16 @@ function declaredNames(code: string, open: number): string[] {
     PRIVATE_NAME.lastIndex = i
     const name = PRIVATE_NAME.exec(code)
     if (!name) continue
-    if (declares(code, open, i, name[0].length)) names.push(name[1]!)
+    if (declares(code, open, name)) names.push(name[1]!)
     i += name[0].length - 1
   }
   return names
 }
 
 /** True when the "#name" at `at` declares the name: it does not come after a "." or before `in`. */
-function declares(code: string, open: number, at: number, length: number): boolean {
-  let before = at - 1
+function declares(code: string, open: number, name: RegExpExecArray): boolean {
+  let before = name.index - 1
   while (before > open && /\s/.test(code[before]!)) before -= 1
-  IN.lastIndex = at + length
+  IN.lastIndex = name.index + name[0].length
   return code[before] !== '.' && !IN.test(code)
 }

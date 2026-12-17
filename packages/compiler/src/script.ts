@@ -59,20 +59,20 @@ class CodeReader {
 
   private step(): void {
     const char = this.source[this.at]!
-    if (char === '/') this.slash()
-    else if (char === '"' || char === "'") this.string(char)
-    else if (char === '`') this.template()
-    else if (char === '}' && this.closesTemplateValue()) this.resumeTemplate()
-    else this.code(char)
+    if (char === '/') return this.slash()
+    if (char === '"' || char === "'") return this.string(char)
+    if (char === '`') return this.template()
+    if (char === '}' && this.closesTemplateValue()) return this.resumeTemplate()
+    this.code(char)
   }
 
   /** A "/" starts a comment, a regular expression, or is code (a division). */
   private slash(): void {
     const next = this.source[this.at + 1]
-    if (next === '/') this.comment(this.source.indexOf('\n', this.at), 0)
-    else if (next === '*') this.comment(this.source.indexOf('*/', this.at + 2), 2)
-    else if (startsValue(this.previous, this.word)) this.regex()
-    else this.code('/')
+    if (next === '/') return this.comment(this.source.indexOf('\n', this.at), 0)
+    if (next === '*') return this.comment(this.source.indexOf('*/', this.at + 2), 2)
+    if (startsValue(this.previous, this.word)) return this.regex()
+    this.code('/')
   }
 
   /** Blanks the comment at the cursor. `end` is the offset of its end text, or -1. */
