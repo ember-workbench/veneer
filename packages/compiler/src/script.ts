@@ -26,108 +26,184 @@ const KEYWORDS_BEFORE_A_VALUE = new Set([
  * offset is the same as in the source.
  */
 export function codeOnly(source: string): string {
-  const out = source.split('')
-  const blank = (from: number, to: number) => {
-    for (let k = from; k < to && k < out.length; k += 1) {
-      if (out[k] !== '\n' && out[k] !== '\r') out[k] = ' '
+  return new CodeReader(source).read()
+}
+
+class CodeReader {
+  private readonly out: string[]
+  // The brace depth at each open "${" of a template literal.
+  private readonly templates: number[] = []
+  private depth = 0
+  // The last character of code that is not a space, and the last word.
+  private previous = ''
+  private word = ''
+  private inWord = false
+  private at = 0
+  private readonly source: string
+
+  constructor(source: string) {
+    this.source = source
+    this.out = source.split('')
+  }
+
+  read(): string {
+    while (this.at < this.source.length) this.step()
+    return this.out.join('')
+  }
+
+  private blank(from: number, to: number): void {
+    for (let k = from; k < to && k < this.out.length; k += 1) {
+      if (this.out[k] !== '\n' && this.out[k] !== '\r') {
+        this.out[k] = ' '
+      }
     }
   }
-  // The brace depth at each open "${" of a template literal.
-  const templates: number[] = []
-  let depth = 0
-  // The last character of code that is not a space, and the last word.
-  let previous = ''
-  let word = ''
-  let inWord = false
-  let at = 0
 
-  const templateText = (from: number): number => {
+  private step(): void {
+    const char = this.source[this.at]!
+    if (char === '/') {
+      return this.slash()
+    }
+    if (char === '"' || char === "'") {
+      return this.string(char)
+    }
+    if (char === '`') {
+      return this.template()
+    }
+    if (char === '}' && this.closesTemplateValue()) {
+      return this.resumeTemplate()
+    }
+    this.code(char)
+  }
+
+  /** A "/" starts a comment, a regular expression, or is code (a division). */
+  private slash(): void {
+    const next = this.source[this.at + 1]
+    if (next === '/') {
+      return this.comment(this.source.indexOf('\n', this.at), 0)
+    }
+    if (next === '*') {
+      return this.comment(this.source.indexOf('*/', this.at + 2), 2)
+    }
+    if (startsValue(this.previous, this.word)) {
+      return this.regex()
+    }
+    this.code('/')
+  }
+
+  /** Blanks the comment at the cursor. `end` is the offset of its end text, or -1. */
+  private comment(end: number, length: number): void {
+    const stop = end === -1 ? this.source.length : end + length
+    this.blank(this.at, stop)
+    this.at = stop
+  }
+
+  private string(quote: string): void {
+    const s = this.source
+    let i = this.at + 1
+    while (i < s.length && s[i] !== quote && s[i] !== '\n') {
+      i += s[i] === '\\' ? 2 : 1
+    }
+    this.blank(this.at, i + 1)
+    this.at = i + 1
+    this.previous = 'a'
+    this.endWord()
+  }
+
+  private template(): void {
+    this.at = this.templateText(this.at + 1)
+    this.endWord()
+  }
+
+  private regex(): void {
+    const end = regexEnd(this.source, this.at)
+    if (end === -1) {
+      this.previous = '/'
+      this.at += 1
+    } else {
+      this.blank(this.at, end)
+      this.at = end
+      this.previous = 'a'
+    }
+    this.word = ''
+  }
+
+  /** True when the "}" at the cursor ends the code of a `${}` in a template literal. */
+  private closesTemplateValue(): boolean {
+    return this.templates.length > 0 && this.templates.at(-1) === this.depth - 1
+  }
+
+  private resumeTemplate(): void {
+    this.templates.pop()
+    this.depth -= 1
+    this.at = this.templateText(this.at + 1)
+    this.word = ''
+  }
+
+  private endWord(): void {
+    this.word = ''
+    this.inWord = false
+  }
+
+  /** A character of code: it changes the depth, the last word and the last character. */
+  private code(char: string): void {
+    const space = /\s/.test(char)
+    if (char === '{') {
+      this.depth += 1
+    }
+    if (char === '}') {
+      this.depth -= 1
+    }
+    if (/[\w$]/.test(char)) {
+      this.word = this.inWord ? this.word + char : char
+      this.inWord = true
+    } else {
+      this.inWord = false
+      if (!space) {
+        this.word = ''
+      }
+    }
+    if (!space) {
+      this.previous = char
+    }
+    this.at += 1
+  }
+
+  /** Blanks the text of a template literal from `from`, and gives the offset after its end. */
+  private templateText(from: number): number {
+    const s = this.source
     let i = from
-    while (i < source.length) {
-      const char = source[i]
+    while (i < s.length) {
+      const char = s[i]
       if (char === '\\') {
         i += 2
       } else if (char === '`') {
-        blank(from - 1, i + 1)
-        previous = 'a'
+        this.blank(from - 1, i + 1)
+        this.previous = 'a'
         return i + 1
-      } else if (char === '$' && source[i + 1] === '{') {
-        blank(from - 1, i + 2)
-        templates.push(depth)
-        depth += 1
-        previous = '{'
+      } else if (char === '$' && s[i + 1] === '{') {
+        this.blank(from - 1, i + 2)
+        this.templates.push(this.depth)
+        this.depth += 1
+        this.previous = '{'
         return i + 2
       } else {
         i += 1
       }
     }
-    blank(from - 1, i)
+    this.blank(from - 1, i)
     return i
   }
-
-  while (at < source.length) {
-    const char = source[at]!
-    if (char === '/' && source[at + 1] === '/') {
-      const end = source.indexOf('\n', at)
-      const stop = end === -1 ? source.length : end
-      blank(at, stop)
-      at = stop
-    } else if (char === '/' && source[at + 1] === '*') {
-      const end = source.indexOf('*/', at + 2)
-      const stop = end === -1 ? source.length : end + 2
-      blank(at, stop)
-      at = stop
-    } else if (char === '"' || char === "'") {
-      let i = at + 1
-      while (i < source.length && source[i] !== char && source[i] !== '\n') {
-        i += source[i] === '\\' ? 2 : 1
-      }
-      blank(at, i + 1)
-      at = i + 1
-      previous = 'a'
-      word = ''
-      inWord = false
-    } else if (char === '`') {
-      at = templateText(at + 1)
-      word = ''
-      inWord = false
-    } else if (char === '/' && startsValue(previous, word)) {
-      const end = regexEnd(source, at)
-      if (end === -1) {
-        previous = char
-        at += 1
-      } else {
-        blank(at, end)
-        at = end
-        previous = 'a'
-      }
-      word = ''
-    } else if (char === '}' && templates.length > 0 && templates.at(-1) === depth - 1) {
-      templates.pop()
-      depth -= 1
-      at = templateText(at + 1)
-      word = ''
-    } else {
-      if (char === '{') depth += 1
-      if (char === '}') depth -= 1
-      if (/[\w$]/.test(char)) {
-        word = inWord ? word + char : char
-        inWord = true
-      } else {
-        inWord = false
-        if (!/\s/.test(char)) word = ''
-      }
-      if (!/\s/.test(char)) previous = char
-      at += 1
-    }
-  }
-  return out.join('')
 }
 
 /** A "/" at this place starts a regular expression, not a division. */
 function startsValue(previous: string, word: string): boolean {
-  if (previous === '') return true
-  if (/[\w$]/.test(previous)) return KEYWORDS_BEFORE_A_VALUE.has(word)
+  if (previous === '') {
+    return true
+  }
+  if (/[\w$]/.test(previous)) {
+    return KEYWORDS_BEFORE_A_VALUE.has(word)
+  }
   return previous !== ')' && previous !== ']' && previous !== '}'
 }
 
@@ -141,14 +217,22 @@ function regexEnd(source: string, start: number): number {
       i += 2
       continue
     }
-    if (char === '[') inClass = true
-    else if (char === ']') inClass = false
-    else if (char === '/' && !inClass) {
-      i += 1
-      while (i < source.length && /[a-z]/i.test(source[i]!)) i += 1
-      return i
+    if (char === '/' && !inClass) {
+      return flagsEnd(source, i + 1)
+    }
+    if (char === '[') {
+      inClass = true
+    } else if (char === ']') {
+      inClass = false
     }
     i += 1
   }
   return -1
+}
+
+/** The end of the flags of a regular expression, from the offset after its closing "/". */
+function flagsEnd(source: string, from: number): number {
+  let i = from
+  while (i < source.length && /[a-z]/i.test(source[i]!)) i += 1
+  return i
 }
