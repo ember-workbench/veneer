@@ -119,6 +119,10 @@ def convert(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple
         schema["enum"] = [schema.pop("const")]
     if "enum" in schema:
         return _convert_enum(schema, path)
+    return _convert_typed(schema, defs, path, seen)
+
+
+def _convert_typed(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
     kind = schema.get("type")
     if kind not in KEYS:
         raise _fail(

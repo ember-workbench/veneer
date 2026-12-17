@@ -51,6 +51,11 @@ def _read_enum(value: dict[str, Any], path: str) -> None:
         raise _fail(path, "enum has a value two times")
 
 
+def _is_nullable_pair(kind: Any) -> bool:
+    """True for the type `[<type>, "null"]`."""
+    return isinstance(kind, list) and len(kind) == 2 and kind[1] == "null" and kind[0] != "null"
+
+
 def _read_type_name(value: dict[str, Any], path: str) -> str:
     """The name of the type of `value`. It checks the `type` key and the other keys."""
     if "type" not in value:
@@ -62,7 +67,7 @@ def _read_type_name(value: dict[str, Any], path: str) -> str:
             else f'a schema has no key "{key}"',
         )
     kind = value["type"]
-    pair = isinstance(kind, list) and len(kind) == 2 and kind[1] == "null" and kind[0] != "null"
+    pair = _is_nullable_pair(kind)
     name = kind[0] if pair else kind
     if name not in TYPE_NAMES:
         raise _fail(path, f'type must be one of {", ".join(TYPE_NAMES)}, or [<type>, "null"]')
@@ -81,6 +86,10 @@ def _read_bounds(value: dict[str, Any], path: str) -> None:
     for key in ("minimum", "maximum"):
         if key in value and not _has_type("number", value[key]):
             raise _fail(path, f"{key} must be a number")
+    _read_pairs(value, path)
+
+
+def _read_pairs(value: dict[str, Any], path: str) -> None:
     for low, high in _PAIRS:
         if low in value and high in value and value[low] > value[high]:
             raise _fail(path, f"{low} must not be more than {high}")

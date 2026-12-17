@@ -445,9 +445,12 @@ def _is_error_answer(status: int, value: dict[str, Any]) -> bool:
     error_keys = sorted(error)
     if status in _ERROR_KINDS:
         return error_keys == ["kind"] and error["kind"] == _ERROR_KINDS[status]
+    return status == 422 and _is_invalid_error(error)
+
+
+def _is_invalid_error(error: dict[str, Any]) -> bool:
     return (
-        status == 422
-        and error_keys == ["fields", "kind"]
+        sorted(error) == ["fields", "kind"]
         and error["kind"] == "invalid"
         and isinstance(error["fields"], dict)
         and all(_is_strings(item) for item in error["fields"].values())
