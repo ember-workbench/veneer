@@ -316,6 +316,7 @@ def read_form_args(entry: Entry, fields: FormFields, csrf_field: str | None = No
     return _checked(entry, form_args(entry.args, fields, csrf_field))
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 def form_answer(
     entry: Entry,
     fields: FormFields,
@@ -426,6 +427,33 @@ def _is_strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
+def _is_ok_answer(value: dict[str, Any]) -> bool:
+    return (
+        sorted(value) == ["ok", "refresh", "value"]
+        and value["ok"] is True
+        and isinstance(value["refresh"], bool)
+    )
+
+
+_ERROR_KINDS = {404: "not-found", 500: "failed"}
+
+
+def _is_error_answer(status: int, value: dict[str, Any]) -> bool:
+    error = value.get("error")
+    if sorted(value) != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
+        return False
+    error_keys = sorted(error)
+    if status in _ERROR_KINDS:
+        return error_keys == ["kind"] and error["kind"] == _ERROR_KINDS[status]
+    return (
+        status == 422
+        and error_keys == ["fields", "kind"]
+        and error["kind"] == "invalid"
+        and isinstance(error["fields"], dict)
+        and all(_is_strings(item) for item in error["fields"].values())
+    )
+
+
 def is_contract_answer(status: int, body: bytes) -> bool:
     """True when `body` is the body of the contract for `status` (200, 404, 422 or 500), as
     `isContractAnswer` of the reference forwarder of `@veneer-ts/ssr` checks it.
@@ -436,29 +464,7 @@ def is_contract_answer(status: int, body: bytes) -> bool:
         return False
     if not isinstance(value, dict):
         return False
-    keys = sorted(value)
-    if status == 200:
-        return (
-            keys == ["ok", "refresh", "value"]
-            and value["ok"] is True
-            and isinstance(value["refresh"], bool)
-        )
-    error = value.get("error")
-    if keys != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
-        return False
-    error_keys = sorted(error)
-    if status == 404:
-        return error_keys == ["kind"] and error["kind"] == "not-found"
-    if status == 500:
-        return error_keys == ["kind"] and error["kind"] == "failed"
-    if status == 422:
-        return (
-            error_keys == ["fields", "kind"]
-            and error["kind"] == "invalid"
-            and isinstance(error["fields"], dict)
-            and all(_is_strings(item) for item in error["fields"].values())
-        )
-    return False
+    return _is_ok_answer(value) if status == 200 else _is_error_answer(status, value)
 
 
 def _refuse_constant(name: str) -> Any:

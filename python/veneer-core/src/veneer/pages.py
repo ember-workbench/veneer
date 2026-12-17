@@ -291,6 +291,7 @@ def _fallback_page(
     return Page(200, "", "", {"url": url, "props": props})
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 def render_page(
     client: Client,
     url: str,
@@ -326,6 +327,7 @@ def render_page(
     return _with_state(_page(result), csrf, form)
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 async def render_page_async(
     client: AsyncClient,
     url: str,
@@ -359,6 +361,7 @@ def _fallback_island(
     return island_markup(name, props, "", encoder)
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 def render_island(
     client: Client,
     name: str,
@@ -390,6 +393,7 @@ def render_island(
         return _fallback_island(error, name, props, client.encoder, logger)
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 async def render_island_async(
     client: AsyncClient,
     name: str,
