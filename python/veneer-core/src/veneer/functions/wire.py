@@ -308,6 +308,21 @@ def _join(path: str, key: str | int) -> str:
     return f"{path}.{key}" if path else f"{key}"
 
 
+def _is_leaf(schema: Mapping[str, Any], value: Any) -> bool:
+    return value is None or "type" not in schema
+
+
+def _is_list_of(schema: Mapping[str, Any], value: Any) -> bool:
+    return isinstance(value, list) and "items" in schema
+
+
+def _flag_missing(
+    schema: Mapping[str, Any], key: str, path: str, fields: dict[str, list[str]]
+) -> None:
+    if key in schema["required"]:
+        fields[_join(path, key)] = ["is required"]
+
+
 def _flag_extra_keys(
     properties: Mapping[str, Any], value: Any, path: str, fields: dict[str, list[str]]
 ) -> None:
@@ -325,9 +340,9 @@ def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, l
     if message is not None:
         fields[path] = [message]
         return None
-    if value is None or "type" not in schema:
+    if _is_leaf(schema, value):
         return value
-    if isinstance(value, list) and "items" in schema:
+    if _is_list_of(schema, value):
         return [
             _check(schema["items"], item, _join(path, i), fields) for i, item in enumerate(value)
         ]
@@ -338,8 +353,8 @@ def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, l
         for key in sorted(properties):
             if key in value:
                 out[key] = _check(properties[key], value[key], _join(path, key), fields)
-            elif key in schema["required"]:
-                fields[_join(path, key)] = ["is required"]
+            else:
+                _flag_missing(schema, key, path, fields)
         _flag_extra_keys(properties, value, path, fields)
         return out
     return value
