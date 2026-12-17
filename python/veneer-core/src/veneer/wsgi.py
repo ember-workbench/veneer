@@ -25,7 +25,6 @@ from urllib.parse import quote
 from .config import Config, forwarded_headers
 from .functions.form import form_cookie_delete, has_form_cookie, is_form, read_form_cookie
 from .pages import (
-    Page,
     PropsAnswer,
     _props,
     is_path,
@@ -109,22 +108,10 @@ def _answer_redirect(
 
 
 def _answer_html(
-    start_response: StartResponse,
-    page: Page,
-    config: Config,
-    status: int | None,
-    delete: list[tuple[str, str]],
+    start_response: StartResponse, status: int, html: bytes, headers: list[tuple[str, str]]
 ) -> list[bytes]:
-    html = config.document(page).encode("utf-8")
-    start_response(
-        status_line(page.status if status is None else status),
-        [
-            ("content-type", "text/html; charset=utf-8"),
-            ("content-length", str(len(html))),
-            *vary_accept(response_headers(page)).items(),
-            *delete,
-        ],
-    )
+    content = [("content-type", "text/html; charset=utf-8"), ("content-length", str(len(html)))]
+    start_response(status_line(status), [*content, *headers])
     return [html]
 
 
@@ -182,7 +169,9 @@ def render(
     )
     if page.location is not None:
         return _answer_redirect(start_response, page.location, list(response_headers(page).items()))
-    return _answer_html(start_response, page, config, status, delete)
+    html = config.document(page).encode("utf-8")
+    headers = [*vary_accept(response_headers(page)).items(), *delete]
+    return _answer_html(start_response, page.status if status is None else status, html, headers)
 
 
 def island(
