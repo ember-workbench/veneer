@@ -72,33 +72,43 @@ const list = (value: unknown, arg: string): Record<string, unknown>[] => {
   return valid ? value : []
 }
 
+/** The tag of one meta object, or undefined when it has no name and no property. */
+function metaTag(meta: Record<string, unknown>): Tag | undefined {
+  const content = text(meta['content']) ?? ''
+  const name = text(meta['name'])
+  const property = text(meta['property'])
+  const [kind, value] =
+    name !== undefined ? ['name', name] : property !== undefined ? ['property', property] : []
+  assert('Head: each meta needs a name or a property', kind !== undefined)
+  if (kind === undefined || value === undefined) return undefined
+  return {
+    key: `meta ${kind} ${value}`,
+    name: 'meta',
+    attributes: [
+      [kind, value],
+      ['content', content],
+    ],
+  }
+}
+
 /** The tags of the args of one `<Head>`, in order. Reading the args tracks them. */
 function tagsOf(args: Record<string, unknown>): Tag[] {
   const tags: Tag[] = []
   const title = text(args['title'])
   if (title !== undefined) tags.push({ key: 'title', name: 'title', attributes: [], text: title })
   for (const meta of list(args['meta'], 'meta')) {
-    const content = text(meta['content']) ?? ''
-    const name = text(meta['name'])
-    const property = text(meta['property'])
-    const [kind, value] =
-      name !== undefined ? ['name', name] : property !== undefined ? ['property', property] : []
-    assert('Head: each meta needs a name or a property', kind !== undefined)
-    if (kind === undefined || value === undefined) continue
-    tags.push({
-      key: `meta ${kind} ${value}`,
-      name: 'meta',
-      attributes: [
-        [kind, value],
-        ['content', content],
-      ],
-    })
+    const tag = metaTag(meta)
+    if (tag) tags.push(tag)
   }
   const canonical = text(args['canonical'])
   if (canonical !== undefined) tags.push(link('canonical', canonical))
   for (const item of list(args['link'], 'link'))
     tags.push(link(text(item['rel']) ?? '', text(item['href']) ?? ''))
   return tags
+}
+
+function setIfChanged(element: Element, name: string, value: string): void {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value)
 }
 
 /** The key of a tag that a `<Head>` wrote, for example in the server render. */
@@ -189,8 +199,7 @@ class HeadState {
   }
 
   #update(element: Element, tag: Tag): void {
-    for (const [name, value] of tag.attributes)
-      if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+    for (const [name, value] of tag.attributes) setIfChanged(element, name, value)
     if (tag.text === undefined) return
     const first = element.firstChild
     if (first && first === element.lastChild && first.nodeValue === tag.text) return

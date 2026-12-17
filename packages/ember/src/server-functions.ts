@@ -173,38 +173,50 @@ function headers(type = 'application/json'): Record<string, string> {
   return out
 }
 
+type Payload = { json: unknown } | { form: URLSearchParams }
+
+/** The `fetch` options of a call: the JSON of the args, or the body of a form. */
+function requestOf(payload: Payload): RequestInit {
+  return {
+    method: 'POST',
+    ...('json' in payload
+      ? { headers: headers(), body: JSON.stringify({ args: payload.json }) }
+      : { headers: headers('application/x-www-form-urlencoded'), body: payload.form.toString() }),
+  }
+}
+
+async function bodyOf(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    // A body that is not JSON, for example the page of a proxy: the status gives the kind.
+    return undefined
+  }
+}
+
+/** The error of an answer that is not a success: the kind comes from the body, else the status. */
+function errorOf(response: Response, body: unknown): ServerFunctionError {
+  const error = isRecord(body) && isRecord(body['error']) ? body['error'] : {}
+  const kind = KINDS.find(item => item === error['kind']) ?? kindOf(response.status)
+  const fields = isRecord(error['fields']) ? camelFields(error['fields']) : {}
+  return new ServerFunctionError(response.ok ? 'failed' : kind, response.status, fields)
+}
+
 /**
  * Sends one call (the JSON of the args, or the body of a form), and gives the value with the
  * keys of the host, or throws.
  */
-async function send(
-  name: string,
-  payload: { json: unknown } | { form: URLSearchParams },
-): Promise<FunctionAnswer<unknown>> {
+async function send(name: string, payload: Payload): Promise<FunctionAnswer<unknown>> {
   let response: Response
   try {
-    response = await globalThis.fetch(functionUrl(name), {
-      method: 'POST',
-      ...('json' in payload
-        ? { headers: headers(), body: JSON.stringify({ args: payload.json }) }
-        : { headers: headers('application/x-www-form-urlencoded'), body: payload.form.toString() }),
-    })
+    response = await globalThis.fetch(functionUrl(name), requestOf(payload))
   } catch (cause) {
     throw new ServerFunctionError('failed', 0, {}, { cause })
   }
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch {
-    // A body that is not JSON, for example the page of a proxy: the status gives the kind.
-    body = undefined
-  }
+  const body = await bodyOf(response)
   if (response.ok && isRecord(body) && body['ok'] === true && 'value' in body)
     return { value: body['value'], refresh: body['refresh'] === true }
-  const error = isRecord(body) && isRecord(body['error']) ? body['error'] : {}
-  const kind = KINDS.find(item => item === error['kind']) ?? kindOf(response.status)
-  const fields = isRecord(error['fields']) ? camelFields(error['fields']) : {}
-  throw new ServerFunctionError(response.ok ? 'failed' : kind, response.status, fields)
+  throw errorOf(response, body)
 }
 
 // The call with the `refresh` flag of each function. `serverAction` reads it.
