@@ -1,7 +1,7 @@
 // The Vercel function of the render sidecar, at /api/render and /api/island. The handler of
 // @veneer-ts/ssr serves /render and /island, so the function removes the /api prefix first.
 //
-// The sidecar is public, so it needs the token (CLAUDE.md): VENEER_SIDECAR_TOKEN, a secret of the
+// The sidecar is public, so it needs the token (AGENTS.md): VENEER_SIDECAR_TOKEN, a secret of the
 // Vercel project that the host function sends as a Bearer token. Without it, the function does
 // not render: each request but /health answers 500.
 import { createSidecarHandler } from '@veneer-ts/ssr'
