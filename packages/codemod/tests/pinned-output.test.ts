@@ -12,6 +12,7 @@ import { rewriteModule, type ModuleOptions } from '../src/module'
 import { codeOnly, namedImports, occurrences, removeSpecifiers, wholeLines } from '../src/script'
 import { planString, rewriteTemplate, type Kind, type RewriteOptions } from '../src/template'
 import { addVeneerLiterals, hasVeneerLiterals, removeVeneerLiterals } from '../src/vite'
+import { atLeast, lowerBound, parseVersion, veneerAlias, veneerAliasVersion } from '../src/version'
 import { templateTest, packageJsonTest, viteTest, parseWrittenTest } from '../src/written-tests'
 
 const fixture = fileURLToPath(new URL('fixtures/pinned-output.json', import.meta.url))
@@ -557,6 +558,60 @@ const VITE_CONFIGS: string[] = [
   `export default { plugins: [ a( }\n`,
 ]
 
+// -- versions --------------------------------------------------------------------------------
+
+const RANGES: string[] = [
+  '^7.1.0',
+  '~6.8.0',
+  '>=7.0.0',
+  '>= 7.0.0',
+  '7.x',
+  '7.X.x',
+  '*',
+  'latest',
+  '1.2.3 - 2.3.4',
+  '^7.0.0 || ^8.0.0',
+  '^8 || ^7.2',
+  '<5',
+  '>5',
+  '>=1 <2',
+  '<=2',
+  'npm:@x/y@^7.4.2',
+  'npm:y@7',
+  'npm:@veneer-ts/ember-source@7.4.2-veneer.1',
+  'npm:@veneer-ts/ember-source@7.5.0-beta.1.veneer.1',
+  '=7.1.0',
+  '= 7.1.0',
+  'v7.1.0',
+  '7.1.0-beta.1',
+  '',
+  ' ^7.1 ',
+  'file:../x',
+  'git+https://x',
+  '7',
+  '7.1',
+  '^7.x',
+  '||',
+  '^',
+  '>=',
+  '^7.0.0 ||',
+  '7.1.0-alpha.1 || 7.1.0',
+  '7.1.0 || 7.1.0-alpha.1',
+  '7.1.0-b || 7.1.0-a',
+  '~ 7.1.2',
+  '^ 7.1.2',
+  '>= 7.1.2 < 8',
+  '1.2.3.4',
+  '01.02.03',
+  '7.1.0+build',
+  'npm:@a/b@',
+  'npm:a@npm:b@1.0.0',
+  'x',
+  '^x',
+  '>x',
+  '<x',
+]
+
 // -- the groups ------------------------------------------------------------------------------
 
 const GROUPS: Record<string, readonly (() => unknown)[]> = {
@@ -611,6 +666,31 @@ const GROUPS: Record<string, readonly (() => unknown)[]> = {
     DIFF_TEXTS.map(after => () => unifiedDiff('app/x.txt', before, after)),
   ),
   written: WRITTEN,
+  versions: [
+    ...RANGES.map(range => () => ({
+      bound: lowerBound(range),
+      parsed: parseVersion(range),
+      alias: veneerAliasVersion(range),
+    })),
+    ...['7.4.2', '7.4.2-beta.1', '6.0.0', '8.0.0-rc.1', '7.1'].map(
+      version => () => veneerAlias(version),
+    ),
+    ...product(
+      ['7.1.0', '7.0.9', '7.1.0-beta.1', '7.4.2', '7.4.1', '8.0.0', '6.9.9'],
+      [
+        [7, 1, 0],
+        [7, 4, 2],
+        [7, 1],
+        [8, 0, 0],
+        [7, 4, 2],
+        [6, 0, 0],
+      ],
+    ).map(
+      ([text, parts]) =>
+        () =>
+          atLeast(parseVersion(text as string)!, ...(parts as [number, number, number?])),
+    ),
+  ],
   vite: VITE_CONFIGS.flatMap(source =>
     ['vite.config.mjs', 'vite.config.ts'].map(name => () => ({
       has: hasVeneerLiterals(source),

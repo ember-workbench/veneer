@@ -52,29 +52,26 @@ export type ModuleResult =
 
 let preprocessor: Preprocessor | undefined
 
-/** Rewrites the `(array)` and `(hash)` calls of a template file. */
-export function rewriteModule(
-  source: string,
-  filename: string,
-  options: ModuleOptions = {},
-): ModuleResult {
-  const kind = /\.(hbs|gjs|gts)$/.exec(filename)?.[1]
-  if (!kind) return { status: 'unchanged', skipped: [] }
+/** The result for a file that the Veneer build changes already, or `null`. */
+function hasVeneerSyntax(source: string, filename: string): ModuleResult | null {
   try {
     const before = transformModule(source, filename)
-    if (before.changed) {
-      const first = before.literals[0] ?? { kind: 'array', line: 1, column: 1 }
-      return { status: 'has-literals', kind: first.kind, line: first.line, column: first.column }
-    }
+    if (!before.changed) return null
+    const first = before.literals[0] ?? { kind: 'array', line: 1, column: 1 }
+    return { status: 'has-literals', kind: first.kind, line: first.line, column: first.column }
   } catch (error) {
     // A LiteralError, or a module that content-tag cannot parse.
     const message = error instanceof LiteralError ? error.message : String(error)
     return { status: 'error', message: `the Veneer compiler stops at this file: ${message}` }
   }
-  const result =
-    kind === 'hbs' ? rewriteHbs(source, options) : rewriteStrict(source, filename, options)
-  if (result.status !== 'rewritten') return result
-  // The check of the test that `veneer adopt` writes, before the file changes.
+}
+
+/** The check of the test that `veneer adopt` writes, before the file changes. */
+function checkBuild(
+  source: string,
+  filename: string,
+  result: Extract<ModuleResult, { status: 'rewritten' }>,
+): ModuleResult {
   let build: string
   try {
     build = transformModule(result.code, filename).code
@@ -85,6 +82,21 @@ export function rewriteModule(
     return { status: 'error', message: 'the Veneer build of the rewrite is not the source' }
   }
   return result
+}
+
+/** Rewrites the `(array)` and `(hash)` calls of a template file. */
+export function rewriteModule(
+  source: string,
+  filename: string,
+  options: ModuleOptions = {},
+): ModuleResult {
+  const kind = /\.(hbs|gjs|gts)$/.exec(filename)?.[1]
+  if (!kind) return { status: 'unchanged', skipped: [] }
+  const existing = hasVeneerSyntax(source, filename)
+  if (existing) return existing
+  const result =
+    kind === 'hbs' ? rewriteHbs(source, options) : rewriteStrict(source, filename, options)
+  return result.status === 'rewritten' ? checkBuild(source, filename, result) : result
 }
 
 function rewriteHbs(source: string, options: ModuleOptions): ModuleResult {
@@ -187,11 +199,11 @@ function skippedInModule(skip: Skipped, at: { line: number; column: number }): S
 
 /** Rewrites each <template> tag. Gives an error result when Glimmer cannot parse a template. */
 function rewriteTags(
-  source: string,
-  parsed: Parsed,
+  module: { source: string; parsed: Parsed },
   options: ModuleOptions,
   shadowed: ReadonlySet<string>,
 ): TagsRewrite | ModuleResult {
+  const { source, parsed } = module
   const position = locator(source)
   const tags: TagsRewrite = {
     edits: [],
@@ -276,7 +288,7 @@ function rewriteStrict(source: string, filename: string, options: ModuleOptions)
   }
   if (parsed.length === 0) return { status: 'unchanged', skipped: [] }
   const scope = helperScope(source, scriptOf(source, parsed))
-  const tags = rewriteTags(source, parsed, options, scope.shadowed)
+  const tags = rewriteTags({ source, parsed }, options, scope.shadowed)
   if ('status' in tags) return tags
   if (tags.rewritten === 0) return { status: 'unchanged', skipped: tags.skipped }
   const removedImports = options.removeImports ? removeHelperImports(source, scope, tags) : []

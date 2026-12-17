@@ -213,6 +213,23 @@ class TemplateRewrite {
     return name
   }
 
+  /**
+   * A full mustache in the text of the template, or in an attribute with text, is not an
+   * argument value. A mustache with no arguments can be a value, not a call: `{{hash}}`.
+   */
+  private considerText(
+    node: ASTv1.SubExpression | ASTv1.MustacheStatement,
+    range: Range,
+    paramCount: number,
+  ): void {
+    if (paramCount > 0 || node.hash.pairs.length > 0) {
+      this.skipAt(
+        range,
+        'a call that is a full mustache in the text of the template stays as it is',
+      )
+    }
+  }
+
   /** Adds the call to the calls that can change, or tells why it cannot. */
   private consider(
     node: ASTv1.SubExpression | ASTv1.MustacheStatement,
@@ -224,17 +241,7 @@ class TemplateRewrite {
     const params = node.params.map(span)
     if (name === 'concat') return this.considerConcat(node, range, params)
     const whole = node.type === 'MustacheStatement'
-    // A full mustache in the text of the template, or in an attribute with text, is not an
-    // argument value. A mustache with no arguments can be a value, not a call: `{{hash}}`.
-    if (whole && parent?.type !== 'AttrNode') {
-      if (params.length > 0 || node.hash.pairs.length > 0) {
-        this.skipAt(
-          range,
-          'a call that is a full mustache in the text of the template stays as it is',
-        )
-      }
-      return
-    }
+    if (whole && parent?.type !== 'AttrNode') return this.considerText(node, range, params.length)
     const reason = this.literalSkipReason(name, node, params.length)
     if (reason !== undefined) return this.skipAt(range, reason)
     const literal = this.literalPairs(node.hash.pairs)
@@ -390,12 +397,13 @@ class TemplateRewrite {
 
   private emitAll(roots: Call[]): { code: string; padding: number[] } {
     const padding: number[] = []
-    const code = this.emit(0, this.source.length, roots, padding)
+    const code = this.emit({ start: 0, end: this.source.length }, roots, padding)
     return { code, padding: padding.sort((a, b) => a - b) }
   }
 
   /** The text of [start, end) of the source, with each accepted call in it as a literal. */
-  private emit(start: number, end: number, calls: readonly Call[], padding: number[]): string {
+  private emit(range: Range, calls: readonly Call[], padding: number[]): string {
+    const { start, end } = range
     let out = ''
     let at = start
     for (const call of calls) {
@@ -403,7 +411,7 @@ class TemplateRewrite {
       out += this.source.slice(at, call.start)
       out += this.accepted.has(call)
         ? this.literal(call, padding)
-        : this.emit(call.start, call.end, call.children, padding)
+        : this.emit(call, call.children, padding)
       at = call.end
     }
     return out + this.source.slice(at, end)
@@ -423,7 +431,7 @@ class TemplateRewrite {
     call.params.forEach((param, index) => {
       const text = plan.texts[index]
       if (text === null || text === undefined) {
-        const value = this.emit(param.start, param.end, call.children, padding)
+        const value = this.emit(param, call.children, padding)
         body += `\${${plan.lead[index]}${value}${plan.trail[index]}}`
       } else {
         body += text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')
@@ -449,7 +457,7 @@ class TemplateRewrite {
     let inner = lead === ' ' ? '' : lead
     items.forEach((item, index) => {
       if (index > 0) inner += `,${s.slice(items[index - 1]!.end, item.start)}`
-      inner += this.emit(item.start, item.end, call.children, padding)
+      inner += this.emit(item, call.children, padding)
     })
     if (!call.whole) return `[${inner}${s.slice(last.end, call.closeStart)}]`
     // `{{array 1 2}}` becomes `{{[1, 2]}}`: the compiler gives back `{{array 1 2}}`.
@@ -471,7 +479,7 @@ class TemplateRewrite {
       const equals = gap.indexOf('=')
       const after = gap.slice(equals + 1)
       inner += `${pair.key}${gap.slice(0, equals)}:${after === '' ? ' ' : after}`
-      inner += this.emit(pair.value.start, pair.value.end, call.children, padding)
+      inner += this.emit(pair.value, call.children, padding)
     })
     const tail = s.slice(last.value.end, call.closeStart)
     if (!call.whole) return `{${inner}${tail === '' ? ' ' : tail}}`
@@ -528,39 +536,62 @@ interface Layout {
   retry: number | null
 }
 
+/** What the layout of the spaces of a call reads and writes. */
+interface LayoutState extends Layout {
+  kinds: readonly (string | null)[]
+  spaces: readonly string[]
+}
+
+/** The result of the layout of the spaces between two params: a param to retry, or a stop. */
+type Step = 'ok' | 'none' | number
+
+/** The spaces before the param at `index`, between it and the param before it. */
+function layoutBetween(state: LayoutState, index: number): Step {
+  const { kinds, spaces, lead, trail } = state
+  const between = spaces[index]!
+  const before = index - 1
+  const isValue = (position: number) => kinds[position] === null
+  if (isValue(before) && isValue(index)) {
+    const space = between.indexOf(' ')
+    if (space === -1) return 'none'
+    trail[before] = between.slice(0, space)
+    lead[index] = between.slice(space + 1)
+  } else if (isValue(index)) {
+    if (!between.startsWith(' ')) return before
+    lead[index] = between.slice(1)
+  } else if (between.endsWith(' ')) {
+    trail[before] = between.slice(0, -1)
+  } else {
+    return index
+  }
+  return 'ok'
+}
+
 /** The place of the spaces of a call, for these kinds of params. `null` for no place. */
 function layoutSpaces(kinds: readonly (string | null)[], spaces: readonly string[]): Layout | null {
   const count = kinds.length
-  const lead = new Array<string>(count).fill('')
-  const trail = new Array<string>(count).fill('')
-  const isValue = (index: number) => kinds[index] === null
+  const state: LayoutState = {
+    kinds,
+    spaces,
+    lead: new Array<string>(count).fill(''),
+    trail: new Array<string>(count).fill(''),
+    retry: null,
+  }
   // The compiler writes one space after "concat".
   const first = spaces[0]!
   if (!first.startsWith(' ')) return null
-  lead[0] = first.slice(1)
-  if (lead[0] !== '' && !isValue(0)) return { lead, trail, retry: 0 }
+  state.lead[0] = first.slice(1)
+  if (state.lead[0] !== '' && kinds[0] !== null) return { ...state, retry: 0 }
   for (let index = 1; index < count; index += 1) {
-    const between = spaces[index]!
-    const before = index - 1
-    if (isValue(before) && isValue(index)) {
-      const space = between.indexOf(' ')
-      if (space === -1) return null
-      trail[before] = between.slice(0, space)
-      lead[index] = between.slice(space + 1)
-    } else if (isValue(index)) {
-      if (!between.startsWith(' ')) return { lead, trail, retry: before }
-      lead[index] = between.slice(1)
-    } else if (between.endsWith(' ')) {
-      trail[before] = between.slice(0, -1)
-    } else {
-      return { lead, trail, retry: index }
-    }
+    const step = layoutBetween(state, index)
+    if (step === 'none') return null
+    if (step !== 'ok') return { ...state, retry: step }
   }
   const end = spaces[count]!
-  if (end === '') return { lead, trail, retry: null }
-  if (!isValue(count - 1)) return { lead, trail, retry: count - 1 }
-  trail[count - 1] = end
-  return { lead, trail, retry: null }
+  if (end === '') return state
+  if (kinds[count - 1] !== null) return { ...state, retry: count - 1 }
+  state.trail[count - 1] = end
+  return state
 }
 
 function span(node: { loc: ASTv1.Node['loc'] }): Range {
@@ -570,8 +601,8 @@ function span(node: { loc: ASTv1.Node['loc'] }): Range {
   return { start, end }
 }
 
-/** The children of a node, in the order of the source. */
-function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
+/** The children of a node of a statement, or `null` for another kind of node. */
+function statementChildren(node: ASTv1.Node): ASTv1.Node[] | null {
   switch (node.type) {
     case 'Template':
     case 'Block':
@@ -588,6 +619,16 @@ function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
         node.program,
         ...(node.inverse ? [node.inverse] : []),
       ]
+    default:
+      return null
+  }
+}
+
+/** The children of a node, in the order of the source. */
+function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
+  const children = statementChildren(node)
+  if (children !== null) return children
+  switch (node.type) {
     case 'ElementNode':
       return [...node.attributes, ...node.modifiers, ...node.comments, ...node.children]
     case 'AttrNode':
