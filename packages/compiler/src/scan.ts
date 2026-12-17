@@ -809,7 +809,9 @@ export class Scanner {
       const pair = this.pairKey(at, end, pairs > 0 && comma === -1 ? previousKey : undefined)
       this.addKey(keys, pair)
       this.separate(previousEnd, pair.keyStart)
-      at = this.pairValue(start, pair, end)
+      const valueStart = this.pairValueStart(start, pair, end)
+      this.pairEdits(pair, valueStart)
+      at = this.value(valueStart, end)
       pairs += 1
       comma = -1
       previousEnd = at
@@ -824,13 +826,6 @@ export class Scanner {
       this.fail(pair.keyStart, duplicateMessage(pair.key))
     }
     keys.add(pair.key)
-  }
-
-  /** Reads the value of `pair`, with the edits of the pair, and gives the offset after it. */
-  private pairValue(start: number, pair: Pair, end: number): number {
-    const valueStart = this.pairValueStart(start, pair, end)
-    this.pairEdits(pair, valueStart)
-    return this.value(valueStart, end)
   }
 
   /** Fails: a value in an object is followed by something that is not "," or "}". */
@@ -941,8 +936,16 @@ export class Scanner {
   private value(start: number, end: number): number {
     const s = this.source
     const char = s[start]
-    if (isLiteralStart(char)) {
-      return this.literal(char, start, end).end
+    // Each call here goes direct to the reader: a helper between would add a stack frame to each
+    // level of nesting.
+    if (char === '[') {
+      return this.array(start, end).end
+    }
+    if (char === '{') {
+      return this.object(start, end).end
+    }
+    if (char === '`') {
+      return this.templateString(start, end).end
     }
     if (char === '(') {
       return this.subExpression(start, end)
@@ -1021,7 +1024,8 @@ export class Scanner {
         at += 1
         continue
       }
-      at = this.subPart(at, end, first)
+      // A nested call is direct: a helper between would add a stack frame to each level.
+      at = char === '(' ? this.subExpression(at, end) : this.subPart(at, end, first)
       first = false
     }
   }
@@ -1040,9 +1044,6 @@ export class Scanner {
     const char = s[at]!
     if (isQuote(char)) {
       return this.quoted(at, end)
-    }
-    if (char === '(') {
-      return this.subExpression(at, end)
     }
     if (char === '[' && isSegmentPrefix(s[at - 1])) {
       return this.pathSegment(at, end)
@@ -1109,7 +1110,13 @@ export class Scanner {
           return at
         }
         parts.after.push(this.edit(at, at + 2, ''))
-        at = this.templateValue(at, end)
+        const dollar = at
+        // The value is read here: a helper between would add a stack frame to each level.
+        at = this.templateValueEnd(
+          dollar,
+          this.value(this.templateValueStart(dollar, end), end),
+          end,
+        )
         parts.before.push(this.edit(at, at + 1, ''))
         at += 1
         continue
@@ -1170,22 +1177,25 @@ export class Scanner {
     return { end, call: { open, close } }
   }
 
-  /** Reads the value of the `${}` at `dollar` and gives the offset of its "}". */
-  private templateValue(dollar: number, end: number): number {
-    const s = this.source
-    const unclosed = () => this.fail(dollar, 'This "${" has no "}".')
-    let at = this.skipSpace(dollar + 2, end)
+  /** The offset of the value of the `${}` at `dollar`. A `${}` with no value is an error. */
+  private templateValueStart(dollar: number, end: number): number {
+    const at = this.skipSpace(dollar + 2, end)
     if (at >= end) {
-      unclosed()
+      this.fail(dollar, 'This "${" has no "}".')
     }
-    if (s[at] === '}') {
+    if (this.source[at] === '}') {
       this.fail(dollar, 'This "${}" has no value. Write a value in it, for example ${@name}.')
     }
-    at = this.skipSpace(this.value(at, end), end)
+    return at
+  }
+
+  /** The offset of the "}" of the `${}` at `dollar`, after its value that ends at `valueEnd`. */
+  private templateValueEnd(dollar: number, valueEnd: number, end: number): number {
+    const at = this.skipSpace(valueEnd, end)
     if (at >= end) {
-      unclosed()
+      this.fail(dollar, 'This "${" has no "}".')
     }
-    if (s[at] !== '}') {
+    if (this.source[at] !== '}') {
       this.fail(
         at,
         'Expected "}" after the value of "${". Put a helper call in parentheses: ${(helper arg)}.',
