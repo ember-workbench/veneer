@@ -53,25 +53,41 @@ class CodeReader {
 
   private blank(from: number, to: number): void {
     for (let k = from; k < to && k < this.out.length; k += 1) {
-      if (this.out[k] !== '\n' && this.out[k] !== '\r') this.out[k] = ' '
+      if (this.out[k] !== '\n' && this.out[k] !== '\r') {
+        this.out[k] = ' '
+      }
     }
   }
 
   private step(): void {
     const char = this.source[this.at]!
-    if (char === '/') return this.slash()
-    if (char === '"' || char === "'") return this.string(char)
-    if (char === '`') return this.template()
-    if (char === '}' && this.closesTemplateValue()) return this.resumeTemplate()
+    if (char === '/') {
+      return this.slash()
+    }
+    if (char === '"' || char === "'") {
+      return this.string(char)
+    }
+    if (char === '`') {
+      return this.template()
+    }
+    if (char === '}' && this.closesTemplateValue()) {
+      return this.resumeTemplate()
+    }
     this.code(char)
   }
 
   /** A "/" starts a comment, a regular expression, or is code (a division). */
   private slash(): void {
     const next = this.source[this.at + 1]
-    if (next === '/') return this.comment(this.source.indexOf('\n', this.at), 0)
-    if (next === '*') return this.comment(this.source.indexOf('*/', this.at + 2), 2)
-    if (startsValue(this.previous, this.word)) return this.regex()
+    if (next === '/') {
+      return this.comment(this.source.indexOf('\n', this.at), 0)
+    }
+    if (next === '*') {
+      return this.comment(this.source.indexOf('*/', this.at + 2), 2)
+    }
+    if (startsValue(this.previous, this.word)) {
+      return this.regex()
+    }
     this.code('/')
   }
 
@@ -132,16 +148,24 @@ class CodeReader {
   /** A character of code: it changes the depth, the last word and the last character. */
   private code(char: string): void {
     const space = /\s/.test(char)
-    if (char === '{') this.depth += 1
-    if (char === '}') this.depth -= 1
+    if (char === '{') {
+      this.depth += 1
+    }
+    if (char === '}') {
+      this.depth -= 1
+    }
     if (/[\w$]/.test(char)) {
       this.word = this.inWord ? this.word + char : char
       this.inWord = true
     } else {
       this.inWord = false
-      if (!space) this.word = ''
+      if (!space) {
+        this.word = ''
+      }
     }
-    if (!space) this.previous = char
+    if (!space) {
+      this.previous = char
+    }
     this.at += 1
   }
 
@@ -174,8 +198,12 @@ class CodeReader {
 
 /** A "/" at this place starts a regular expression, not a division. */
 function startsValue(previous: string, word: string): boolean {
-  if (previous === '') return true
-  if (/[\w$]/.test(previous)) return KEYWORDS_BEFORE_A_VALUE.has(word)
+  if (previous === '') {
+    return true
+  }
+  if (/[\w$]/.test(previous)) {
+    return KEYWORDS_BEFORE_A_VALUE.has(word)
+  }
   return previous !== ')' && previous !== ']' && previous !== '}'
 }
 
@@ -189,9 +217,14 @@ function regexEnd(source: string, start: number): number {
       i += 2
       continue
     }
-    if (char === '/' && !inClass) return flagsEnd(source, i + 1)
-    if (char === '[') inClass = true
-    else if (char === ']') inClass = false
+    if (char === '/' && !inClass) {
+      return flagsEnd(source, i + 1)
+    }
+    if (char === '[') {
+      inClass = true
+    } else if (char === ']') {
+      inClass = false
+    }
     i += 1
   }
   return -1

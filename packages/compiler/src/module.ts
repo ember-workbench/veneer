@@ -86,7 +86,9 @@ export function transformModule(
   const path = filename.split('?')[0] ?? filename
   const unchanged = { code: source, changed: false, map: null, literals: [] }
   const scanner = scanFile(source, path, options)
-  if (!scanner || scanner.edits.length === 0) return unchanged
+  if (!scanner || scanner.edits.length === 0) {
+    return unchanged
+  }
   const edits: Edit[] = [...scanner.edits].sort((a, b) => a.start - b.start)
   const position = locator(source)
   return {
@@ -112,7 +114,9 @@ function scanFile(source: string, path: string, options: TransformOptions): Scan
 
 /** Scans the `<template>` tags of a .gjs or .gts module, and adds the header edit. */
 function scanScript(source: string, path: string, options: TransformOptions): Scanner | undefined {
-  if (!source.includes('<template')) return undefined
+  if (!source.includes('<template')) {
+    return undefined
+  }
   const scanner = new Scanner(source, path)
   preprocessor ??= new Preprocessor()
   const parsed = preprocessor.parse(source, { filename: path })
@@ -144,7 +148,9 @@ function scanScript(source: string, path: string, options: TransformOptions): Sc
 
 /** The import of the helpers that the templates need and the module does not have. */
 function importHeader(text: ModuleText, scanner: Scanner, options: TransformOptions): string {
-  if (scanner.used.size === 0) return ''
+  if (scanner.used.size === 0) {
+    return ''
+  }
   const helpers = moduleHelpers(text, scanner)
   const missing = (['array', 'concat', 'get', 'hash'] as const).filter(
     helper =>
@@ -187,7 +193,9 @@ function moduleHelpers({ source, ranges }: ModuleText, scanner: Scanner): Set<He
   const helpers = new Set<HelperName>()
   for (const binding of bindings(script)) {
     const helper = binding.local
-    if (!isHelperName(helper) || !scanner.used.has(helper)) continue
+    if (!isHelperName(helper) || !scanner.used.has(helper)) {
+      continue
+    }
     if (binding.from === '@ember/helper' && binding.imported === helper) {
       helpers.add(helper)
       continue
@@ -217,14 +225,18 @@ function* importBindings(script: string): Generator<Binding> {
 /** The bindings of the clause of an import: the default, the namespace and the named names. */
 function* clauseBindings(clause: string, from: string, clauseStart: number): Generator<Binding> {
   const head = /^([\w$]+)/.exec(clause)
-  if (head) yield { local: head[1]!, imported: 'default', from, offset: clauseStart }
+  if (head) {
+    yield { local: head[1]!, imported: 'default', from, offset: clauseStart }
+  }
   const namespace = /\*\s*as\s+([\w$]+)/.exec(clause)
   if (namespace) {
     const offset = clauseStart + namespace.index + namespace[0].length - namespace[1]!.length
     yield { local: namespace[1]!, imported: '*', from, offset }
   }
   const braces = /\{([^}]*)\}/.exec(clause)
-  if (!braces) return
+  if (!braces) {
+    return
+  }
   let offset = clauseStart + braces.index + 1
   for (const part of braces[1]!.split(',')) {
     const spec = /^(\s*)(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part)
@@ -254,7 +266,9 @@ function importPoint(source: string): number {
   for (;;) {
     while (at < source.length && /\s/.test(source[at]!)) at += 1
     const after = commentEnd(source, at)
-    if (after === at) return at
+    if (after === at) {
+      return at
+    }
     at = after
   }
 }
@@ -303,7 +317,9 @@ class Accessors {
     let body = -1
     let names: Set<string> | undefined
     const load = (): Set<string> => {
-      if (names) return names
+      if (names) {
+        return names
+      }
       const code = this.script()
       const bodies = classBodies(code, start)
       body = bodies[0] ?? -1
@@ -332,7 +348,9 @@ class Accessors {
   /** The declaration of the accessors at the start of the module, or "". */
   declaration(): string {
     const bindings = [...this.classes.values()].flatMap(entry => [...entry.names.values()])
-    if (bindings.length === 0) return ''
+    if (bindings.length === 0) {
+      return ''
+    }
     // In TypeScript, a `let` with no type and no value has an implicit `any` type, which
     // `noImplicitAny` does not allow. The accessor gives the value of a private name, and no type
     // outside the class can name it.
@@ -388,10 +406,17 @@ function classBodies(code: string, at: number): number[] {
   let depth = 0
   for (let i = at - 1; i >= 0; i -= 1) {
     const char = code[i]
-    if (char === '}') depth += 1
-    if (char !== '{') continue
-    if (depth > 0) depth -= 1
-    else if (bodies.length === 0 || CLASS_HEADER.test(code.slice(0, i))) bodies.push(i)
+    if (char === '}') {
+      depth += 1
+    }
+    if (char !== '{') {
+      continue
+    }
+    if (depth > 0) {
+      depth -= 1
+    } else if (bodies.length === 0 || CLASS_HEADER.test(code.slice(0, i))) {
+      bodies.push(i)
+    }
   }
   return bodies
 }
@@ -416,15 +441,23 @@ function declaredNames(code: string, open: number): string[] {
       continue
     }
     if (char === '}') {
-      if (depth === 0) break
+      if (depth === 0) {
+        break
+      }
       depth -= 1
       continue
     }
-    if (char !== '#' || depth !== 0) continue
+    if (char !== '#' || depth !== 0) {
+      continue
+    }
     PRIVATE_NAME.lastIndex = i
     const name = PRIVATE_NAME.exec(code)
-    if (!name) continue
-    if (declares(code, open, name)) names.push(name[1]!)
+    if (!name) {
+      continue
+    }
+    if (declares(code, open, name)) {
+      names.push(name[1]!)
+    }
     i += name[0].length - 1
   }
   return names

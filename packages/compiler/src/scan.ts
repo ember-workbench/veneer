@@ -84,8 +84,11 @@ export function locator(source: string): (offset: number) => Position {
     let high = starts.length - 1
     while (low < high) {
       const middle = (low + high + 1) >> 1
-      if (starts[middle]! <= offset) low = middle
-      else high = middle - 1
+      if (starts[middle]! <= offset) {
+        low = middle
+      } else {
+        high = middle - 1
+      }
     }
     return { line: low + 1, column: offset - starts[low]! + 1 }
   }
@@ -233,7 +236,9 @@ export class Scanner {
     let at = start
     for (;;) {
       const open = s.indexOf('{{', at)
-      if (open === -1 || open + 2 > end) break
+      if (open === -1 || open + 2 > end) {
+        break
+      }
       // "\{{" is an escaped mustache, so it is text. "\\{{" is a backslash and a mustache.
       if (open > start && s[open - 1] === '\\' && !(open - 1 > start && s[open - 2] === '\\')) {
         at = open + 2
@@ -264,20 +269,26 @@ export class Scanner {
     while (at < end) {
       if (comment) {
         const close = this.indexIn('-->', at, end)
-        if (close === -1) break
+        if (close === -1) {
+          break
+        }
         comment = false
         at = close + 3
         continue
       }
       const open = this.indexIn('<', at, end)
-      if (open === -1) break
+      if (open === -1) {
+        break
+      }
       if (s.startsWith('<!--', open)) {
         comment = true
         at = open + 4
         continue
       }
       TAG_PATH.lastIndex = open
-      if (TAG_PATH.test(s) && TAG_PATH.lastIndex <= end) this.fail(TAG_PATH.lastIndex - 1, CALLEE)
+      if (TAG_PATH.test(s) && TAG_PATH.lastIndex <= end) {
+        this.fail(TAG_PATH.lastIndex - 1, CALLEE)
+      }
       at = open + 1
     }
     return comment
@@ -305,10 +316,16 @@ export class Scanner {
       const after = close === -1 ? -1 : s.indexOf('}}}}', close)
       return after === -1 ? end : Math.min(after + 4, end)
     }
-    if (s[at] === '~') at += 1
+    if (s[at] === '~') {
+      at += 1
+    }
     // "{{!-- --}}" can contain "}}". The "--" of "{{!--" can also be the "--" of "--}}".
-    if (s.startsWith('!--', at)) return this.after(/--~?\}\}/g, at + 1, end)
-    if (s[at] === '!') return this.after(/\}\}/g, at + 1, end)
+    if (s.startsWith('!--', at)) {
+      return this.after(/--~?\}\}/g, at + 1, end)
+    }
+    if (s[at] === '!') {
+      return this.after(/\}\}/g, at + 1, end)
+    }
     // "{{{" (and "{{~{") opens one triple-stash mustache, not a mustache and an object.
     const triple = s[at] === '{'
     return this.body({ open, start: triple ? at + 1 : at, triple }, end)
@@ -324,10 +341,14 @@ export class Scanner {
   private closeAt(at: number, triple: boolean): number {
     const s = this.source
     if (triple) {
-      if (s.startsWith('}}}', at)) return 3
+      if (s.startsWith('}}}', at)) {
+        return 3
+      }
       return s.startsWith('}~}}', at) ? 4 : 0
     }
-    if (s.startsWith('}}', at)) return 2
+    if (s.startsWith('}}', at)) {
+      return 2
+    }
     return s.startsWith('~}}', at) ? 3 : 0
   }
 
@@ -349,7 +370,9 @@ export class Scanner {
           sole.open.text = sole.open.text.slice(1)
           sole.close.text = sole.close.text.slice(0, -1)
         }
-        if (key !== -1) this.leave('hash', open, at + close)
+        if (key !== -1) {
+          this.leave('hash', open, at + close)
+        }
         return at + close
       }
       if (isSpace(s[at])) {
@@ -358,13 +381,17 @@ export class Scanner {
       }
       parts += 1
       // A private name with arguments after it is the name of a helper or a component.
-      if (head !== -1) this.fail(head, CALLEE)
+      if (head !== -1) {
+        this.fail(head, CALLEE)
+      }
       const part = this.bodyPart(at, end, parts === 1)
       sole = part.call
       head = part.head
       at = part.end
     }
-    if (key !== -1) this.depth -= 1
+    if (key !== -1) {
+      this.depth -= 1
+    }
     return end
   }
 
@@ -374,7 +401,9 @@ export class Scanner {
    */
   private bodyHash({ open, start, triple }: Mustache, end: number): number {
     const key = triple ? -1 : this.hashLiteralKey(start, end, true)
-    if (key !== -1) this.hashLiteral(open, key)
+    if (key !== -1) {
+      this.hashLiteral(open, key)
+    }
     return key
   }
 
@@ -382,13 +411,19 @@ export class Scanner {
   private bodyPart(at: number, end: number, first: boolean): Part {
     const s = this.source
     const char = s[at]!
-    if (isQuote(char)) return plain(this.bodyString(at, end))
+    if (isQuote(char)) {
+      return plain(this.bodyString(at, end))
+    }
     if (char === '[' && isSegmentPrefix(s[at - 1])) {
       const after = this.segmentEnd(at, end)
       return plain(after === -1 ? at + 1 : after)
     }
-    if (isLiteralStart(char)) return { ...this.literal(char, at, end), head: -1 }
-    if (char === '(') return plain(this.subExpression(at, end))
+    if (isLiteralStart(char)) {
+      return { ...this.literal(char, at, end), head: -1 }
+    }
+    if (char === '(') {
+      return plain(this.subExpression(at, end))
+    }
     const after = this.word(at, end)
     const name = this.privatePath(at, after)
     return { end: after, call: undefined, head: first ? name : -1 }
@@ -405,7 +440,9 @@ export class Scanner {
 
   /** Reads the array, the object or the template string that starts with `char` at `at`. */
   private literal(char: string, at: number, end: number): Literal {
-    if (char === '[') return this.array(at, end)
+    if (char === '[') {
+      return this.array(at, end)
+    }
     return char === '{' ? this.object(at, end) : this.templateString(at, end)
   }
 
@@ -419,7 +456,9 @@ export class Scanner {
     while (at < end) {
       if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
         const after = this.segmentEnd(at, end)
-        if (after === -1) break
+        if (after === -1) {
+          break
+        }
         at = after
       } else if (WORD_END.test(s[at]!)) {
         break
@@ -439,12 +478,20 @@ export class Scanner {
    */
   private privatePath(start: number, end: number): number {
     const first = this.firstPrivate(start, end)
-    if (first === -1) return -1
-    if (first === start) this.fail(first, 'Expected a path before ".#".')
+    if (first === -1) {
+      return -1
+    }
+    if (first === start) {
+      this.fail(first, 'Expected a path before ".#".')
+    }
     const steps = this.privateSteps(first, end)
     const scope = this.scope
-    if (!scope) this.fail(first + 1, OUTSIDE_CLASS)
-    if (SIGIL.test(this.source.slice(start, first))) this.fail(first + 1, CALLEE)
+    if (!scope) {
+      this.fail(first + 1, OUTSIDE_CLASS)
+    }
+    if (SIGIL.test(this.source.slice(start, first))) {
+      this.fail(first + 1, CALLEE)
+    }
     const calls = steps.map(step => this.stepCall(scope, step))
     this.enter('private', start)
     this.edit(start, start, calls.reverse().join(''))
@@ -461,7 +508,9 @@ export class Scanner {
     for (let at = start; at < end;) {
       if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
         at = this.segmentEnd(at, end)
-        if (at === -1) return -1
+        if (at === -1) {
+          return -1
+        }
       } else if (s[at] === '.' && s[at + 1] === '#') {
         return at
       } else {
@@ -477,10 +526,14 @@ export class Scanner {
     const steps: Step[] = []
     let at = first
     while (at < end) {
-      if (s[at] !== '.') this.fail(at, `Unexpected "${s[at]!}" in a path with a private name.`)
+      if (s[at] !== '.') {
+        this.fail(at, `Unexpected "${s[at]!}" in a path with a private name.`)
+      }
       if (s[at + 1] === '#') {
         const name = this.idEnd(at + 2, end)
-        if (name === at + 2) this.fail(at + 1, 'Expected a name after ".#".')
+        if (name === at + 2) {
+          this.fail(at + 1, 'Expected a name after ".#".')
+        }
         steps.push({ start: at, end: name, name: s.slice(at + 2, name) })
         at = name
         continue
@@ -504,7 +557,9 @@ export class Scanner {
         )
       }
       const segment = this.idEnd(at + 1, end)
-      if (segment === at + 1) this.fail(at, 'Expected a name after ".".')
+      if (segment === at + 1) {
+        this.fail(at, 'Expected a name after ".".')
+      }
       at = segment
     }
     return at
@@ -537,13 +592,19 @@ export class Scanner {
     const s = this.source
     const key = this.skipSpace(at, end)
     const after = this.idEnd(key, end)
-    if (after === key || s[this.skipSpace(after, end)] !== '=') return -1
+    if (after === key || s[this.skipSpace(after, end)] !== '=') {
+      return -1
+    }
     const text = s.slice(key, after)
     // The lexer reads "{{else" as one token (the rules /\{\{(~)?\s*else\b/), not as an ID.
-    if (mustache && /^else\b/.test(text)) return -1
+    if (mustache && /^else\b/.test(text)) {
+      return -1
+    }
     // The lexer tries the rules in order. Before a space, the rules of `true`, `false`,
     // `undefined`, `null` and the numbers come before the ID rule: `true = 1` is not a key.
-    if (s[after] !== '=' && /^(?:true|false|undefined|null|-?[0-9]+)$/.test(text)) return -1
+    if (s[after] !== '=' && /^(?:true|false|undefined|null|-?[0-9]+)$/.test(text)) {
+      return -1
+    }
     return key
   }
 
@@ -569,8 +630,12 @@ export class Scanner {
     const s = this.source
     let escaped = -1
     for (let i = at + 1; i < end; i += 1) {
-      if (s[i] !== closing) continue
-      if (s[i - 1] !== '\\') return i + 1
+      if (s[i] !== closing) {
+        continue
+      }
+      if (s[i - 1] !== '\\') {
+        return i + 1
+      }
       escaped = i + 1
     }
     return escaped
@@ -604,19 +669,27 @@ export class Scanner {
   }
 
   private enter(kind: LiteralKind, offset: number): void {
-    if (this.depth === 0) this.literals.push({ kind, offset })
+    if (this.depth === 0) {
+      this.literals.push({ kind, offset })
+    }
     this.depth += 1
   }
 
   /** Separates an item from the item (or the "(array") before it, if no space is between them. */
   private separate(previousEnd: number, at: number): void {
-    if (!/\s/.test(this.source.slice(previousEnd, at))) this.edit(at, at, ' ')
+    if (!/\s/.test(this.source.slice(previousEnd, at))) {
+      this.edit(at, at, ' ')
+    }
   }
 
   /** Removes a comma. A comma must come after a value, and only one comma. */
   private comma(at: number, items: number, comma: number): number {
-    if (items === 0) this.fail(at, 'A comma must come after a value.')
-    if (comma !== -1) this.fail(at, 'Two commas give an empty item. Remove one comma.')
+    if (items === 0) {
+      this.fail(at, 'A comma must come after a value.')
+    }
+    if (comma !== -1) {
+      this.fail(at, 'Two commas give an empty item. Remove one comma.')
+    }
     this.edit(at, at + 1, '')
     return at
   }
@@ -651,15 +724,21 @@ export class Scanner {
     for (;;) {
       at = this.skipSpace(at, end)
       const char = s[at]
-      if (this.endsEarly(at, end, '}')) this.fail(start, 'This array has no "]".')
-      if (char === ']') return this.close('array', open, { last, at })
+      if (this.endsEarly(at, end, '}')) {
+        this.fail(start, 'This array has no "]".')
+      }
+      if (char === ']') {
+        return this.close('array', open, { last, at })
+      }
       if (char === ',') {
         comma = this.comma(at, items, comma)
         at += 1
         last = at
         continue
       }
-      if (s.startsWith('...', at)) this.fail(at, 'A spread ("...") is not supported in a literal.')
+      if (s.startsWith('...', at)) {
+        this.fail(at, 'A spread ("...") is not supported in a literal.')
+      }
       if (ARRAY_STRAY.test(s.charAt(at))) {
         this.fail(at, strayMessage(char!))
       }
@@ -687,8 +766,12 @@ export class Scanner {
     for (;;) {
       at = this.skipSpace(at, end)
       const char = s[at]
-      if (this.endsEarly(at, end, ']')) this.fail(start, 'This object has no "}".')
-      if (char === '}') return this.close('hash', open, { last, at })
+      if (this.endsEarly(at, end, ']')) {
+        this.fail(start, 'This object has no "}".')
+      }
+      if (char === '}') {
+        return this.close('hash', open, { last, at })
+      }
       if (char === ',') {
         comma = this.comma(at, pairs, comma)
         at += 1
@@ -696,7 +779,9 @@ export class Scanner {
         continue
       }
       const pair = this.pairKey(at, end, pairs > 0 && comma === -1 ? previousKey : undefined)
-      if (keys.has(pair.key)) this.fail(pair.keyStart, duplicateMessage(pair.key))
+      if (keys.has(pair.key)) {
+        this.fail(pair.keyStart, duplicateMessage(pair.key))
+      }
       keys.add(pair.key)
       const valueStart = this.pairValueStart(start, pair, end)
       this.separate(previousEnd, pair.keyStart)
@@ -725,22 +810,34 @@ export class Scanner {
   private pairKey(at: number, end: number, after: string | undefined): Pair {
     const s = this.source
     const char = s[at]
-    if (isQuote(char)) this.quotedKey(at, end, after)
-    if (s.startsWith('...', at)) this.fail(at, 'A spread ("...") is not supported in a literal.')
-    if (char === '[') this.fail(at, 'A computed key is not supported. A key must be a name.')
+    if (isQuote(char)) {
+      this.quotedKey(at, end, after)
+    }
+    if (s.startsWith('...', at)) {
+      this.fail(at, 'A spread ("...") is not supported in a literal.')
+    }
+    if (char === '[') {
+      this.fail(at, 'A computed key is not supported. A key must be a name.')
+    }
     let keyEnd = at
     while (keyEnd < end && KEY_CHAR.test(s[keyEnd]!)) keyEnd += 1
-    if (keyEnd === at) this.missingKey(keyEnd, after)
+    if (keyEnd === at) {
+      this.missingKey(keyEnd, after)
+    }
     const colon = this.skipSpace(keyEnd, end)
     const pair = { key: s.slice(at, keyEnd), keyStart: at, keyEnd, colon }
-    if (s[colon] !== ':') this.missingColon(pair, after)
+    if (s[colon] !== ':') {
+      this.missingColon(pair, after)
+    }
     return pair
   }
 
   /** Fails: a key in quotes, or a helper call after a value. */
   private quotedKey(at: number, end: number, previous: string | undefined): never {
     const after = this.stringEnd(at, end)
-    if (previous !== undefined && this.notKey(after, end)) this.helperCallError(at, previous)
+    if (previous !== undefined && this.notKey(after, end)) {
+      this.helperCallError(at, previous)
+    }
     return this.fail(
       at,
       'A key in quotes is not supported. Write the key with no quotes: name: value.',
@@ -754,15 +851,21 @@ export class Scanner {
 
   /** Fails: no key at `at`. */
   private missingKey(at: number, previous: string | undefined): never {
-    if (previous !== undefined) this.helperCallError(at, previous)
+    if (previous !== undefined) {
+      this.helperCallError(at, previous)
+    }
     return this.fail(at, `Expected a key. A key is a name, for example "title".`)
   }
 
   /** Fails: the key of `pair` has no ":" after it. */
   private missingColon(pair: Pair, previous: string | undefined): never {
     const { key, keyStart, colon } = pair
-    if (previous !== undefined) this.helperCallError(keyStart, previous)
-    if (this.source[colon] === '=') this.fail(colon, 'Use ":" between a key and its value.')
+    if (previous !== undefined) {
+      this.helperCallError(keyStart, previous)
+    }
+    if (this.source[colon] === '=') {
+      this.fail(colon, 'Use ":" between a key and its value.')
+    }
     return this.fail(keyStart, `The key "${key}" has no value. Write "${key}: value".`)
   }
 
@@ -770,7 +873,9 @@ export class Scanner {
   private pairValueStart(start: number, pair: Pair, end: number): number {
     const s = this.source
     const valueStart = this.skipSpace(pair.colon + 1, end)
-    if (valueStart >= end) this.fail(start, 'This object has no "}".')
+    if (valueStart >= end) {
+      this.fail(start, 'This object has no "}".')
+    }
     if (s[valueStart] === ',' || s[valueStart] === '}') {
       this.fail(pair.keyStart, `The key "${pair.key}" has no value. Write "${pair.key}: value".`)
     }
@@ -784,24 +889,37 @@ export class Scanner {
   private pairEdits(pair: Pair, valueStart: number): void {
     const s = this.source
     const { keyEnd, colon } = pair
-    if (colon > keyEnd && !s.slice(keyEnd, colon).includes('\n')) this.edit(keyEnd, colon, '')
+    if (colon > keyEnd && !s.slice(keyEnd, colon).includes('\n')) {
+      this.edit(keyEnd, colon, '')
+    }
     this.edit(colon, colon + 1, '=')
     const gap = s.slice(colon + 1, valueStart)
-    if (gap.length > 0 && !gap.includes('\n')) this.edit(colon + 1, valueStart, '')
+    if (gap.length > 0 && !gap.includes('\n')) {
+      this.edit(colon + 1, valueStart, '')
+    }
   }
 
   /** Reads one value of a literal at `start` and gives the offset after it. */
   private value(start: number, end: number): number {
     const s = this.source
     const char = s[start]
-    if (isLiteralStart(char)) return this.literal(char, start, end).end
-    if (char === '(') return this.subExpression(start, end)
-    if (isQuote(char)) return this.quoted(start, end)
-    if (s.startsWith('...', start))
+    if (isLiteralStart(char)) {
+      return this.literal(char, start, end).end
+    }
+    if (char === '(') {
+      return this.subExpression(start, end)
+    }
+    if (isQuote(char)) {
+      return this.quoted(start, end)
+    }
+    if (s.startsWith('...', start)) {
       this.fail(start, 'A spread ("...") is not supported in a literal.')
+    }
     // A path, a number or a keyword: `@post.title`, `this.[a b]`, `-1`, `true`.
     const at = this.valuePath(start, end)
-    if (at === start) this.fail(start, `Unexpected "${char ?? ''}". Expected a value.`)
+    if (at === start) {
+      this.fail(start, `Unexpected "${char ?? ''}". Expected a value.`)
+    }
     this.privatePath(start, at)
     return at
   }
@@ -809,7 +927,9 @@ export class Scanner {
   /** The end of the string at `at`. A string with no closing quote is an error. */
   private quoted(at: number, end: number): number {
     const after = this.stringEnd(at, end)
-    if (after === -1) this.fail(at, 'This string has no closing quote.')
+    if (after === -1) {
+      this.fail(at, 'This string has no closing quote.')
+    }
     return after
   }
 
@@ -832,7 +952,9 @@ export class Scanner {
   /** The end of the path segment in brackets at `at`. A segment with no "]" is an error. */
   private pathSegment(at: number, end: number): number {
     const after = this.segmentEnd(at, end)
-    if (after === -1) this.fail(at, 'This path segment has no "]".')
+    if (after === -1) {
+      this.fail(at, 'This path segment has no "]".')
+    }
     return after
   }
 
@@ -843,15 +965,20 @@ export class Scanner {
   private subExpression(start: number, end: number): number {
     const s = this.source
     const key = this.hashLiteralKey(start + 1, end, false)
-    if (key !== -1) this.hashLiteral(start, key)
+    if (key !== -1) {
+      this.hashLiteral(start, key)
+    }
     let at = start + 1
     // True before the first part: the helper of the sub-expression.
     let first = true
     for (;;) {
       const char = s[at]
-      if (at >= end || char === ']' || char === '}')
+      if (at >= end || char === ']' || char === '}') {
         this.fail(start, 'This sub-expression has no ")".')
-      if (char === ')') return this.subEnd(key, start, at)
+      }
+      if (char === ')') {
+        return this.subEnd(key, start, at)
+      }
       if (isSpace(char)) {
         at += 1
         continue
@@ -863,7 +990,9 @@ export class Scanner {
 
   /** Ends the sub-expression that starts at `start`, with its ")" at `at`. */
   private subEnd(key: number, start: number, at: number): number {
-    if (key !== -1) this.leave('hash', start, at + 1)
+    if (key !== -1) {
+      this.leave('hash', start, at + 1)
+    }
     return at + 1
   }
 
@@ -871,13 +1000,23 @@ export class Scanner {
   private subPart(at: number, end: number, helper: boolean): number {
     const s = this.source
     const char = s[at]!
-    if (isQuote(char)) return this.quoted(at, end)
-    if (char === '(') return this.subExpression(at, end)
-    if (char === '[' && isSegmentPrefix(s[at - 1])) return this.pathSegment(at, end)
-    if (isLiteralStart(char)) return this.literal(char, at, end).end
+    if (isQuote(char)) {
+      return this.quoted(at, end)
+    }
+    if (char === '(') {
+      return this.subExpression(at, end)
+    }
+    if (char === '[' && isSegmentPrefix(s[at - 1])) {
+      return this.pathSegment(at, end)
+    }
+    if (isLiteralStart(char)) {
+      return this.literal(char, at, end).end
+    }
     const after = this.word(at, end)
     const name = this.privatePath(at, after)
-    if (helper && name !== -1) this.fail(name, CALLEE)
+    if (helper && name !== -1) {
+      this.fail(name, CALLEE)
+    }
     return after
   }
 
@@ -892,7 +1031,9 @@ export class Scanner {
    * an escape when a quote comes later in the template.
    */
   private templateString(start: number, end: number): Literal {
-    if (this.quote) this.fail(this.quote.offset, this.quote.reason)
+    if (this.quote) {
+      this.fail(this.quote.offset, this.quote.reason)
+    }
     this.enter('template', start)
     // The edit of the opening backtick. Its text is known at the end.
     const open = this.edit(start, start + 1, '')
@@ -910,7 +1051,9 @@ export class Scanner {
     let backslash = -1
     let at = start + 1
     for (;;) {
-      if (at >= end) this.fail(start, 'This template string has no closing "`".')
+      if (at >= end) {
+        this.fail(start, 'This template string has no closing "`".')
+      }
       const char = s[at]!
       if (char === '\\') {
         const next = this.templateEscape(start, at, end)
@@ -933,7 +1076,9 @@ export class Scanner {
         at += 1
         continue
       }
-      if (char === '"') this.edit(at, at + 1, '\\"')
+      if (char === '"') {
+        this.edit(at, at + 1, '\\"')
+      }
       hasText = true
       backslash = -1
       at += 1
@@ -942,7 +1087,9 @@ export class Scanner {
 
   /** Changes the escape at `at` to its character, and gives the character. */
   private templateEscape(start: number, at: number, end: number): string {
-    if (at + 1 >= end) this.fail(start, 'This template string has no closing "`".')
+    if (at + 1 >= end) {
+      this.fail(start, 'This template string has no closing "`".')
+    }
     const next = this.source[at + 1]!
     if (next !== '`' && next !== '$' && next !== '\\') {
       const shown = JSON.stringify(next).slice(1, -1)
@@ -956,7 +1103,9 @@ export class Scanner {
   }
 
   private noTrailingBackslash(backslash: number): void {
-    if (backslash === -1) return
+    if (backslash === -1) {
+      return
+    }
     this.fail(
       backslash,
       'A text part of a template string ends in a backslash. This is not supported: Glimmer reads a backslash before the closing quote of a string as an escape.',
@@ -988,12 +1137,16 @@ export class Scanner {
     const s = this.source
     const unclosed = () => this.fail(dollar, 'This "${" has no "}".')
     let at = this.skipSpace(dollar + 2, end)
-    if (at >= end) unclosed()
+    if (at >= end) {
+      unclosed()
+    }
     if (s[at] === '}') {
       this.fail(dollar, 'This "${}" has no value. Write a value in it, for example ${@name}.')
     }
     at = this.skipSpace(this.value(at, end), end)
-    if (at >= end) unclosed()
+    if (at >= end) {
+      unclosed()
+    }
     if (s[at] !== '}') {
       this.fail(
         at,
@@ -1012,11 +1165,15 @@ export class Scanner {
    * with that name.
    */
   private checkBlockParams(start: number, end: number): void {
-    if (this.inTemplate.size === 0) return
+    if (this.inTemplate.size === 0) {
+      return
+    }
     const params = /\bas\s+\|([^|]*)\|/g
     params.lastIndex = start
     for (let match = params.exec(this.source); match; match = params.exec(this.source)) {
-      if (match.index + match[0].length > end) break
+      if (match.index + match[0].length > end) {
+        break
+      }
       this.checkParamNames(match[1]!, match.index + match[0].indexOf('|') + 1)
     }
   }

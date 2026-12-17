@@ -18,7 +18,9 @@ function vlq(value: number): string {
   do {
     let digit = rest & 31
     rest >>>= 5
-    if (rest > 0) digit |= 32
+    if (rest > 0) {
+      digit |= 32
+    }
     result += BASE64[digit]
   } while (rest > 0)
   return result
@@ -29,7 +31,9 @@ const kindOf = (char: string) => (/\s/.test(char) ? 0 : /[\w$@]/.test(char) ? 1 
 /** True when a segment starts at `i`: at a line start, at `start`, or at a new word. */
 function startsSegment(source: string, i: number, start: number): boolean {
   const before = source[i - 1]
-  if (i === start || before === undefined || before === '\n') return true
+  if (i === start || before === undefined || before === '\n') {
+    return true
+  }
   const kind = kindOf(source[i]!)
   return kind !== 0 && kind !== kindOf(before)
 }
@@ -70,7 +74,9 @@ export function sourceMap(source: string, edits: readonly Edit[], filename: stri
         continue
       }
       if (kept) {
-        if (startsSegment(source, i, start)) mark()
+        if (startsSegment(source, i, start)) {
+          mark()
+        }
         column += 1
       }
       sourceColumn += 1
