@@ -94,23 +94,41 @@ module Veneer
 
     # The value of the text of one field for its schema. A text that does not convert stays text.
     def from_text(schema, text)
-      if schema.key?("enum")
-        return schema["enum"].find { |item| item.is_a?(Integer) && item.to_s == text } || text
-      end
+      return enum_text(schema["enum"], text) if schema.key?("enum")
 
       name, nullable = Veneer::Schema.type_of(schema)
       return nil if text == "" && (nullable || name == "null")
 
+      typed_text(name, text)
+    end
+    private_class_method :from_text
+
+    def enum_text(items, text)
+      items.find { |item| item.is_a?(Integer) && item.to_s == text } || text
+    end
+    private_class_method :enum_text
+
+    def typed_text(name, text)
       case name
-      when "integer" then text.length <= MAX_INTEGER_TEXT && text.match?(INTEGER) ? JSON.parse(text) : text
-      # A Float, as Number() of JS gives: a text past the range of a double is not finite, and
-      # keeps its text, so the check says "must be a number" as on the other hosts.
-      when "number" then text.match?(NUMBER) && Float(text).finite? ? Float(text) : text
+      when "integer" then integer_text(text)
+      when "number" then number_text(text)
       when "boolean" then { "true" => true, "on" => true, "false" => false }.fetch(text, text)
       else text
       end
     end
-    private_class_method :from_text
+    private_class_method :typed_text
+
+    def integer_text(text)
+      text.length <= MAX_INTEGER_TEXT && text.match?(INTEGER) ? JSON.parse(text) : text
+    end
+    private_class_method :integer_text
+
+    # A Float, as Number() of JS gives: a text past the range of a double is not finite, and
+    # keeps its text, so the check says "must be a number" as on the other hosts.
+    def number_text(text)
+      text.match?(NUMBER) && Float(text).finite? ? Float(text) : text
+    end
+    private_class_method :number_text
 
     # Gives false to each boolean key that is not there, in each object of the form.
     def unchecked_boxes(schema, value)
@@ -129,12 +147,14 @@ module Veneer
     # The object of the last key of a declared path, made when it is not there. nil when a key
     # of the path holds a value that is not an object.
     def parent_of(args, keys)
-      keys[0...-1].reduce(args) do |object, key|
+      object = args
+      keys[0...-1].each do |key|
         object[key] = {} if object[key].nil?
         return nil unless object[key].is_a?(Hash)
 
-        object[key]
+        object = object[key]
       end
+      object
     end
     private_class_method :parent_of
 
@@ -247,19 +267,34 @@ module Veneer
       raise ArgumentError, "name must be in kebab case" unless Veneer.function_name?(value["name"])
 
       error = value["error"]
-      unless error.is_a?(Hash) && KINDS.include?(error["kind"]) && (error.keys - %w[kind fields]).empty?
-        raise ArgumentError, "error must have a kind: #{KINDS.join(", ")}"
-      end
-      if error.key?("fields") && !(error["kind"] == "invalid" && error["fields"].is_a?(Hash) && error["fields"].values.all? { |item| texts?(item) })
-        raise ArgumentError, "error.fields must be lists of texts, for the kind invalid only"
-      end
-      if value.key?("values") && !(value["values"].is_a?(Hash) && value["values"].values.all? { |item| item.is_a?(String) || texts?(item) })
-        raise ArgumentError, "values must be texts or lists of texts"
-      end
+      check_state_error(error)
+      check_state_values(value["values"]) if value.key?("values")
 
       state = { "name" => value["name"], "error" => error.slice("kind", "fields") }
       value.key?("values") ? state.merge("values" => value["values"]) : state
     end
+
+    def check_state_error(error)
+      unless error.is_a?(Hash) && KINDS.include?(error["kind"]) && (error.keys - %w[kind fields]).empty?
+        raise ArgumentError, "error must have a kind: #{KINDS.join(", ")}"
+      end
+      return unless error.key?("fields") && !invalid_fields?(error)
+
+      raise ArgumentError, "error.fields must be lists of texts, for the kind invalid only"
+    end
+    private_class_method :check_state_error
+
+    def invalid_fields?(error)
+      error["kind"] == "invalid" && error["fields"].is_a?(Hash) && error["fields"].values.all? { |item| texts?(item) }
+    end
+    private_class_method :invalid_fields?
+
+    def check_state_values(values)
+      return if values.is_a?(Hash) && values.values.all? { |item| item.is_a?(String) || texts?(item) }
+
+      raise ArgumentError, "values must be texts or lists of texts"
+    end
+    private_class_method :check_state_values
 
     def texts?(value)
       value.is_a?(Array) && value.all?(String)
