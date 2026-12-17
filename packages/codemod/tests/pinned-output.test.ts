@@ -33,11 +33,12 @@ function digest(inputs: readonly (() => unknown)[]): string {
   return inputs.map(input => hash(outcome(input))).join('')
 }
 
-function product<T>(...lists: readonly (readonly T[])[]): T[][] {
-  return lists.reduce<T[][]>(
-    (rows, list) => rows.flatMap(row => list.map(item => [...row, item])),
-    [[]],
-  )
+function product3(
+  as: readonly string[],
+  bs: readonly string[],
+  cs: readonly string[],
+): [string, string, string][] {
+  return as.flatMap(a => bs.flatMap(b => cs.map((c): [string, string, string] => [a, b, c])))
 }
 
 const GAPS = ['', ' ', '  ', '\n', ' \n  ']
@@ -164,7 +165,7 @@ for (const open of GAPS) {
     }
   }
 }
-for (const [open, between, close] of product(GAPS, GAPS, GAPS)) {
+for (const [open, between, close] of product3(GAPS, GAPS, GAPS)) {
   TEMPLATES.push(
     `{{foo (array${open || ' '}a${between || ' '}b${close})}}`,
     `{{foo (hash${open || ' '}a${between}=${close}1${between || ' '}b=2${close})}}`,
@@ -612,6 +613,27 @@ const RANGES: string[] = [
   '<x',
 ]
 
+const PLAN_TEXTS: (string | null)[][] = [
+  ['a', null],
+  [null, 'b'],
+  ['a', 'b'],
+  [null, null],
+  ['a'],
+  [null],
+  ['a', null, 'c'],
+  ['a', 'b', 'c', null],
+  [null, 'b', null],
+]
+const VERSION_TEXTS = ['7.1.0', '7.0.9', '7.1.0-beta.1', '7.4.2', '7.4.1', '8.0.0', '6.9.9']
+const AT_LEAST: [number, number, number?][] = [
+  [7, 1, 0],
+  [7, 4, 2],
+  [7, 1],
+  [8, 0, 0],
+  [7, 4, 2],
+  [6, 0, 0],
+]
+
 // -- the groups ------------------------------------------------------------------------------
 
 const GROUPS: Record<string, readonly (() => unknown)[]> = {
@@ -641,26 +663,16 @@ const GROUPS: Record<string, readonly (() => unknown)[]> = {
       [start, start + 1, start + 3].map(end => () => wholeLines(source, start, end)),
     ),
   ),
-  planString: product(
-    [
-      ['a', null],
-      [null, 'b'],
-      ['a', 'b'],
-      [null, null],
-      ['a'],
-      [null],
-      ['a', null, 'c'],
-      ['a', 'b', 'c', null],
-      [null, 'b', null],
-    ],
-    GAPS.map(gap => gap || ' '),
-    GAPS,
-    GAPS,
-  ).map(([texts, lead, between, end]) => () => {
-    const list = texts as (string | null)[]
-    const spaces = [lead!, ...list.slice(1).map(() => between!), end!] as string[]
-    return planString(list, spaces)
-  }),
+  planString: PLAN_TEXTS.flatMap(texts =>
+    GAPS.map(gap => gap || ' ').flatMap(lead =>
+      GAPS.flatMap(between =>
+        GAPS.map(end => () => {
+          const spaces = [lead, ...texts.slice(1).map(() => between), end]
+          return planString(texts, spaces)
+        }),
+      ),
+    ),
+  ),
   json: jsonInputs(),
   unifiedDiff: DIFF_TEXTS.flatMap(before =>
     DIFF_TEXTS.map(after => () => unifiedDiff('app/x.txt', before, after)),
@@ -675,20 +687,12 @@ const GROUPS: Record<string, readonly (() => unknown)[]> = {
     ...['7.4.2', '7.4.2-beta.1', '6.0.0', '8.0.0-rc.1', '7.1'].map(
       version => () => veneerAlias(version),
     ),
-    ...product(
-      ['7.1.0', '7.0.9', '7.1.0-beta.1', '7.4.2', '7.4.1', '8.0.0', '6.9.9'],
-      [
-        [7, 1, 0],
-        [7, 4, 2],
-        [7, 1],
-        [8, 0, 0],
-        [7, 4, 2],
-        [6, 0, 0],
-      ],
-    ).map(
-      ([text, parts]) =>
-        () =>
-          atLeast(parseVersion(text as string)!, ...(parts as [number, number, number?])),
+    ...VERSION_TEXTS.flatMap(text =>
+      AT_LEAST.map(
+        ([major, minor, patch]) =>
+          () =>
+            atLeast(parseVersion(text)!, major, minor, patch),
+      ),
     ),
   ],
   vite: VITE_CONFIGS.flatMap(source =>
