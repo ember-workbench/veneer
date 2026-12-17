@@ -181,20 +181,29 @@ function errorMessage(text: string): string | undefined {
 const isTextMap = (value: unknown): value is Record<string, string> =>
   isPlainObject(value) && Object.values(value).every(item => typeof item === 'string')
 
-/** Reads a render result, as `Veneer::Result.from_json` of Rails does. */
+const isRenderState = (state: unknown): state is { url: string; props: Record<string, unknown> } =>
+  isPlainObject(state) && typeof state['url'] === 'string' && isPlainObject(state['props'])
+
 const invalidResult = (field: string) =>
   new RendererUnavailableError(
     `the sidecar sent a result that does not keep the contract: ${field}`,
   )
 
+/** The fields of a render result, in the order of the check, with the test of each. */
+const RESULT_FIELDS: [string, (value: unknown) => boolean][] = [
+  ['status', value => typeof value === 'number' && Number.isInteger(value)],
+  ['head', value => typeof value === 'string'],
+  ['body', value => typeof value === 'string'],
+  ['headers', isTextMap],
+  ['state', isRenderState],
+]
+
+/** Reads a render result, as `Veneer::Result.from_json` of Rails does. */
 function renderResult(value: unknown): RenderResult {
   if (!isPlainObject(value)) throw invalidResult('result')
-  const { status, head, body, headers, state } = value
-  if (typeof status !== 'number' || !Number.isInteger(status)) throw invalidResult('status')
-  if (typeof head !== 'string') throw invalidResult('head')
-  if (typeof body !== 'string') throw invalidResult('body')
-  if (!isTextMap(headers)) throw invalidResult('headers')
-  if (!isRenderState(state)) throw invalidResult('state')
+  const bad = RESULT_FIELDS.find(([field, valid]) => !valid(value[field]))
+  if (bad) throw invalidResult(bad[0])
+  const { status, head, body, headers, state } = value as unknown as RenderResult
   return {
     status,
     head,
@@ -202,12 +211,9 @@ function renderResult(value: unknown): RenderResult {
     headers: Object.fromEntries(
       Object.entries(headers).map(([name, header]) => [name.toLowerCase(), header]),
     ),
-    state: { url: state['url'], props: state['props'] },
+    state: { url: state.url, props: state.props },
   }
 }
-
-const isRenderState = (state: unknown): state is { url: string; props: Record<string, unknown> } =>
-  isPlainObject(state) && typeof state['url'] === 'string' && isPlainObject(state['props'])
 
 /** Reads an island result. */
 function islandResult(value: unknown): IslandResult {

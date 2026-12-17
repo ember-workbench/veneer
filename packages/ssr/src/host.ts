@@ -167,6 +167,20 @@ function cookieState(cookie: string | undefined, secure: boolean): CookieState {
   }
 }
 
+/** The page for the browser only, when the renderer is not available. */
+function fallbackAnswer(
+  page: { request: PageRequest; props: Record<string, unknown>; state: CookieState },
+  options: PageHtmlOptions,
+): PageAnswer {
+  const { request, props, state } = page
+  return {
+    redirect: false,
+    status: request.status ?? 200,
+    headers: { 'content-type': HTML, vary: 'Accept', ...state.deleteCookie },
+    html: fallbackPageHtml({ url: request.url, props, ...state.formState }, options),
+  }
+}
+
 /** The answer of a result: a redirect to a path on this site, or the HTML document. */
 function resultAnswer(
   result: RenderResult,
@@ -269,12 +283,7 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
           `veneer: the renderer is not available (${error.message}). ` +
             `The page ${url} renders in the browser only.`,
         )
-        return {
-          redirect: false,
-          status: request.status ?? 200,
-          headers: { 'content-type': HTML, vary: 'Accept', ...deleteCookie },
-          html: fallbackPageHtml({ url, props, ...formState }, pageOptions),
-        }
+        return fallbackAnswer({ request, props, state }, pageOptions)
       }
       return resultAnswer(result, state, { status: request.status, options: pageOptions })
     },

@@ -261,11 +261,16 @@ function readObjectSchema(value: Record<string, unknown>, path: string): Functio
   const required = value['required']
   if (!Array.isArray(required)) return schemaFail(path, 'required must be a list')
   const read = readProperties(properties, path)
+  checkRequired(required, read, path)
+  return { ...value, properties: read, required } as FunctionSchema
+}
+
+/** Checks that each name of `required` is a property, and that no name is there two times. */
+function checkRequired(required: unknown[], read: Record<string, unknown>, path: string): void {
   for (const key of required)
     if (typeof key !== 'string' || !(key in read))
       schemaFail(path, `required has "${key}", not a property`)
   if (new Set(required).size !== required.length) schemaFail(path, 'required has a key two times')
-  return { ...value, properties: read, required } as FunctionSchema
 }
 
 /** Checks that `value` is a schema of the subset. It throws a `ManifestError` with the path. */
@@ -319,11 +324,16 @@ function readManifestEntry(entry: unknown, index: number, seen: Set<string>): Ma
   seen.add(name)
   if (runtime !== 'host' && runtime !== 'js')
     throw new ManifestError(`${name}: runtime must be "host" or "js"`)
-  const args = readSchema(entry['args'], `${name}.args`)
+  const args = readArgsSchema(entry['args'], name)
+  return { name, runtime, args, result: readSchema(entry['result'], `${name}.result`) }
+}
+
+/** The args schema of a function: an object schema that cannot be null. */
+function readArgsSchema(value: unknown, name: string): ManifestFunction['args'] {
+  const args = readSchema(value, `${name}.args`)
   if (!('type' in args) || args.type !== 'object')
     throw new ManifestError(`${name}.args: args must be an object schema that cannot be null`)
-  const result = readSchema(entry['result'], `${name}.result`)
-  return { name, runtime, args: args as ManifestFunction['args'], result }
+  return args as ManifestFunction['args']
 }
 
 /** A copy of a schema with the keys of each object in sorted order, and `required` sorted. */
@@ -872,11 +882,16 @@ function readFormError(error: unknown): FormState['error'] {
   for (const key of Object.keys(error))
     if (key !== 'kind' && key !== 'fields') stateFail(`an error has no key "${key}"`)
   const kind = error['kind'] as FunctionErrorKind
-  const fields = error['fields']
   if (!('fields' in error)) return { kind }
+  const fields = error['fields']
+  return { kind, fields: errorFields(kind, fields) }
+}
+
+/** The `fields` of an error: lists of texts, for the kind `invalid` only. */
+function errorFields(kind: FunctionErrorKind, fields: unknown): Record<string, string[]> {
   if (kind !== 'invalid' || !isPlainObject(fields) || !Object.values(fields).every(isTexts))
     return stateFail('error.fields must be lists of texts, for the kind invalid only')
-  return { kind, fields: fields as Record<string, string[]> }
+  return fields as Record<string, string[]>
 }
 
 /** The bytes in base64url with no padding (RFC 4648, section 5). `btoa`: no Node built-in. */
