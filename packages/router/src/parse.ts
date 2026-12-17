@@ -109,8 +109,8 @@ function parseFile(source: string, filename: string | undefined): File {
   }
 }
 
-/** The names of the router classes in the file: each class that extends the Ember router. */
-function routerNames(program: Statement[]): Set<string> {
+/** The local names of the Ember router class that the file imports. */
+function routerBases(program: Statement[]): Set<string> {
   const bases = new Set<string>()
   for (const statement of program) {
     if (statement.type !== 'ImportDeclaration' || !ROUTER_MODULES.has(statement.source.value)) {
@@ -125,36 +125,74 @@ function routerNames(program: Statement[]): Set<string> {
       if (isDefault) bases.add(specifier.local.name)
     }
   }
+  return bases
+}
+
+/** `Base.extend(...)`, with `Base` the Ember router class. */
+const isExtendCall = (
+  init: Expression,
+  extendsBase: (node: Callee | null | undefined) => boolean,
+) =>
+  init.type === 'CallExpression' &&
+  init.callee.type === 'MemberExpression' &&
+  extendsBase(init.callee.object) &&
+  init.callee.property.type === 'Identifier' &&
+  init.callee.property.name === 'extend'
+
+/** The name that a top-level statement declares, and whether it is a router. */
+function declared(
+  statement: Statement,
+  extendsBase: (node: Callee | null | undefined) => boolean,
+): { name: string; router: boolean; isClass: boolean }[] {
+  const declaration =
+    statement.type === 'ExportDefaultDeclaration' || statement.type === 'ExportNamedDeclaration'
+      ? statement.declaration
+      : statement
+  if (!declaration) return []
+  if (declaration.type === 'ClassDeclaration') {
+    if (!declaration.id) return []
+    return [
+      { name: declaration.id.name, router: extendsBase(declaration.superClass), isClass: true },
+    ]
+  }
+  if (declaration.type !== 'VariableDeclaration') return []
+  return declaration.declarations.flatMap(({ id, init }) =>
+    id.type !== 'Identifier' || !init
+      ? []
+      : [{ name: id.name, router: isRouterValue(init, extendsBase), isClass: false }],
+  )
+}
+
+const isRouterValue = (
+  init: Expression,
+  extendsBase: (node: Callee | null | undefined) => boolean,
+): boolean =>
+  (init.type === 'ClassExpression' && extendsBase(init.superClass)) ||
+  isExtendCall(init, extendsBase)
+
+/** The names of the router classes in the file: each class that extends the Ember router. */
+function routerNames(program: Statement[]): Set<string> {
+  const bases = routerBases(program)
   const extendsBase = (node: Callee | null | undefined): boolean =>
     node?.type === 'Identifier' && bases.has(node.name)
   const routers = new Set<string>()
   const classes = new Set<string>()
   for (const statement of program) {
-    const declaration =
-      statement.type === 'ExportDefaultDeclaration' || statement.type === 'ExportNamedDeclaration'
-        ? statement.declaration
-        : statement
-    if (!declaration) continue
-    if (declaration.type === 'ClassDeclaration' && declaration.id) {
-      classes.add(declaration.id.name)
-      if (extendsBase(declaration.superClass)) routers.add(declaration.id.name)
-    }
-    if (declaration.type === 'VariableDeclaration') {
-      for (const { id, init } of declaration.declarations) {
-        if (id.type !== 'Identifier' || !init) continue
-        const isRouter =
-          (init.type === 'ClassExpression' && extendsBase(init.superClass)) ||
-          (init.type === 'CallExpression' &&
-            init.callee.type === 'MemberExpression' &&
-            extendsBase(init.callee.object) &&
-            init.callee.property.type === 'Identifier' &&
-            init.callee.property.name === 'extend')
-        if (isRouter) routers.add(id.name)
-      }
+    for (const item of declared(statement, extendsBase)) {
+      if (item.isClass) classes.add(item.name)
+      if (item.router) routers.add(item.name)
     }
   }
   // A base class from a module that veneer-routes does not know: each class can be the router.
   return routers.size > 0 ? routers : classes
+}
+
+/** True for a call `<router>.map(...)`, with `<router>` a name in `routers`. */
+function isMapCall(call: CallExpression, routers: Set<string>): boolean {
+  if (call.callee.type !== 'MemberExpression') return false
+  const { object, property, computed } = call.callee
+  if (computed || property.type !== 'Identifier' || property.name !== 'map') return false
+  return object.type === 'Identifier' && routers.has(object.name)
 }
 
 /** The `Router.map(...)` calls at the top of the file, in order. */
@@ -163,10 +201,7 @@ function mapCalls(program: Statement[], routers: Set<string>): CallExpression[] 
   for (const statement of program) {
     if (statement.type !== 'ExpressionStatement') continue
     const call = statement.expression
-    if (call.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') continue
-    const { object, property, computed } = call.callee
-    if (computed || property.type !== 'Identifier' || property.name !== 'map') continue
-    if (object.type === 'Identifier' && routers.has(object.name)) calls.push(call)
+    if (call.type === 'CallExpression' && isMapCall(call, routers)) calls.push(call)
   }
   return calls
 }
@@ -220,7 +255,7 @@ class Reader {
       this.warn(call, 'A spread argument is not supported. veneer-routes skips this route.')
       return
     }
-    const [first, second, third] = args
+    const [first] = args
     if (!first || args.length > 3) {
       this.warn(
         call,
@@ -233,34 +268,9 @@ class Reader {
       this.warn(call, 'The route name is not a string literal. veneer-routes skips this route.')
       return
     }
-    // dsl.js asserts these two rules.
-    if (name.includes(':')) {
-      this.warn(
-        call,
-        `Ember does not permit ':' in the route name '${name}'. Use the path option. veneer-routes skips this route.`,
-      )
-      return
-    }
-    if (name === 'basic' || name === 'application') {
-      this.warn(
-        call,
-        `Ember does not permit the route name '${name}'. veneer-routes skips this route.`,
-      )
-      return
-    }
+    if (!this.nameIsValid(call, name)) return
 
-    let options: RouteOptions | undefined = {}
-    let callback: Value | undefined
-    if (args.length === 3) {
-      options = second?.type === 'ObjectExpression' ? this.options(name, second) : undefined
-      if (second && second.type !== 'ObjectExpression') this.notOptions(name, second)
-      callback = third
-    } else if (second && isFunction(second)) {
-      callback = second
-    } else if (second) {
-      options = second.type === 'ObjectExpression' ? this.options(name, second) : undefined
-      if (second.type !== 'ObjectExpression') this.notOptions(name, second)
-    }
+    const { options, callback } = this.routeArgs(name, args)
     if (!options) return
 
     if (!callback) {
@@ -281,6 +291,39 @@ class Reader {
     dsl.route(name, options, () => {}, where(call))
   }
 
+  /** The two rules that dsl.js asserts for a route name. */
+  private nameIsValid(call: CallExpression, name: string): boolean {
+    if (name.includes(':')) {
+      this.warn(
+        call,
+        `Ember does not permit ':' in the route name '${name}'. Use the path option. veneer-routes skips this route.`,
+      )
+      return false
+    }
+    if (name === 'basic' || name === 'application') {
+      this.warn(
+        call,
+        `Ember does not permit the route name '${name}'. veneer-routes skips this route.`,
+      )
+      return false
+    }
+    return true
+  }
+
+  /** The options and the callback of a route, from its arguments after the name. */
+  private routeArgs(
+    name: string,
+    args: Value[],
+  ): { options: RouteOptions | undefined; callback: Value | undefined } {
+    const [, second, third] = args
+    if (!second) return { options: {}, callback: undefined }
+    if (args.length !== 3 && isFunction(second)) return { options: {}, callback: second }
+    const callback = args.length === 3 ? third : undefined
+    const options = second.type === 'ObjectExpression' ? this.options(name, second) : undefined
+    if (second.type !== 'ObjectExpression') this.notOptions(name, second)
+    return { options, callback }
+  }
+
   notOptions(name: string, node: Value): void {
     this.warn(
       node,
@@ -292,46 +335,74 @@ class Reader {
   options(name: string, object: ObjectExpression): RouteOptions | undefined {
     const options: RouteOptions = {}
     for (const property of object.properties) {
-      if (property.type === 'SpreadElement') {
-        this.warn(
-          property,
-          `A spread in the options of route '${name}' is not supported. veneer-routes skips this route.`,
-        )
-        return undefined
-      }
-      if (property.computed) {
-        this.warn(
-          property,
-          `The options of route '${name}' have a computed key. veneer-routes skips this route.`,
-        )
-        return undefined
-      }
-      const key = property.key.type === 'Identifier' ? property.key.name : stringOf(property.key)
-      const value = property.type === 'ObjectProperty' ? unwrap(property.value) : undefined
-      if (key === 'path') {
-        const path = value ? stringOf(value) : undefined
-        if (path === undefined) {
-          this.warn(
-            value ?? property,
-            `The path of route '${name}' is not a string literal. veneer-routes skips this route.`,
-          )
-          return undefined
-        }
-        options.path = path
-      } else if (key === 'resetNamespace') {
-        if (value?.type !== 'BooleanLiteral') {
-          this.warn(
-            value ?? property,
-            `The resetNamespace option of route '${name}' is not true or false. veneer-routes skips this route.`,
-          )
-          return undefined
-        }
-        options.resetNamespace = value.value
-      } else if (key !== 'overrideNameAssertion') {
-        this.warn(property, `Ember does not use the option '${key ?? '?'}' of route '${name}'.`)
-      }
+      if (!this.readOption(name, property, options)) return undefined
     }
     return options
+  }
+
+  /** Reads one option into `options`. It is false when the route must be skipped. */
+  private readOption(
+    name: string,
+    property: ObjectExpression['properties'][number],
+    options: RouteOptions,
+  ): boolean {
+    if (property.type === 'SpreadElement') {
+      this.warn(
+        property,
+        `A spread in the options of route '${name}' is not supported. veneer-routes skips this route.`,
+      )
+      return false
+    }
+    if (property.computed) {
+      this.warn(
+        property,
+        `The options of route '${name}' have a computed key. veneer-routes skips this route.`,
+      )
+      return false
+    }
+    const key = property.key.type === 'Identifier' ? property.key.name : stringOf(property.key)
+    const value = property.type === 'ObjectProperty' ? unwrap(property.value) : undefined
+    if (key === 'path') return this.readPath(name, property, value, options)
+    if (key === 'resetNamespace') return this.readReset(name, property, value, options)
+    if (key !== 'overrideNameAssertion') {
+      this.warn(property, `Ember does not use the option '${key ?? '?'}' of route '${name}'.`)
+    }
+    return true
+  }
+
+  private readPath(
+    name: string,
+    property: Located,
+    value: Value | undefined,
+    options: RouteOptions,
+  ): boolean {
+    const path = value ? stringOf(value) : undefined
+    if (path === undefined) {
+      this.warn(
+        value ?? property,
+        `The path of route '${name}' is not a string literal. veneer-routes skips this route.`,
+      )
+      return false
+    }
+    options.path = path
+    return true
+  }
+
+  private readReset(
+    name: string,
+    property: Located,
+    value: Value | undefined,
+    options: RouteOptions,
+  ): boolean {
+    if (value?.type !== 'BooleanLiteral') {
+      this.warn(
+        value ?? property,
+        `The resetNamespace option of route '${name}' is not true or false. veneer-routes skips this route.`,
+      )
+      return false
+    }
+    options.resetNamespace = value.value
+    return true
   }
 }
 

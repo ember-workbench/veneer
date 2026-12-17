@@ -100,6 +100,7 @@ export class RouteDsl {
   ) {}
 
   /** `this.route(name, options, callback)`. `callback` gets the DSL of the child routes. */
+  // skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
   route(
     name: string,
     options: RouteOptions,
@@ -109,25 +110,26 @@ export class RouteDsl {
   ): void {
     const dummyErrorRoute = `/_unused_dummy_error_path_route_${name}/:error`
     if (this.enableLoadingSubstates) {
-      createRoute(this, `${name}_loading`, { resetNamespace: options.resetNamespace }, 'loading')
-      createRoute(
-        this,
-        `${name}_error`,
-        { resetNamespace: options.resetNamespace, path: dummyErrorRoute },
-        'error',
-      )
+      createRoute(this, `${name}_loading`, {
+        options: { resetNamespace: options.resetNamespace },
+        kind: 'loading',
+      })
+      createRoute(this, `${name}_error`, {
+        options: { resetNamespace: options.resetNamespace, path: dummyErrorRoute },
+        kind: 'error',
+      })
     }
     if (callback) {
       const child = new RouteDsl(
         fullName(this, name, options.resetNamespace),
         this.enableLoadingSubstates,
       )
-      createRoute(child, 'loading', {}, 'loading')
-      createRoute(child, 'error', { path: dummyErrorRoute }, 'error')
+      createRoute(child, 'loading', { options: {}, kind: 'loading' })
+      createRoute(child, 'error', { options: { path: dummyErrorRoute }, kind: 'error' })
       callback(child)
-      createRoute(this, name, options, kind, child.generate(), loc)
+      createRoute(this, name, { options, kind, children: child.generate(), loc })
     } else {
-      createRoute(this, name, options, kind, undefined, loc)
+      createRoute(this, name, { options, kind, loc })
     }
   }
 
@@ -151,14 +153,15 @@ function fullName(dsl: RouteDsl, name: string, resetNamespace: boolean | undefin
   return canNest(dsl) && resetNamespace !== true ? `${dsl.parent}.${name}` : name
 }
 
-function createRoute(
-  dsl: RouteDsl,
-  name: string,
-  options: RouteOptions,
-  kind: RouteKind,
-  children?: Match[],
-  loc: SourceLocation | null = null,
-): void {
+interface NewRoute {
+  options: RouteOptions
+  kind: RouteKind
+  children?: Match[] | undefined
+  loc?: SourceLocation | null
+}
+
+function createRoute(dsl: RouteDsl, name: string, route: NewRoute): void {
+  const { options, kind, children, loc = null } = route
   dsl.push({
     path: typeof options.path === 'string' ? options.path : `/${name}`,
     name: fullName(dsl, name, options.resetNamespace),
