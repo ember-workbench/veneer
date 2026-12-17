@@ -274,12 +274,12 @@ class Reader {
     if (!options) return
 
     if (!callback) {
-      dsl.route(name, options, undefined, where(call))
+      dsl.route(name, options, undefined, { loc: where(call) })
       return
     }
     if (callback.type === 'FunctionExpression') {
       const body = callback
-      dsl.route(name, options, child => this.body(child, body), where(call))
+      dsl.route(name, options, child => this.body(child, body), { loc: where(call) })
       return
     }
     // Ember calls each function (`isCallback`), so the route has its index, loading and error
@@ -288,7 +288,7 @@ class Reader {
       callback,
       `The callback of route '${name}' is not a function expression. Ember gives the DSL to the callback as \`this\`, which an arrow function does not get. veneer-routes does not read its routes.`,
     )
-    dsl.route(name, options, () => {}, where(call))
+    dsl.route(name, options, () => {}, { loc: where(call) })
   }
 
   /** The two rules that dsl.js asserts for a route name. */
@@ -362,20 +362,16 @@ class Reader {
     }
     const key = property.key.type === 'Identifier' ? property.key.name : stringOf(property.key)
     const value = property.type === 'ObjectProperty' ? unwrap(property.value) : undefined
-    if (key === 'path') return this.readPath(name, property, value, options)
-    if (key === 'resetNamespace') return this.readReset(name, property, value, options)
+    if (key === 'path') return this.readPath(name, { property, value }, options)
+    if (key === 'resetNamespace') return this.readReset(name, { property, value }, options)
     if (key !== 'overrideNameAssertion') {
       this.warn(property, `Ember does not use the option '${key ?? '?'}' of route '${name}'.`)
     }
     return true
   }
 
-  private readPath(
-    name: string,
-    property: Located,
-    value: Value | undefined,
-    options: RouteOptions,
-  ): boolean {
+  private readPath(name: string, option: OptionEntry, options: RouteOptions): boolean {
+    const { property, value } = option
     const path = value ? stringOf(value) : undefined
     if (path === undefined) {
       this.warn(
@@ -388,12 +384,8 @@ class Reader {
     return true
   }
 
-  private readReset(
-    name: string,
-    property: Located,
-    value: Value | undefined,
-    options: RouteOptions,
-  ): boolean {
+  private readReset(name: string, option: OptionEntry, options: RouteOptions): boolean {
+    const { property, value } = option
     if (value?.type !== 'BooleanLiteral') {
       this.warn(
         value ?? property,
@@ -404,6 +396,12 @@ class Reader {
     options.resetNamespace = value.value
     return true
   }
+}
+
+/** One property of the options object, with its value when it has one. */
+interface OptionEntry {
+  property: Located
+  value: Value | undefined
 }
 
 const isFunction = (node: Value): boolean =>
