@@ -299,13 +299,18 @@ export class Scanner {
         at = open + 4
         continue
       }
-      TAG_PATH.lastIndex = open
-      if (TAG_PATH.test(s) && TAG_PATH.lastIndex <= end) {
-        this.fail(TAG_PATH.lastIndex - 1, CALLEE)
-      }
+      this.checkTagAt(open, end)
       at = open + 1
     }
     return comment
+  }
+
+  /** Fails when the tag at `open` has a private name: `<this.#Child`. */
+  private checkTagAt(open: number, end: number): void {
+    TAG_PATH.lastIndex = open
+    if (TAG_PATH.test(this.source) && TAG_PATH.lastIndex <= end) {
+      this.fail(TAG_PATH.lastIndex - 1, CALLEE)
+    }
   }
 
   /** The offset of `token` at or after `at` and before `end`, or -1. */
@@ -326,9 +331,7 @@ export class Scanner {
     let at = open + 2
     // "{{{{" opens a raw block. Its text stays as it is, up to "{{{{/name}}}}".
     if (s.startsWith('{{', at)) {
-      const close = s.indexOf('{{{{/', at)
-      const after = close === -1 ? -1 : s.indexOf('}}}}', close)
-      return after === -1 ? end : Math.min(after + 4, end)
+      return this.rawBlockEnd(at, end)
     }
     if (s[at] === '~') {
       at += 1
@@ -343,6 +346,13 @@ export class Scanner {
     // "{{{" (and "{{~{") opens one triple-stash mustache, not a mustache and an object.
     const triple = s[at] === '{'
     return this.body({ open, start: triple ? at + 1 : at, triple }, end)
+  }
+
+  /** The offset after the raw block whose text starts at `at`: up to "{{{{/name}}}}". */
+  private rawBlockEnd(at: number, end: number): number {
+    const close = this.source.indexOf('{{{{/', at)
+    const after = close === -1 ? -1 : this.source.indexOf('}}}}', close)
+    return after === -1 ? end : Math.min(after + 4, end)
   }
 
   private after(pattern: RegExp, from: number, end: number): number {
@@ -467,7 +477,7 @@ export class Scanner {
     const s = this.source
     let at = start
     while (at < end) {
-      if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
+      if (this.segmentStarts(at, start)) {
         const after = this.segmentEnd(at, end)
         if (after === -1) {
           break
@@ -519,7 +529,7 @@ export class Scanner {
   private firstPrivate(start: number, end: number): number {
     const s = this.source
     for (let at = start; at < end;) {
-      if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
+      if (this.segmentStarts(at, start)) {
         at = this.segmentEnd(at, end)
         if (at === -1) {
           return -1
@@ -665,6 +675,11 @@ export class Scanner {
       }
     }
     return after
+  }
+
+  /** True when a "[" at `at`, after `start`, starts an escaped path segment: `this.[a b]`. */
+  private segmentStarts(at: number, start: number): boolean {
+    return this.source[at] === '[' && at > start && isSegmentPrefix(this.source[at - 1])
   }
 
   private segmentEnd(at: number, end: number): number {
@@ -961,7 +976,7 @@ export class Scanner {
     const s = this.source
     let at = start
     while (at < end) {
-      if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
+      if (this.segmentStarts(at, start)) {
         at = this.pathSegment(at, end)
       } else if (VALUE_END.test(s[at]!)) {
         break
