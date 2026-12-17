@@ -25,6 +25,7 @@ from urllib.parse import quote
 from .config import Config, forwarded_headers
 from .functions.form import form_cookie_delete, has_form_cookie, is_form, read_form_cookie
 from .pages import (
+    PropsAnswer,
     _props,
     is_path,
     page_state,
@@ -85,6 +86,35 @@ def status_line(status: int) -> str:
     return f"{status} {phrase}"
 
 
+def _answer_not_found(start_response: StartResponse) -> list[bytes]:
+    start_response(status_line(404), [("content-type", "text/plain; charset=utf-8")])
+    return [b"Not Found"]
+
+
+def _answer_props(
+    start_response: StartResponse, answer: PropsAnswer, delete: list[tuple[str, str]]
+) -> list[bytes]:
+    length = ("content-length", str(len(answer.body)))
+    start_response(status_line(answer.status), [*answer.headers.items(), length, *delete])
+    return [answer.body]
+
+
+def _answer_redirect(
+    start_response: StartResponse, location: str, headers: list[tuple[str, str]]
+) -> list[bytes]:
+    redirect = [("location", location), ("content-type", "text/html; charset=utf-8")]
+    start_response(status_line(302), [*redirect, ("content-length", "0"), *headers])
+    return [b""]
+
+
+def _answer_html(
+    start_response: StartResponse, status: int, html: bytes, headers: list[tuple[str, str]]
+) -> list[bytes]:
+    content = [("content-type", "text/html; charset=utf-8"), ("content-length", str(len(html)))]
+    start_response(status_line(status), [*content, *headers])
+    return [html]
+
+
 def render(
     environ: Environ,
     start_response: StartResponse,
@@ -119,8 +149,7 @@ def render(
     config = config or Config()
     url = request_url(environ)
     if not is_path(url):
-        start_response(status_line(404), [("content-type", "text/plain; charset=utf-8")])
-        return [b"Not Found"]
+        return _answer_not_found(start_response)
     cookie = environ.get("HTTP_COOKIE")
     secure = environ.get("wsgi.url_scheme") == "https"
     form = read_form_cookie(cookie, secure=secure)
@@ -128,10 +157,7 @@ def render(
     delete = [("set-cookie", form_cookie_delete(secure=secure))] if has else []
     if wants_props(environ.get("HTTP_ACCEPT")):
         state = page_state({"url": url, "props": _props(props)}, form=form)
-        answer = props_answer(state, status, config.encoder)
-        length = ("content-length", str(len(answer.body)))
-        start_response(status_line(answer.status), [*answer.headers.items(), length, *delete])
-        return [answer.body]
+        return _answer_props(start_response, props_answer(state, status, config.encoder), delete)
     page = render_page(
         config.client(),
         url,
@@ -141,22 +167,11 @@ def render(
         logger=logger,
         form=form,
     )
-    headers = list(response_headers(page).items())
     if page.location is not None:
-        redirect = [("location", page.location), ("content-type", "text/html; charset=utf-8")]
-        start_response(status_line(302), [*redirect, ("content-length", "0"), *headers])
-        return [b""]
+        return _answer_redirect(start_response, page.location, list(response_headers(page).items()))
     html = config.document(page).encode("utf-8")
-    start_response(
-        status_line(page.status if status is None else status),
-        [
-            ("content-type", "text/html; charset=utf-8"),
-            ("content-length", str(len(html))),
-            *vary_accept(response_headers(page)).items(),
-            *delete,
-        ],
-    )
-    return [html]
+    headers = [*vary_accept(response_headers(page)).items(), *delete]
+    return _answer_html(start_response, page.status if status is None else status, html, headers)
 
 
 def island(
