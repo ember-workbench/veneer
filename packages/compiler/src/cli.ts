@@ -50,8 +50,12 @@ if (values.help) {
   process.exit(0)
 }
 const [command, ...paths] = positionals
-if (command !== 'rollback' && command !== 'check') stop(`unknown command "${command ?? ''}"`)
-if (paths.length === 0) stop('give one or more files or folders')
+if (command !== 'rollback' && command !== 'check') {
+  stop(`unknown command "${command ?? ''}"`)
+}
+if (paths.length === 0) {
+  stop('give one or more files or folders')
+}
 
 const templates = /\.(gjs|gts|hbs)$/
 const skipped = new Set(['node_modules', 'dist'])
@@ -62,7 +66,9 @@ function walk(folder: string, files: string[]): void {
   for (const entry of entries) {
     const path = join(folder, entry.name)
     if (entry.isDirectory()) {
-      if (!skipped.has(entry.name)) walk(path, files)
+      if (!skipped.has(entry.name)) {
+        walk(path, files)
+      }
     } else if (entry.isFile() && templates.test(entry.name)) {
       files.push(path)
     }
@@ -77,8 +83,11 @@ for (const path of paths) {
   } catch {
     stop(`${path} does not exist`)
   }
-  if (stats.isDirectory()) walk(path, files)
-  else files.push(path)
+  if (stats.isDirectory()) {
+    walk(path, files)
+  } else {
+    files.push(path)
+  }
 }
 
 let failed = false
@@ -100,7 +109,9 @@ for (const file of files) {
     continue
   }
   const [first] = result.literals
-  if (!result.changed || !first) continue
+  if (!result.changed || !first) {
+    continue
+  }
   if (command === 'check') {
     const count = result.literals.length
     console.log(`${file}:${first.line}:${first.column}: ${count} literal${count === 1 ? '' : 's'}`)
@@ -113,8 +124,11 @@ for (const file of files) {
 }
 
 if (command === 'check') {
-  if (found > 0) console.error(`veneer-literals: run "veneer-literals rollback" to remove them.`)
-  else console.log(`veneer-literals: no literals in ${files.length} files`)
+  if (found > 0) {
+    console.error(`veneer-literals: run "veneer-literals rollback" to remove them.`)
+  } else {
+    console.log(`veneer-literals: no literals in ${files.length} files`)
+  }
   process.exitCode = found > 0 || failed ? 1 : 0
 } else {
   console.log(`veneer-literals: rewrote ${rewritten} of ${files.length} files`)

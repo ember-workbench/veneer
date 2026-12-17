@@ -793,7 +793,8 @@ export class Scanner {
       }
       const pair = this.pairKey(at, end, pairs > 0 && comma === -1 ? previousKey : undefined)
       this.addKey(keys, pair)
-      at = this.pairValue(start, pair, previousEnd, end)
+      this.separate(previousEnd, pair.keyStart)
+      at = this.pairValue(start, pair, end)
       pairs += 1
       comma = -1
       previousEnd = at
@@ -811,9 +812,8 @@ export class Scanner {
   }
 
   /** Reads the value of `pair`, with the edits of the pair, and gives the offset after it. */
-  private pairValue(start: number, pair: Pair, previousEnd: number, end: number): number {
+  private pairValue(start: number, pair: Pair, end: number): number {
     const valueStart = this.pairValueStart(start, pair, end)
-    this.separate(previousEnd, pair.keyStart)
     this.pairEdits(pair, valueStart)
     return this.value(valueStart, end)
   }
