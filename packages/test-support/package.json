@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/test-support",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Test helpers for Veneer: request builders, and component and route tests that render Ember in Node.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

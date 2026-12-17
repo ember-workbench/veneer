@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/next",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Veneer for Next.js: route handlers that render an Ember page or an island, with Web Request and Response.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

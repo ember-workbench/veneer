@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/ssr",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Veneer render contract, the Ember renderer for Node and the render sidecar.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

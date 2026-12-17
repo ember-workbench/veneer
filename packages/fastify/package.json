@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/fastify",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Veneer for Fastify: render an Ember page or an island in a Fastify route.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

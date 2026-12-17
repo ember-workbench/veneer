@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/compiler",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Array literals, object literals and template strings in Ember templates: a Vite plugin and a rollback codemod.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
