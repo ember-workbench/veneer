@@ -200,74 +200,53 @@ class TemplateRewrite {
     }
   }
 
+  /** The name of the helper that the node calls, when the rewrite looks at it. */
+  private helperOf(node: ASTv1.SubExpression | ASTv1.MustacheStatement): Kind | null {
+    const path = node.path
+    if (path.type !== 'PathExpression' || path.head.type !== 'VarHead' || path.tail.length > 0) {
+      return null
+    }
+    const name = path.head.name
+    if ((name !== 'array' && name !== 'hash' && name !== 'concat') || !this.helpers.has(name)) {
+      return null
+    }
+    return name
+  }
+
+  /**
+   * A full mustache in the text of the template, or in an attribute with text, is not an
+   * argument value. A mustache with no arguments can be a value, not a call: `{{hash}}`.
+   */
+  private considerText(
+    node: ASTv1.SubExpression | ASTv1.MustacheStatement,
+    range: Range,
+    paramCount: number,
+  ): void {
+    if (paramCount > 0 || node.hash.pairs.length > 0) {
+      this.skipAt(
+        range,
+        'a call that is a full mustache in the text of the template stays as it is',
+      )
+    }
+  }
+
   /** Adds the call to the calls that can change, or tells why it cannot. */
   private consider(
     node: ASTv1.SubExpression | ASTv1.MustacheStatement,
     parent: ASTv1.Node | null,
   ): void {
-    const path = node.path
-    if (path.type !== 'PathExpression' || path.head.type !== 'VarHead' || path.tail.length > 0) {
-      return
-    }
-    const name = path.head.name
-    if ((name !== 'array' && name !== 'hash' && name !== 'concat') || !this.helpers.has(name)) {
-      return
-    }
+    const name = this.helperOf(node)
+    if (name === null) return
     const range = span(node)
     const params = node.params.map(span)
-    const pairs = node.hash.pairs
-    const hasArguments = params.length > 0 || pairs.length > 0
-    const whole = node.type === 'MustacheStatement'
     if (name === 'concat') return this.considerConcat(node, range, params)
-    // A full mustache in the text of the template, or in an attribute with text, is not an
-    // argument value. A mustache with no arguments can be a value, not a call: `{{hash}}`.
-    if (whole && parent?.type !== 'AttrNode') {
-      if (hasArguments) {
-        this.skipAt(
-          range,
-          'a call that is a full mustache in the text of the template stays as it is',
-        )
-      }
-      return
-    }
-    if (this.shadowed.has(name)) {
-      return this.skipAt(
-        range,
-        `the module binds "${name}" to a different value: a literal needs the ${name} helper`,
-      )
-    }
-    if (this.blockParams.has(name)) {
-      return this.skipAt(
-        range,
-        `the template has a block param "${name}", and the Veneer compiler stops for it`,
-      )
-    }
-    if (whole && node.trusting) return this.skipAt(range, 'a triple-stash stays as it is')
-    if (whole && !hasArguments) {
-      return this.skipAt(range, 'a full mustache with no arguments can be a value, not a call')
-    }
-    if (name === 'array' && pairs.length > 0) {
-      return this.skipAt(range, 'an array literal cannot have a named argument')
-    }
-    if (name === 'hash' && params.length > 0) {
-      return this.skipAt(range, 'an object literal cannot have a positional argument')
-    }
-    const keys = new Set<string>()
-    const literalPairs: Pair[] = []
-    for (const pair of pairs) {
-      const keyStart = span(pair).start
-      const keyEnd = keyStart + pair.key.length
-      if (!KEY.test(pair.key) || this.source.slice(keyStart, keyEnd) !== pair.key) {
-        return this.skipAt(range, `"${pair.key}" is not a key of an object literal`)
-      }
-      if (keys.has(pair.key)) {
-        return this.skipAt(range, `the key "${pair.key}" occurs two times`)
-      }
-      keys.add(pair.key)
-      literalPairs.push({ key: pair.key, keyStart, keyEnd, value: span(pair.value) })
-    }
-    const pathRange = span(path)
-    const closeStart = whole ? range.end - (node.strip.close ? 3 : 2) : range.end - 1
+    const whole = node.type === 'MustacheStatement'
+    if (whole && parent?.type !== 'AttrNode') return this.considerText(node, range, params.length)
+    const reason = this.literalSkipReason(name, node, params.length)
+    if (reason !== undefined) return this.skipAt(range, reason)
+    const literal = this.literalPairs(node.hash.pairs)
+    if (typeof literal === 'string') return this.skipAt(range, literal)
+    const pathRange = span(node.path)
     this.calls.push({
       helper: name,
       whole,
@@ -275,10 +254,89 @@ class TemplateRewrite {
       end: range.end,
       pathStart: pathRange.start,
       pathEnd: pathRange.end,
-      closeStart,
+      closeStart: whole ? range.end - (node.strip.close ? 3 : 2) : range.end - 1,
       params,
-      pairs: literalPairs,
+      pairs: literal,
       children: [],
+    })
+  }
+
+  /** Why a call of `array` or `hash` stays as it is, or `undefined` when a literal can go. */
+  private literalSkipReason(
+    name: Kind,
+    node: ASTv1.SubExpression | ASTv1.MustacheStatement,
+    paramCount: number,
+  ): string | undefined {
+    const whole = node.type === 'MustacheStatement'
+    const pairCount = node.hash.pairs.length
+    const rules: [boolean, string][] = [
+      [
+        this.shadowed.has(name),
+        `the module binds "${name}" to a different value: a literal needs the ${name} helper`,
+      ],
+      [
+        this.blockParams.has(name),
+        `the template has a block param "${name}", and the Veneer compiler stops for it`,
+      ],
+      [whole && node.trusting, 'a triple-stash stays as it is'],
+      [
+        whole && paramCount === 0 && pairCount === 0,
+        'a full mustache with no arguments can be a value, not a call',
+      ],
+      [name === 'array' && pairCount > 0, 'an array literal cannot have a named argument'],
+      [name === 'hash' && paramCount > 0, 'an object literal cannot have a positional argument'],
+    ]
+    return rules.find(([hit]) => hit)?.[1]
+  }
+
+  /** The pairs of an object literal, or the reason why a pair is not a key of one. */
+  private literalPairs(pairs: readonly ASTv1.HashPair[]): Pair[] | string {
+    const keys = new Set<string>()
+    const literalPairs: Pair[] = []
+    for (const pair of pairs) {
+      const keyStart = span(pair).start
+      const keyEnd = keyStart + pair.key.length
+      if (!KEY.test(pair.key) || this.source.slice(keyStart, keyEnd) !== pair.key) {
+        return `"${pair.key}" is not a key of an object literal`
+      }
+      if (keys.has(pair.key)) return `the key "${pair.key}" occurs two times`
+      keys.add(pair.key)
+      literalPairs.push({ key: pair.key, keyStart, keyEnd, value: span(pair.value) })
+    }
+    return literalPairs
+  }
+
+  /** Why a `concat` call stays as it is, or `undefined` when a template string can go. */
+  private concatSkipReason(
+    node: ASTv1.SubExpression | ASTv1.MustacheStatement,
+    paramCount: number,
+  ): string | undefined {
+    const rules: [boolean, string][] = [
+      [
+        this.shadowed.has('concat'),
+        `the module has no import of concat from '@ember/helper', or binds "concat" to a different value`,
+      ],
+      [
+        this.blockParams.has('concat'),
+        'the template has a block param "concat", and the Veneer compiler stops for it',
+      ],
+      [node.hash.pairs.length > 0, 'a template string cannot have a named argument'],
+      [paramCount === 0, 'a concat with no arguments is not a template string'],
+    ]
+    return rules.find(([hit]) => hit)?.[1]
+  }
+
+  /**
+   * The text of each param of a `concat` call that can be text in a template string, else
+   * `null`. A string in double quotes can be text. The Handlebars lexer changes only `\"` to `"`
+   * in a string, so the source text is the value with `\"` in place of each `"`.
+   */
+  private concatTexts(params: readonly ASTv1.Expression[], ranges: readonly Range[]) {
+    return params.map((param, index) => {
+      if (param.type !== 'StringLiteral') return null
+      const raw = this.source.slice(ranges[index]!.start, ranges[index]!.end)
+      if (!raw.startsWith('"') || raw !== `"${param.value.replace(/"/g, '\\"')}"`) return null
+      return param.value === '' || param.value.endsWith('\\') ? null : param.value
     })
   }
 
@@ -291,37 +349,14 @@ class TemplateRewrite {
     range: Range,
     params: Range[],
   ): void {
-    if (this.shadowed.has('concat')) {
-      return this.skipAt(
-        range,
-        `the module has no import of concat from '@ember/helper', or binds "concat" to a different value`,
-      )
-    }
-    if (this.blockParams.has('concat')) {
-      return this.skipAt(
-        range,
-        'the template has a block param "concat", and the Veneer compiler stops for it',
-      )
-    }
-    if (node.hash.pairs.length > 0) {
-      return this.skipAt(range, 'a template string cannot have a named argument')
-    }
-    if (params.length === 0) {
-      return this.skipAt(range, 'a concat with no arguments is not a template string')
-    }
+    const reason = this.concatSkipReason(node, params.length)
+    if (reason !== undefined) return this.skipAt(range, reason)
     const whole = node.type === 'MustacheStatement'
     const pathRange = span(node.path)
     const closeStart = whole
       ? range.end - (node.strip.close ? 3 : 2) - (node.trusting ? 1 : 0)
       : range.end - 1
-    // A string in double quotes can be text. The Handlebars lexer changes only `\"` to `"` in
-    // a string, so the source text is the value with `\"` in place of each `"`.
-    const texts = node.params.map((param, index) => {
-      if (param.type !== 'StringLiteral') return null
-      const raw = this.source.slice(params[index]!.start, params[index]!.end)
-      if (!raw.startsWith('"') || raw !== `"${param.value.replace(/"/g, '\\"')}"`) return null
-      return param.value === '' || param.value.endsWith('\\') ? null : param.value
-    })
+    const texts = this.concatTexts(node.params, params)
     const last = params.at(-1)!
     const spaces = [
       this.source.slice(pathRange.end, params[0]!.start),
@@ -362,12 +397,13 @@ class TemplateRewrite {
 
   private emitAll(roots: Call[]): { code: string; padding: number[] } {
     const padding: number[] = []
-    const code = this.emit(0, this.source.length, roots, padding)
+    const code = this.emit({ start: 0, end: this.source.length }, roots, padding)
     return { code, padding: padding.sort((a, b) => a - b) }
   }
 
   /** The text of [start, end) of the source, with each accepted call in it as a literal. */
-  private emit(start: number, end: number, calls: readonly Call[], padding: number[]): string {
+  private emit(range: Range, calls: readonly Call[], padding: number[]): string {
+    const { start, end } = range
     let out = ''
     let at = start
     for (const call of calls) {
@@ -375,7 +411,7 @@ class TemplateRewrite {
       out += this.source.slice(at, call.start)
       out += this.accepted.has(call)
         ? this.literal(call, padding)
-        : this.emit(call.start, call.end, call.children, padding)
+        : this.emit(call, call.children, padding)
       at = call.end
     }
     return out + this.source.slice(at, end)
@@ -395,7 +431,7 @@ class TemplateRewrite {
     call.params.forEach((param, index) => {
       const text = plan.texts[index]
       if (text === null || text === undefined) {
-        const value = this.emit(param.start, param.end, call.children, padding)
+        const value = this.emit(param, call.children, padding)
         body += `\${${plan.lead[index]}${value}${plan.trail[index]}}`
       } else {
         body += text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')
@@ -421,7 +457,7 @@ class TemplateRewrite {
     let inner = lead === ' ' ? '' : lead
     items.forEach((item, index) => {
       if (index > 0) inner += `,${s.slice(items[index - 1]!.end, item.start)}`
-      inner += this.emit(item.start, item.end, call.children, padding)
+      inner += this.emit(item, call.children, padding)
     })
     if (!call.whole) return `[${inner}${s.slice(last.end, call.closeStart)}]`
     // `{{array 1 2}}` becomes `{{[1, 2]}}`: the compiler gives back `{{array 1 2}}`.
@@ -443,7 +479,7 @@ class TemplateRewrite {
       const equals = gap.indexOf('=')
       const after = gap.slice(equals + 1)
       inner += `${pair.key}${gap.slice(0, equals)}:${after === '' ? ' ' : after}`
-      inner += this.emit(pair.value.start, pair.value.end, call.children, padding)
+      inner += this.emit(pair.value, call.children, padding)
     })
     const tail = s.slice(last.value.end, call.closeStart)
     if (!call.whole) return `{${inner}${tail === '' ? ' ' : tail}}`
@@ -485,40 +521,77 @@ export function planString(
   // With no "${}", the compiler gives a string, not a concat call.
   if (!kinds.includes(null)) kinds[count - 1] = null
   for (;;) {
-    const lead = new Array<string>(count).fill('')
-    const trail = new Array<string>(count).fill('')
-    const isValue = (index: number) => kinds[index] === null
-    let retry: number | null = null
-    // The compiler writes one space after "concat".
-    const first = spaces[0]!
-    if (!first.startsWith(' ')) return null
-    lead[0] = first.slice(1)
-    if (lead[0] !== '' && !isValue(0)) retry = 0
-    for (let index = 1; index < count && retry === null; index += 1) {
-      const between = spaces[index]!
-      const before = index - 1
-      if (isValue(before) && isValue(index)) {
-        const space = between.indexOf(' ')
-        if (space === -1) return null
-        trail[before] = between.slice(0, space)
-        lead[index] = between.slice(space + 1)
-      } else if (isValue(index)) {
-        if (between.startsWith(' ')) lead[index] = between.slice(1)
-        else retry = before
-      } else if (between.endsWith(' ')) {
-        trail[before] = between.slice(0, -1)
-      } else {
-        retry = index
-      }
-    }
-    const end = spaces[count]!
-    if (retry === null && end !== '') {
-      if (isValue(count - 1)) trail[count - 1] = end
-      else retry = count - 1
-    }
-    if (retry === null) return { texts: kinds, lead, trail }
-    kinds[retry] = null
+    const layout = layoutSpaces(kinds, spaces)
+    if (layout === null) return null
+    if (layout.retry === null) return { texts: kinds, lead: layout.lead, trail: layout.trail }
+    kinds[layout.retry] = null
   }
+}
+
+/** The spaces in the "${}" of each value, or the param that must become a value. */
+interface Layout {
+  lead: string[]
+  trail: string[]
+  /** A text param that cannot keep its spaces: it must become a value. */
+  retry: number | null
+}
+
+/** What the layout of the spaces of a call reads and writes. */
+interface LayoutState extends Layout {
+  kinds: readonly (string | null)[]
+  spaces: readonly string[]
+}
+
+/** The result of the layout of the spaces between two params: a param to retry, or a stop. */
+type Step = 'ok' | 'none' | number
+
+/** The spaces before the param at `index`, between it and the param before it. */
+function layoutBetween(state: LayoutState, index: number): Step {
+  const { kinds, spaces, lead, trail } = state
+  const between = spaces[index]!
+  const before = index - 1
+  const isValue = (position: number) => kinds[position] === null
+  if (isValue(before) && isValue(index)) {
+    const space = between.indexOf(' ')
+    if (space === -1) return 'none'
+    trail[before] = between.slice(0, space)
+    lead[index] = between.slice(space + 1)
+  } else if (isValue(index)) {
+    if (!between.startsWith(' ')) return before
+    lead[index] = between.slice(1)
+  } else if (between.endsWith(' ')) {
+    trail[before] = between.slice(0, -1)
+  } else {
+    return index
+  }
+  return 'ok'
+}
+
+/** The place of the spaces of a call, for these kinds of params. `null` for no place. */
+function layoutSpaces(kinds: readonly (string | null)[], spaces: readonly string[]): Layout | null {
+  const count = kinds.length
+  const state: LayoutState = {
+    kinds,
+    spaces,
+    lead: new Array<string>(count).fill(''),
+    trail: new Array<string>(count).fill(''),
+    retry: null,
+  }
+  // The compiler writes one space after "concat".
+  const first = spaces[0]!
+  if (!first.startsWith(' ')) return null
+  state.lead[0] = first.slice(1)
+  if (state.lead[0] !== '' && kinds[0] !== null) return { ...state, retry: 0 }
+  for (let index = 1; index < count; index += 1) {
+    const step = layoutBetween(state, index)
+    if (step === 'none') return null
+    if (step !== 'ok') return { ...state, retry: step }
+  }
+  const end = spaces[count]!
+  if (end === '') return state
+  if (kinds[count - 1] !== null) return { ...state, retry: count - 1 }
+  state.trail[count - 1] = end
+  return state
 }
 
 function span(node: { loc: ASTv1.Node['loc'] }): Range {
@@ -528,8 +601,8 @@ function span(node: { loc: ASTv1.Node['loc'] }): Range {
   return { start, end }
 }
 
-/** The children of a node, in the order of the source. */
-function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
+/** The children of a node of a statement, or `null` for another kind of node. */
+function statementChildren(node: ASTv1.Node): ASTv1.Node[] | null {
   switch (node.type) {
     case 'Template':
     case 'Block':
@@ -546,6 +619,16 @@ function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
         node.program,
         ...(node.inverse ? [node.inverse] : []),
       ]
+    default:
+      return null
+  }
+}
+
+/** The children of a node, in the order of the source. */
+function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
+  const children = statementChildren(node)
+  if (children !== null) return children
+  switch (node.type) {
     case 'ElementNode':
       return [...node.attributes, ...node.modifiers, ...node.comments, ...node.children]
     case 'AttrNode':
