@@ -274,12 +274,12 @@ class Reader {
     if (!options) return
 
     if (!callback) {
-      dsl.route(name, options, undefined, where(call))
+      dsl.route(name, options, undefined, { loc: where(call) })
       return
     }
     if (callback.type === 'FunctionExpression') {
       const body = callback
-      dsl.route(name, options, child => this.body(child, body), where(call))
+      dsl.route(name, options, child => this.body(child, body), { loc: where(call) })
       return
     }
     // Ember calls each function (`isCallback`), so the route has its index, loading and error
@@ -288,7 +288,7 @@ class Reader {
       callback,
       `The callback of route '${name}' is not a function expression. Ember gives the DSL to the callback as \`this\`, which an arrow function does not get. veneer-routes does not read its routes.`,
     )
-    dsl.route(name, options, () => {}, where(call))
+    dsl.route(name, options, () => {}, { loc: where(call) })
   }
 
   /** The two rules that dsl.js asserts for a route name. */

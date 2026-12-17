@@ -83,6 +83,12 @@ interface Match {
   loc: SourceLocation | null
 }
 
+/** Where a route comes from: its `this.route()` call, and its kind when Ember adds it. */
+export interface RouteOrigin {
+  loc?: SourceLocation | null | undefined
+  kind?: RouteKind | undefined
+}
+
 const localKind = (name: string): RouteKind =>
   name === 'index' || name === 'loading' || name === 'error' ? name : 'route'
 
@@ -100,14 +106,13 @@ export class RouteDsl {
   ) {}
 
   /** `this.route(name, options, callback)`. `callback` gets the DSL of the child routes. */
-  // skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
   route(
     name: string,
     options: RouteOptions,
     callback: ((dsl: RouteDsl) => void) | undefined,
-    loc: SourceLocation | null,
-    kind: RouteKind = localKind(name),
+    origin: RouteOrigin,
   ): void {
+    const { loc = null, kind = localKind(name) } = origin
     const dummyErrorRoute = `/_unused_dummy_error_path_route_${name}/:error`
     if (this.enableLoadingSubstates) {
       createRoute(this, `${name}_loading`, {
@@ -142,7 +147,7 @@ export class RouteDsl {
   }
 
   generate(): Match[] {
-    if (!this.explicitIndex) this.route('index', { path: '/' }, undefined, null, 'index')
+    if (!this.explicitIndex) this.route('index', { path: '/' }, undefined, { kind: 'index' })
     return this.matches
   }
 }
@@ -265,7 +270,7 @@ export function buildRouteMap(
   // EmberRouter#setupRouter: `dsl.route('application', { path: '/', resetNamespace: true,
   // overrideNameAssertion: true }, ...)`.
   const root = new RouteDsl(null, options.enableLoadingSubstates)
-  root.route('application', { path: '/', resetNamespace: true }, define, null, 'application')
+  root.route('application', { path: '/', resetNamespace: true }, define, { kind: 'application' })
   const chains: Match[][] = []
   eachRoute([], level(root.generate(), options.warn), chains)
 
