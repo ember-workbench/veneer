@@ -447,7 +447,8 @@ def _is_ok_answer(value: dict[str, Any]) -> bool:
     )
 
 
-_ERROR_KINDS = {404: "not-found", 500: "failed"}
+# Compared with `==`, not looked up in a dict: a status that is not hashable gives False.
+_ERROR_KINDS = ((404, "not-found"), (500, "failed"))
 
 
 def _is_error_answer(status: int, value: dict[str, Any]) -> bool:
@@ -455,8 +456,9 @@ def _is_error_answer(status: int, value: dict[str, Any]) -> bool:
     if sorted(value) != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
         return False
     error_keys = sorted(error)
-    if status in _ERROR_KINDS:
-        return error_keys == ["kind"] and error["kind"] == _ERROR_KINDS[status]
+    for code, kind in _ERROR_KINDS:
+        if status == code:
+            return error_keys == ["kind"] and error["kind"] == kind
     return status == 422 and _is_invalid_error(error)
 
 
