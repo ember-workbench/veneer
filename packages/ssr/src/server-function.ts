@@ -128,17 +128,23 @@ function renameKey(key: unknown, path: string): string {
  */
 function toSubset(value: unknown, path: string): unknown {
   if (!isPlainObject(value)) return value
-  const out = Object.fromEntries(Object.entries(value).filter(([key]) => !ANNOTATIONS.has(key)))
+  const out = withoutAnnotations(value)
   const nullable = nullableSubset(out, path)
   if (nullable !== undefined) return nullable
   if ('enum' in out) delete out['type']
-  if (out['type'] === 'integer') {
-    if (out['minimum'] === -SAFE) delete out['minimum']
-    if (out['maximum'] === SAFE) delete out['maximum']
-  }
+  if (out['type'] === 'integer') dropSafeBounds(out)
   if ('items' in out) out['items'] = toSubset(out['items'], `${path}.items`)
   if (out['type'] === 'object') objectSubset(out, path)
   return out
+}
+
+const withoutAnnotations = (value: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => !ANNOTATIONS.has(key)))
+
+/** An integer with the bounds of the safe integers has no bounds in the subset. */
+function dropSafeBounds(out: Record<string, unknown>): void {
+  if (out['minimum'] === -SAFE) delete out['minimum']
+  if (out['maximum'] === SAFE) delete out['maximum']
 }
 
 const isNullSchema = (item: unknown): boolean =>
@@ -463,21 +469,32 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     return origin !== null && (origin === new URL(request.url).origin || allowed.has(origin))
   }
 
+  /** The refusal of the headers and the name of a JSON call, before the body, or undefined. */
+  const headerRefusal = (request: Request, name: string, type: string): Refusal | undefined => {
+    if (type === 'multipart/form-data') return [415, 'invalid']
+    if (request.headers.get('veneer-function') !== '1') return [403, 'forbidden']
+    if (!caller.has(name)) return [404, 'not-found']
+    if (type !== 'application/json') return [415, 'invalid']
+    return undefined
+  }
+
   return async (request, name, context) => {
-    // A refusal before the body check does not read the body: it cancels it, so a large body of
-    // a refused call is not kept in memory.
-    const unread = async (status: number, kind: 'forbidden' | 'not-found' | 'invalid') => {
-      await request.body?.cancel()
-      return refuse(status, kind)
-    }
-    if (!originAllowed(request)) return unread(403, 'forbidden')
+    if (!originAllowed(request)) return unread(request, [403, 'forbidden'])
     const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
     // A form post: a plain HTML form cannot send `Veneer-Function`, so the Origin protects it.
     if (type === FORM_CONTENT_TYPE) return formPost(request, name, context)
-    if (type === 'multipart/form-data') return unread(415, 'invalid')
-    if (request.headers.get('veneer-function') !== '1') return unread(403, 'forbidden')
-    if (!caller.has(name)) return unread(404, 'not-found')
-    if (type !== 'application/json') return unread(415, 'invalid')
-    return jsonPost(request, name, context)
+    const refusal = headerRefusal(request, name, type)
+    return refusal ? unread(request, refusal) : jsonPost(request, name, context)
   }
+}
+
+type Refusal = [status: number, kind: 'forbidden' | 'not-found' | 'invalid']
+
+/**
+ * A refusal before the body check does not read the body: it cancels it, so a large body of a
+ * refused call is not kept in memory.
+ */
+async function unread(request: Request, [status, kind]: Refusal): Promise<Response> {
+  await request.body?.cancel()
+  return refuse(status, kind)
 }

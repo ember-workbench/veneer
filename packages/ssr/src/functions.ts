@@ -220,15 +220,20 @@ function checkLimitKeys(value: Record<string, unknown>, typeName: TypeName, path
   for (const key of Object.keys(value))
     if (key !== 'type' && !KEYS[typeName].includes(key))
       schemaFail(path, `a schema of type ${typeName} has no key "${key}"`)
+  checkLimitValues(value, path)
+  for (const [low, high] of ORDERS)
+    if (low in value && high in value && (value[low] as number) > (value[high] as number))
+      schemaFail(path, `${low} must not be more than ${high}`)
+}
+
+/** Checks that each count is a whole number of 0 or more, and each bound is a number. */
+function checkLimitValues(value: Record<string, unknown>, path: string): void {
   for (const key of COUNTS)
     if (key in value && !isCount(value[key]))
       schemaFail(path, `${key} must be an integer of 0 or more`)
   for (const key of BOUNDS)
     if (key in value && !(typeof value[key] === 'number' && Number.isFinite(value[key])))
       schemaFail(path, `${key} must be a number`)
-  for (const [low, high] of ORDERS)
-    if (low in value && high in value && (value[low] as number) > (value[high] as number))
-      schemaFail(path, `${low} must not be more than ${high}`)
 }
 
 function readObjectSchema(value: Record<string, unknown>, path: string): FunctionSchema {

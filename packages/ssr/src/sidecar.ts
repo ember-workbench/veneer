@@ -209,31 +209,48 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
       return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
-    let text: string
+    const body = await readJsonBody(request, limit)
+    if (!body.ok) return send(response, body.status, { error: body.error })
+    if (!route) return sendText(response, ...(await callFunction!(body.json)))
     try {
-      text = await readBody(request, limit)
+      send(response, 200, await route(body.json))
     } catch (error) {
-      if (error instanceof BodyTooLarge)
-        return send(response, 413, { error: 'the body is too large' })
-      throw error
-    }
-    let json: unknown
-    try {
-      json = JSON.parse(text)
-    } catch {
-      return send(response, 400, { error: 'the body is not JSON' })
-    }
-    if (!route) return sendText(response, ...(await callFunction!(json)))
-    try {
-      send(response, 200, await route(json))
-    } catch (error) {
-      if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
-      if (path === '/island' && isIslandNotFound(error))
-        return send(response, 404, { error: error.message })
-      onError(error)
-      send(response, 500, { error: 'the render failed' })
+      sendRenderError(response, path, error, onError)
     }
   }
+}
+
+type JsonBody = { ok: true; json: unknown } | { ok: false; status: number; error: string }
+
+/** The JSON of the body of a request, or the status and the message of a refusal (413, 400). */
+async function readJsonBody(request: IncomingMessage, limit: number): Promise<JsonBody> {
+  let text: string
+  try {
+    text = await readBody(request, limit)
+  } catch (error) {
+    if (error instanceof BodyTooLarge)
+      return { ok: false, status: 413, error: 'the body is too large' }
+    throw error
+  }
+  try {
+    return { ok: true, json: JSON.parse(text) }
+  } catch {
+    return { ok: false, status: 400, error: 'the body is not JSON' }
+  }
+}
+
+/** The answer for an error of a render route: 400, 404 or 500 with no detail. */
+function sendRenderError(
+  response: ServerResponse,
+  path: string,
+  error: unknown,
+  onError: (error: unknown) => void,
+): void {
+  if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
+  if (path === '/island' && isIslandNotFound(error))
+    return send(response, 404, { error: error.message })
+  onError(error)
+  send(response, 500, { error: 'the render failed' })
 }
 
 /**
