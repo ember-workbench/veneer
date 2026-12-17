@@ -118,6 +118,21 @@ def parse_body(body: bytes) -> dict[str, Any]:
 # ---------- the bytes of JSON, as JSON.stringify writes them ----------
 
 
+def _js_digits_text(digits: str, n: int) -> str:
+    """The text of the value `digits` x 10^(n - len(digits)): the steps 6 to 12 of the ECMAScript
+    text for the Number to String conversion.
+    """
+    k = len(digits)
+    if k <= n <= 21:
+        return digits + "0" * (n - k)
+    if 0 < n <= 21:
+        return digits[:n] + "." + digits[n:]
+    if -6 < n <= 0:
+        return "0." + "0" * -n + digits
+    mantissa = digits[0] + ("." + digits[1:] if k > 1 else "")
+    return mantissa + f"e{'+' if n > 0 else '-'}{abs(n - 1)}"
+
+
 def js_number(number: int | float) -> str:
     """A number as `JSON.stringify` writes it: `2.0` is `2`, `1e-7` is `1e-7`, `1e21` is
     `1e+21`. The digits come from `repr`, which gives the shortest digits, as JavaScript does.
@@ -133,21 +148,7 @@ def js_number(number: int | float) -> str:
     raw = "".join(map(str, parts)).lstrip("0")
     digits = raw.rstrip("0")
     # The value is digits x 10^(n - k), as in the ECMAScript text.
-    k = len(digits)
-    n = int(exponent) + len(raw)
-    text = (
-        digits + "0" * (n - k)
-        if k <= n <= 21
-        else digits[:n] + "." + digits[n:]
-        if 0 < n <= 21
-        else "0." + "0" * -n + digits
-        if -6 < n <= 0
-        else (
-            digits[0]
-            + ("." + digits[1:] if k > 1 else "")
-            + f"e{'+' if n > 0 else '-'}{abs(n - 1)}"
-        )
-    )
+    text = _js_digits_text(digits, int(exponent) + len(raw))
     return ("-" if number < 0 else "") + text
 
 
@@ -165,10 +166,8 @@ def to_json(value: Any) -> str:
     """
     if value is None:
         return "null"
-    if value is True:
-        return "true"
-    if value is False:
-        return "false"
+    if isinstance(value, bool):
+        return "true" if value else "false"
     if isinstance(value, (int, float)):
         return js_number(value)
     if isinstance(value, str):
@@ -226,25 +225,32 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _is_integer(value: Any) -> bool:
+    # `Number.isSafeInteger`: 2.0 is an integer, true is not.
+    integral = isinstance(value, int) or (isinstance(value, float) and value.is_integer())
+    return _is_number(value) and integral and abs(value) <= MAX_SAFE_INTEGER
+
+
+def _is_finite_number(value: Any) -> bool:
+    try:
+        return _is_number(value) and math.isfinite(value)
+    except OverflowError:  # an int larger than a float: Infinity in JavaScript
+        return False
+
+
+_TYPE_CHECKS: dict[str, Callable[[Any], bool]] = {
+    "string": lambda value: isinstance(value, str),
+    "integer": _is_integer,
+    "number": _is_finite_number,
+    "boolean": lambda value: isinstance(value, bool),
+    "null": lambda value: value is None,
+    "array": lambda value: isinstance(value, list),
+}
+
+
 def _has_type(name: str, value: Any) -> bool:
-    if name == "string":
-        return isinstance(value, str)
-    if name == "integer":
-        # `Number.isSafeInteger`: 2.0 is an integer, true is not.
-        integral = isinstance(value, int) or (isinstance(value, float) and value.is_integer())
-        return _is_number(value) and integral and abs(value) <= MAX_SAFE_INTEGER
-    if name == "number":
-        try:
-            return _is_number(value) and math.isfinite(value)
-        except OverflowError:  # an int larger than a float: Infinity in JavaScript
-            return False
-    if name == "boolean":
-        return isinstance(value, bool)
-    if name == "null":
-        return value is None
-    if name == "array":
-        return isinstance(value, list)
-    return isinstance(value, dict)
+    check = _TYPE_CHECKS.get(name)
+    return check(value) if check else isinstance(value, dict)
 
 
 def _type_of(schema: Mapping[str, Any]) -> tuple[str, bool] | None:
@@ -257,6 +263,29 @@ def _type_of(schema: Mapping[str, Any]) -> tuple[str, bool] | None:
 def _in_enum(values: list[Any], value: Any) -> bool:
     # `Array.prototype.includes`: true is not 1, and 1.0 is 1.
     return not isinstance(value, bool) and value in values
+
+
+def _size_error(name: str, schema: Mapping[str, Any], value: Any) -> str | None:
+    if name not in ("string", "array"):
+        return None
+    size = len(value)
+    noun = "character" if name == "string" else "item"
+    low, high = ("minLength", "maxLength") if name == "string" else ("minItems", "maxItems")
+    if low in schema and size < schema[low]:
+        return f"must have {_count(schema[low], noun)} or more"
+    if high in schema and size > schema[high]:
+        return f"must have {_count(schema[high], noun)} or fewer"
+    return None
+
+
+def _range_error(name: str, schema: Mapping[str, Any], value: Any) -> str | None:
+    if name not in ("integer", "number"):
+        return None
+    if "minimum" in schema and value < schema["minimum"]:
+        return f"must be {js_number(schema['minimum'])} or more"
+    if "maximum" in schema and value > schema["maximum"]:
+        return f"must be {js_number(schema['maximum'])} or less"
+    return None
 
 
 def _own_error(schema: Mapping[str, Any], value: Any) -> str | None:
@@ -272,24 +301,27 @@ def _own_error(schema: Mapping[str, Any], value: Any) -> str | None:
         return None
     if not _has_type(name, value):
         return f"must be {_NOUNS[name]}{' or null' if nullable else ''}"
-    if name in ("string", "array"):
-        size = len(value)
-        noun = "character" if name == "string" else "item"
-        low, high = ("minLength", "maxLength") if name == "string" else ("minItems", "maxItems")
-        if low in schema and size < schema[low]:
-            return f"must have {_count(schema[low], noun)} or more"
-        if high in schema and size > schema[high]:
-            return f"must have {_count(schema[high], noun)} or fewer"
-    if name in ("integer", "number"):
-        if "minimum" in schema and value < schema["minimum"]:
-            return f"must be {js_number(schema['minimum'])} or more"
-        if "maximum" in schema and value > schema["maximum"]:
-            return f"must be {js_number(schema['maximum'])} or less"
-    return None
+    return _size_error(name, schema, value) or _range_error(name, schema, value)
 
 
 def _join(path: str, key: str | int) -> str:
     return f"{path}.{key}" if path else f"{key}"
+
+
+def _check_object(
+    schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, list[str]]
+) -> dict[str, Any]:
+    properties = schema["properties"]
+    out = {}
+    for key in sorted(properties):
+        if key in value:
+            out[key] = _check(properties[key], value[key], _join(path, key), fields)
+        elif key in schema["required"]:
+            fields[_join(path, key)] = ["is required"]
+    for key in value:
+        if key not in properties:
+            fields[_join(path, key)] = ["is not allowed"]
+    return out
 
 
 def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, list[str]]) -> Any:
@@ -308,17 +340,7 @@ def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, l
             _check(schema["items"], item, _join(path, i), fields) for i, item in enumerate(value)
         ]
     if "properties" in schema:
-        properties = schema["properties"]
-        out = {}
-        for key in sorted(properties):
-            if key in value:
-                out[key] = _check(properties[key], value[key], _join(path, key), fields)
-            elif key in schema["required"]:
-                fields[_join(path, key)] = ["is required"]
-        for key in value:
-            if key not in properties:
-                fields[_join(path, key)] = ["is not allowed"]
-        return out
+        return _check_object(schema, value, path, fields)
     return value
 
 
@@ -343,6 +365,32 @@ def check_args(
     return (None, _js_order(fields)) if fields else (value, {})
 
 
+_MISSING = object()
+
+
+def _read_attribute(value: Any, name: str) -> Any:
+    """The item `name` of a mapping, or the attribute `name` of another object."""
+    if isinstance(value, Mapping):
+        return value.get(name, _MISSING)
+    return getattr(value, name, _MISSING)
+
+
+def _walk_object(
+    schema: Mapping[str, Any], value: Any, read: Callable[[str], str], write: Callable[[str], str]
+) -> dict[str, Any]:
+    out = {}
+    for key, child in schema["properties"].items():
+        item = _read_attribute(value, read(key))
+        if item is _MISSING:
+            continue
+        # Python has no `undefined`: None for an optional key that cannot be null is no key,
+        # for example a Pydantic field `count: int = None` that the call did not send.
+        if item is None and key not in schema.get("required", ()) and not _nullable(child):
+            continue
+        out[write(key)] = _walk(child, item, read, write)
+    return out
+
+
 def _walk(
     schema: Mapping[str, Any], value: Any, read: Callable[[str], str], write: Callable[[str], str]
 ) -> Any:
@@ -357,23 +405,7 @@ def _walk(
         return [_walk(schema["items"], item, read, write) for item in value]
     if value is None or isinstance(value, (str, int, float)) or "properties" not in schema:
         return value
-    out = {}
-    for key, child in schema["properties"].items():
-        name = read(key)
-        if isinstance(value, Mapping):
-            if name not in value:
-                continue
-            item = value[name]
-        elif hasattr(value, name):
-            item = getattr(value, name)
-        else:
-            continue
-        # Python has no `undefined`: None for an optional key that cannot be null is no key,
-        # for example a Pydantic field `count: int = None` that the call did not send.
-        if item is None and key not in schema.get("required", ()) and not _nullable(child):
-            continue
-        out[write(key)] = _walk(child, item, read, write)
-    return out
+    return _walk_object(schema, value, read, write)
 
 
 def _nullable(schema: Mapping[str, Any]) -> bool:

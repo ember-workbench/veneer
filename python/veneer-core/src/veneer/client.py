@@ -282,20 +282,30 @@ def _is_text_map(value: Any) -> bool:
     return isinstance(value, dict) and all(isinstance(item, str) for item in value.values())
 
 
-def parse_result(text: str) -> Result:
-    """Reads a render result. Raises `Unavailable` when the answer is not a render result."""
-    value = _json(text)
-    if not (
+def _is_state(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and isinstance(value.get("url"), str)
+        and isinstance(value.get("props"), dict)
+    )
+
+
+def _is_render_result(value: Any) -> bool:
+    return (
         isinstance(value, dict)
         and isinstance(value.get("status"), int)
         and not isinstance(value.get("status"), bool)
         and isinstance(value.get("head"), str)
         and isinstance(value.get("body"), str)
         and _is_text_map(value.get("headers"))
-        and isinstance(value.get("state"), dict)
-        and isinstance(value["state"].get("url"), str)
-        and isinstance(value["state"].get("props"), dict)
-    ):
+        and _is_state(value.get("state"))
+    )
+
+
+def parse_result(text: str) -> Result:
+    """Reads a render result. Raises `Unavailable` when the answer is not a render result."""
+    value = _json(text)
+    if not _is_render_result(value):
         raise Unavailable("the answer of the sidecar is not a render result")
     return Result(
         status=value["status"],
