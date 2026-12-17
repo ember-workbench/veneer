@@ -934,8 +934,7 @@ export class Scanner {
 
   /** Reads one value of a literal at `start` and gives the offset after it. */
   private value(start: number, end: number): number {
-    const s = this.source
-    const char = s[start]
+    const char = this.source[start]
     // Each call here goes direct to the reader: a helper between would add a stack frame to each
     // level of nesting.
     if (char === '[') {
@@ -950,10 +949,16 @@ export class Scanner {
     if (char === '(') {
       return this.subExpression(start, end)
     }
+    return this.plainValue(start, end)
+  }
+
+  /** Reads a string, a path, a number or a keyword at `start`: a value with no nesting. */
+  private plainValue(start: number, end: number): number {
+    const char = this.source[start]
     if (isQuote(char)) {
       return this.quoted(start, end)
     }
-    if (s.startsWith('...', start)) {
+    if (this.source.startsWith('...', start)) {
       this.fail(start, 'A spread ("...") is not supported in a literal.')
     }
     // A path, a number or a keyword: `@post.title`, `this.[a b]`, `-1`, `true`.
@@ -1014,9 +1019,7 @@ export class Scanner {
     let first = true
     for (;;) {
       const char = s[at]
-      if (at >= end || char === ']' || char === '}') {
-        this.fail(start, 'This sub-expression has no ")".')
-      }
+      this.checkSubOpen(start, at, end)
       if (char === ')') {
         return this.subEnd(key, start, at)
       }
@@ -1027,6 +1030,14 @@ export class Scanner {
       // A nested call is direct: a helper between would add a stack frame to each level.
       at = char === '(' ? this.subExpression(at, end) : this.subPart(at, end, first)
       first = false
+    }
+  }
+
+  /** Fails when the text ends, or a "]" or a "}" comes, before the ")" of a sub-expression. */
+  private checkSubOpen(start: number, at: number, end: number): void {
+    const char = this.source[at]
+    if (at >= end || char === ']' || char === '}') {
+      this.fail(start, 'This sub-expression has no ")".')
     }
   }
 
@@ -1090,9 +1101,7 @@ export class Scanner {
     let backslash = -1
     let at = start + 1
     for (;;) {
-      if (at >= end) {
-        this.fail(start, 'This template string has no closing "`".')
-      }
+      this.checkTemplateOpen(start, at, end)
       const char = s[at]!
       if (char === '\\') {
         const next = this.templateEscape(start, at, end)
@@ -1127,6 +1136,13 @@ export class Scanner {
       hasText = true
       backslash = -1
       at += 1
+    }
+  }
+
+  /** Fails when the text of the template string that starts at `start` ends at `at`. */
+  private checkTemplateOpen(start: number, at: number, end: number): void {
+    if (at >= end) {
+      this.fail(start, 'This template string has no closing "`".')
     }
   }
 
