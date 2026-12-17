@@ -138,6 +138,17 @@ def _canonical(value: Any, key: str = "") -> Any:
     return value
 
 
+def _declared_args(name: str, hints: dict[str, Any], params: Any) -> tuple[Any, dict[str, Any]]:
+    """The model of the `args` parameter (or None) and the args schema of a function."""
+    model = hints.get("args") if "args" in params else None
+    if "args" in params and model is None:
+        raise SchemaError(f"{name}.args: the args parameter must have a Pydantic model")
+    args = json_schema(model, f"{name}.args") if model is not None else _no_args()
+    if args.get("type") != "object":
+        raise SchemaError(f"{name}.args: args must be a model that cannot be None")
+    return model, args
+
+
 class Functions:
     """A registry of server functions. `@functions.function` declares one function.
 
@@ -180,12 +191,7 @@ class Functions:
         params = inspect.signature(fn).parameters
         if "return" not in hints:
             raise SchemaError(f"{name}: the function must have a return annotation")
-        model = hints.get("args") if "args" in params else None
-        if "args" in params and model is None:
-            raise SchemaError(f"{name}.args: the args parameter must have a Pydantic model")
-        args = json_schema(model, f"{name}.args") if model is not None else _no_args()
-        if args.get("type") != "object":
-            raise SchemaError(f"{name}.args: args must be a model that cannot be None")
+        model, args = _declared_args(name, hints, params)
         result = json_schema(hints["return"], f"{name}.result", mode="serialization")
         self.entries[name] = Entry(name, fn, model, args, result)
         return fn
@@ -256,31 +262,37 @@ def read_args(entry: Entry, body: bytes | None) -> Any:
         return BAD_BODY
 
 
+def _invalid(fields: dict[str, list[str]]) -> Answer:
+    return Answer(422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}}))
+
+
 def _checked(entry: Entry, raw: dict[str, Any]) -> Any:
     """The schema check of the args, then the args as the function gets them, or a 422."""
     value, fields = check_args(entry.args, raw)
     if fields:
-        return Answer(
-            422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
-        )
+        return _invalid(fields)
     if entry.runtime == "js":
         # The sidecar gets the checked args, with the keys of the wire (kebab case).
         return value
     args = rename_keys(entry.args, value)
     if entry.model is None:
         return None
+    return _validated(entry, args)
+
+
+def _validated(entry: Entry, args: Any) -> Any:
+    """The model of the args, or a 422 when a validator of the model refuses them."""
     from pydantic import TypeAdapter, ValidationError
 
     try:
         return TypeAdapter(entry.model).validate_python(args)
     except ValidationError as error:
         # The Veneer check passed, so a validator of the model refused the args.
-        fields = {
-            ".".join(str(part).replace("_", "-") for part in item["loc"]): [item["msg"]]
-            for item in error.errors()
-        }
-        return Answer(
-            422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
+        return _invalid(
+            {
+                ".".join(str(part).replace("_", "-") for part in item["loc"]): [item["msg"]]
+                for item in error.errors()
+            }
         )
     except Exception:
         # A validator raised an error that Pydantic does not convert, such as a RuntimeError.

@@ -122,6 +122,18 @@ def convert(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple
     return _convert_typed(schema, defs, path, seen)
 
 
+def _check_keys(schema: dict[str, Any], kind: str, path: str) -> None:
+    for key in schema:
+        if key != "type" and key not in KEYS[kind]:
+            raise _fail(path, f'the subset has no key "{key}" for the type {kind}')
+
+
+def _convert_items(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
+    if "items" not in schema:
+        raise _fail(path, "a list must give the type of its items")
+    return convert(schema["items"], defs, f"{path}.items", seen)
+
+
 def _convert_typed(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple) -> dict:
     kind = schema.get("type")
     if kind not in KEYS:
@@ -130,14 +142,10 @@ def _convert_typed(schema: dict[str, Any], defs: dict[str, Any], path: str, seen
         )
     if kind == "integer":
         _inclusive_bounds(schema, path)
-    for key in schema:
-        if key != "type" and key not in KEYS[kind]:
-            raise _fail(path, f'the subset has no key "{key}" for the type {kind}')
+    _check_keys(schema, kind, path)
     out = {key: _number(value) for key, value in schema.items()}
     if kind == "array":
-        if "items" not in schema:
-            raise _fail(path, "a list must give the type of its items")
-        out["items"] = convert(schema["items"], defs, f"{path}.items", seen)
+        out["items"] = _convert_items(schema, defs, path, seen)
     if kind == "object":
         _convert_object(schema, out, defs, path, seen)
     return out

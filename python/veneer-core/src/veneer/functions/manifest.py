@@ -60,12 +60,8 @@ def _read_type_name(value: dict[str, Any], path: str) -> str:
     """The name of the type of `value`. It checks the `type` key and the other keys."""
     if "type" not in value:
         key = next(iter(value), None)
-        raise _fail(
-            path,
-            "a schema must have a type or an enum"
-            if key is None
-            else f'a schema has no key "{key}"',
-        )
+        message = "a schema must have a type or an enum" if key is None else None
+        raise _fail(path, message or f'a schema has no key "{key}"')
     kind = value["type"]
     pair = _is_nullable_pair(kind)
     name = kind[0] if pair else kind
@@ -73,10 +69,14 @@ def _read_type_name(value: dict[str, Any], path: str) -> str:
         raise _fail(path, f'type must be one of {", ".join(TYPE_NAMES)}, or [<type>, "null"]')
     if isinstance(kind, list) and not pair:
         raise _fail(path, 'type can be a list only as [<type>, "null"]')
+    _read_keys(value, name, path)
+    return name
+
+
+def _read_keys(value: dict[str, Any], name: str, path: str) -> None:
     for key in value:
         if key != "type" and key not in _KEYS[name]:
             raise _fail(path, f'a schema of type {name} has no key "{key}"')
-    return name
 
 
 def _read_bounds(value: dict[str, Any], path: str) -> None:
@@ -95,6 +95,13 @@ def _read_pairs(value: dict[str, Any], path: str) -> None:
             raise _fail(path, f"{low} must not be more than {high}")
 
 
+def _read_properties(properties: dict[str, Any], path: str) -> None:
+    for key, child in properties.items():
+        if not is_function_name(key):
+            raise _fail(path, f'property "{key}" must be in kebab case')
+        _read_schema(child, f"{path}.properties.{key}")
+
+
 def _read_object(value: dict[str, Any], path: str) -> None:
     if value.get("additionalProperties") is not False:
         raise _fail(path, "additionalProperties must be false")
@@ -104,10 +111,7 @@ def _read_object(value: dict[str, Any], path: str) -> None:
     required = value.get("required")
     if not isinstance(required, list):
         raise _fail(path, "required must be a list")
-    for key, child in properties.items():
-        if not is_function_name(key):
-            raise _fail(path, f'property "{key}" must be in kebab case')
-        _read_schema(child, f"{path}.properties.{key}")
+    _read_properties(properties, path)
     for key in required:
         if not isinstance(key, str) or key not in properties:
             raise _fail(path, f'required has "{key}", not a property')
@@ -132,6 +136,12 @@ def _read_schema(value: Any, path: str) -> None:
         _read_object(value, path)
 
 
+def _read_entry_keys(entry: dict[str, Any], name: str) -> None:
+    for key in entry:
+        if key not in ("name", "runtime", "args", "result"):
+            raise ManifestError(f'{name}: a function has no key "{key}"')
+
+
 def _read_entry(entry: Any, index: int, seen: set[str]) -> None:
     """Checks one entry of `functions`, and adds its name to `seen`."""
     if not isinstance(entry, dict):
@@ -139,9 +149,7 @@ def _read_entry(entry: Any, index: int, seen: set[str]) -> None:
     name = entry.get("name")
     if not is_function_name(name):
         raise ManifestError(f"functions.{index}: name must be in kebab case")
-    for key in entry:
-        if key not in ("name", "runtime", "args", "result"):
-            raise ManifestError(f'{name}: a function has no key "{key}"')
+    _read_entry_keys(entry, name)
     if name in seen:
         raise ManifestError(f"two functions have the name {name}")
     seen.add(name)
