@@ -257,8 +257,20 @@ interface AdoptContext {
   writeTests: boolean
   /** The tests to write, by path. */
   tests: Map<string, string>
-  /** Adds the test of a file. Gives `false` when the test cannot go there. */
-  addTest: (file: string, text: string) => boolean
+  /** The text of package.json before the command. */
+  pkgText: string
+  /** The tests that an earlier `veneer adopt` wrote, by path. */
+  existingTests: ReadonlyMap<string, string>
+  /** The alias of ember-source that the command writes, or `null`. */
+  alias: EmberAlias | null
+  /** The lowest version of ember-source after the command. */
+  bound: Version | null
+  /** `true` when ember-source has `array` and `hash` as keywords. */
+  keywords: boolean
+  /** `true` when the build of the app runs `veneerLiterals()`. */
+  buildRunsPlugin: boolean
+  /** `true` when the app needs the compiler package. */
+  compilerNeeded: boolean
 }
 
 interface EmberAlias {
@@ -269,25 +281,32 @@ interface EmberAlias {
 
 function makeAdoptContext(options: AdoptOptions, plan: PlanBuilder): AdoptContext {
   const root = options.root
-  const tests = new Map<string, string>()
-  const addTest = (file: string, text: string): boolean => {
-    const path = testPath(file)
-    const existing = read(root, path)
-    if (existing !== null && !isWrittenTest(existing)) {
-      plan.error(`${path} is there, and veneer adopt did not write it. ${file} does not change.`)
-      return false
-    }
-    tests.set(path, text)
-    return true
-  }
   return {
     root,
     plan,
     features: new Set(options.features ?? DEFAULT_FEATURES),
     writeTests: options.tests ?? true,
-    tests,
-    addTest,
+    tests: new Map<string, string>(),
+    pkgText: readPackageJson(root),
+    existingTests: writtenTests(root),
+    alias: null,
+    bound: null,
+    keywords: false,
+    buildRunsPlugin: false,
+    compilerNeeded: false,
   }
+}
+
+/** Adds the test of a file. Gives `false` when the test cannot go there. */
+function addTest(ctx: AdoptContext, file: string, text: string): boolean {
+  const path = testPath(file)
+  const existing = read(ctx.root, path)
+  if (existing !== null && !isWrittenTest(existing)) {
+    ctx.plan.error(`${path} is there, and veneer adopt did not write it. ${file} does not change.`)
+    return false
+  }
+  ctx.tests.set(path, text)
+  return true
 }
 
 /** `true` when ember-source has `array` and `hash` as keywords: from 7.1. */
@@ -335,54 +354,46 @@ function planEmberSource(ctx: AdoptContext, ember: EmberSource | null): EmberAli
   return { field: ember.field, before: ember.range, after: veneerAlias(parsed.text) }
 }
 
-interface ViteState {
-  /** `true` when the build of the app runs `veneerLiterals()`. */
-  buildRunsPlugin: boolean
-  /** `true` when the app needs the compiler package. */
-  compilerNeeded: boolean
+/** The Vite config of the app. */
+interface ViteConfig {
+  file: string
+  text: string
 }
 
 /** Adds the plugin to the Vite config, with its test. */
-function addVitePlugin(ctx: AdoptContext, viteFile: string, viteText: string, state: ViteState) {
+function addVitePlugin(ctx: AdoptContext, config: ViteConfig): void {
   const { plan } = ctx
+  const { file, text } = config
   try {
-    const after = addVeneerLiterals(viteText, viteFile)
-    if (
-      after === viteText ||
-      !ctx.writeTests ||
-      ctx.addTest(viteFile, viteTest({ file: viteFile }))
-    ) {
-      state.compilerNeeded = true
-      state.buildRunsPlugin = true
-      if (after !== viteText) {
-        plan.change(viteFile, viteText, after)
-        plan.info(`vite: added veneerLiterals() to ${viteFile}.`)
+    const after = addVeneerLiterals(text, file)
+    if (after === text || !ctx.writeTests || addTest(ctx, file, viteTest({ file }))) {
+      ctx.compilerNeeded = true
+      ctx.buildRunsPlugin = true
+      if (after !== text) {
+        plan.change(file, text, after)
+        plan.info(`vite: added veneerLiterals() to ${file}.`)
       }
     }
   } catch (error) {
     if (!(error instanceof ViteConfigError)) throw error
     plan.error(`vite: ${error.message}`)
-    state.buildRunsPlugin = false
+    ctx.buildRunsPlugin = false
   }
 }
 
 /** The `vite` feature: the Veneer compiler runs only as a Vite plugin. */
-function planVite(ctx: AdoptContext): ViteState {
+function planVite(ctx: AdoptContext): void {
   const viteFile = findViteConfig(ctx.root)
   const viteText = viteFile === null ? null : read(ctx.root, viteFile)
-  const state: ViteState = {
-    buildRunsPlugin: viteText !== null && hasVeneerLiterals(viteText),
-    compilerNeeded: false,
-  }
-  if (!ctx.features.has('vite')) return state
+  ctx.buildRunsPlugin = viteText !== null && hasVeneerLiterals(viteText)
+  if (!ctx.features.has('vite')) return
   if (viteFile === null || viteText === null) {
     ctx.plan.error(
       `vite: the app has no ${VITE_CONFIGS.join(', ')}. The Veneer compiler runs only as a Vite plugin: move the app to Vite (Embroider) first.`,
     )
-    return state
+    return
   }
-  addVitePlugin(ctx, viteFile, viteText, state)
-  return state
+  addVitePlugin(ctx, { file: viteFile, text: viteText })
 }
 
 /** The helpers that the features `literals` and `strings` rewrite. */
@@ -393,29 +404,25 @@ function adoptHelpers(features: ReadonlySet<Feature>): Set<Kind> {
   ])
 }
 
-/** The templates. Gives `true` when the app needs the compiler package. */
-function planAdoptTemplates(
-  ctx: AdoptContext,
-  buildRunsPlugin: boolean,
-  bound: Version | null,
-  keywords: boolean,
-): boolean {
-  const { plan, features } = ctx
+/** The templates. */
+function planAdoptTemplates(ctx: AdoptContext): void {
+  const { plan, features, bound, keywords } = ctx
   const helpers = adoptHelpers(features)
-  if (helpers.size === 0) return false
-  if (!buildRunsPlugin) {
+  if (helpers.size === 0) return
+  if (!ctx.buildRunsPlugin) {
     const names = ['literals', 'strings']
       .filter(name => features.has(name as Feature))
       .join(' and ')
     plan.error(
       `${names}: the templates do not change, because the build of the app does not run veneerLiterals(). Add it to the Vite config (veneer adopt --features vite), then run veneer adopt again.`,
     )
-    return false
+    return
   }
+  ctx.compilerNeeded = true
   rewriteTemplates(plan, ctx.root, {
     helpers,
     removeImports: keywords,
-    addTest: ctx.writeTests ? ctx.addTest : null,
+    addTest: ctx.writeTests ? (file, text) => addTest(ctx, file, text) : null,
   })
   if (
     !keywords &&
@@ -426,7 +433,6 @@ function planAdoptTemplates(
       `literals: the imports of array and hash from '@ember/helper' stay. ${bound ? `ember-source ${bound.text}` : 'This ember-source'} does not have them as keywords: they are keywords from ember-source 7.1.`,
     )
   }
-  return true
 }
 
 /** The text of package.json with `name` in devDependencies, unless it is there already. */
@@ -440,14 +446,10 @@ function withDevDependency(pkgText: string, name: string): string {
 }
 
 /** The text of package.json after `veneer adopt`, with the `test:veneer` script. */
-function adoptedPackageJson(
-  ctx: AdoptContext,
-  pkgText: string,
-  alias: EmberAlias | null,
-  compilerNeeded: boolean,
-): string {
+function adoptedPackageJson(ctx: AdoptContext): string {
+  const { pkgText, alias } = ctx
   let pkgAfter = pkgText
-  if (compilerNeeded) pkgAfter = withDevDependency(pkgAfter, COMPILER_PACKAGE)
+  if (ctx.compilerNeeded) pkgAfter = withDevDependency(pkgAfter, COMPILER_PACKAGE)
   if (ctx.features.has('service')) pkgAfter = withDevDependency(pkgAfter, EMBER_PACKAGE)
   if (alias) pkgAfter = setProperty(pkgAfter, [alias.field], 'ember-source', alias.after)
   if (!(ctx.writeTests && (ctx.tests.size > 0 || pkgAfter !== pkgText))) return pkgAfter
@@ -464,18 +466,14 @@ function adoptedPackageJson(
 }
 
 /** The test of package.json. */
-function addPackageTest(
-  ctx: AdoptContext,
-  pkgAfter: string,
-  alias: EmberAlias | null,
-  existingTests: ReadonlyMap<string, string>,
-): void {
+function addPackageTest(ctx: AdoptContext, pkgAfter: string): void {
   const final = parsePackage(pkgAfter)
   const aliasNow = emberSource(pkgAfter)
   const before =
-    alias?.before ??
-    parseWrittenTest(existingTests.get(testPath('package.json')) ?? '')?.emberSourceBefore
-  ctx.addTest(
+    ctx.alias?.before ??
+    parseWrittenTest(ctx.existingTests.get(testPath('package.json')) ?? '')?.emberSourceBefore
+  addTest(
+    ctx,
     'package.json',
     packageJsonTest({
       devDependencies: [COMPILER_PACKAGE, EMBER_PACKAGE].filter(
@@ -490,12 +488,8 @@ function addPackageTest(
 }
 
 /** The messages about package.json. */
-function packageMessages(
-  plan: PlanBuilder,
-  pkgText: string,
-  pkgAfter: string,
-  alias: EmberAlias | null,
-): void {
+function packageMessages(ctx: AdoptContext, pkgAfter: string): void {
+  const { plan, pkgText, alias } = ctx
   const added = [COMPILER_PACKAGE, EMBER_PACKAGE].filter(
     name =>
       parsePackage(pkgText).devDependencies?.[name] === undefined &&
@@ -513,25 +507,22 @@ function packageMessages(
 export function planAdopt(options: AdoptOptions): Plan {
   const plan = new PlanBuilder('adopt', options.root)
   const ctx = makeAdoptContext(options, plan)
-  const pkgText = readPackageJson(ctx.root)
-  const existingTests = writtenTests(ctx.root)
 
   // ember-source: the version decides if the imports of array and hash can go.
-  const ember = emberSource(pkgText)
-  const alias = ctx.features.has('ember-source') ? planEmberSource(ctx, ember) : null
-  const emberRange = alias?.after ?? ember?.range ?? null
-  const bound = emberRange === null ? null : lowerBound(emberRange)
-  const keywords = hasKeywords(bound, installedEmberVersion(ctx.root))
+  const ember = emberSource(ctx.pkgText)
+  ctx.alias = ctx.features.has('ember-source') ? planEmberSource(ctx, ember) : null
+  const emberRange = ctx.alias?.after ?? ember?.range ?? null
+  ctx.bound = emberRange === null ? null : lowerBound(emberRange)
+  ctx.keywords = hasKeywords(ctx.bound, installedEmberVersion(ctx.root))
 
-  const vite = planVite(ctx)
-  const templatesNeedCompiler = planAdoptTemplates(ctx, vite.buildRunsPlugin, bound, keywords)
-  const compilerNeeded = vite.compilerNeeded || templatesNeedCompiler
+  planVite(ctx)
+  planAdoptTemplates(ctx)
 
-  const pkgAfter = adoptedPackageJson(ctx, pkgText, alias, compilerNeeded)
-  if (pkgAfter !== pkgText) {
-    plan.change('package.json', pkgText, pkgAfter)
-    if (ctx.writeTests) addPackageTest(ctx, pkgAfter, alias, existingTests)
-    packageMessages(plan, pkgText, pkgAfter, alias)
+  const pkgAfter = adoptedPackageJson(ctx)
+  if (pkgAfter !== ctx.pkgText) {
+    plan.change('package.json', ctx.pkgText, pkgAfter)
+    if (ctx.writeTests) addPackageTest(ctx, pkgAfter)
+    packageMessages(ctx, pkgAfter)
   }
   for (const [path, text] of ctx.tests) plan.change(path, read(ctx.root, path), text)
   return plan
@@ -631,14 +622,19 @@ function veneerBuild(
   return { code: result.code, kinds: new Set(result.literals.map(literal => literal.kind)) }
 }
 
-/** The messages about a template file that eject changed. */
-function ejectMessages(
-  plan: PlanBuilder,
-  file: string,
-  kinds: ReadonlySet<LiteralKind>,
-  record: WrittenTest | undefined,
-  after: string,
-): void {
+/** A template file that eject changed. */
+interface EjectedFile {
+  file: string
+  /** The kinds of Veneer syntax in the file. */
+  kinds: ReadonlySet<LiteralKind>
+  record: WrittenTest | undefined
+  /** The text that eject writes. */
+  after: string
+}
+
+/** The messages about the helper calls that eject wrote. */
+function ejectHelperMessages(plan: PlanBuilder, ejected: EjectedFile): void {
+  const { file, kinds, record, after } = ejected
   const literals = [...kinds].some(kind => kind !== 'private')
   if (record?.original === undefined) {
     if (literals) plan.info(`${file}: wrote ${HELPER_CALLS} in place of each literal.`)
@@ -654,25 +650,38 @@ function ejectMessages(
       )
     }
   }
-  if (kinds.has('private')) {
-    plan.info(
-      `${file}: wrote an accessor function for each private name in a template (this.#name), and set it in a static block of the class.`,
+}
+
+/** The messages about the accessors that eject wrote for private names. */
+function ejectPrivateMessages(plan: PlanBuilder, file: string): void {
+  plan.info(
+    `${file}: wrote an accessor function for each private name in a template (this.#name), and set it in a static block of the class.`,
+  )
+  if (file.endsWith('.gts')) {
+    plan.warn(
+      `${file}: the accessor of a private name has the type any. Glint does not check the value that the template reads.`,
     )
-    if (file.endsWith('.gts')) {
-      plan.warn(
-        `${file}: the accessor of a private name has the type any. Glint does not check the value that the template reads.`,
-      )
-    }
   }
 }
 
+/** The messages about a template file that eject changed. */
+function ejectMessages(plan: PlanBuilder, ejected: EjectedFile): void {
+  ejectHelperMessages(plan, ejected)
+  if (ejected.kinds.has('private')) ejectPrivateMessages(plan, ejected.file)
+}
+
+/** What eject reads: the plan, the app and the tests that adopt wrote. */
+interface EjectContext {
+  plan: PlanBuilder
+  root: string
+  records: Map<string, WrittenTest>
+  /** `true` when array and hash are keywords after eject. */
+  keywords: boolean
+}
+
 /** The eject of each template file. */
-function ejectTemplates(
-  plan: PlanBuilder,
-  root: string,
-  records: Map<string, WrittenTest>,
-  keywords: boolean,
-): void {
+function ejectTemplates(ctx: EjectContext): void {
+  const { plan, root, records, keywords } = ctx
   for (const file of templateFiles(root)) {
     const source = readFileSync(join(root, file), 'utf8')
     let build: { code: string; kinds: Set<LiteralKind> } | null
@@ -687,7 +696,7 @@ function ejectTemplates(
     const record = records.get(file)
     const after = restore(build.code, record)
     plan.change(file, source, after)
-    ejectMessages(plan, file, build.kinds, record, after)
+    ejectMessages(plan, { file, kinds: build.kinds, record, after })
   }
 }
 
@@ -766,7 +775,8 @@ export function planEject(options: EjectOptions): Plan {
   const tests = writtenTests(root)
   const records = writtenRecords(tests)
 
-  ejectTemplates(plan, root, records, ejectKeywords(root, pkgText, records))
+  const keywords = ejectKeywords(root, pkgText, records)
+  ejectTemplates({ plan, root, records, keywords })
   ejectVite(plan, root)
 
   const pkgAfter = withoutEmptied(
