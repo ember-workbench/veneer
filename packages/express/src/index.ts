@@ -5,6 +5,8 @@ import {
   createFunctionHandler,
   createVeneerHost,
   functionsMiddleware,
+  type PageAnswer,
+  type PageRequest,
   type VeneerFunctionOptions,
   type VeneerHostOptions,
 } from '@veneer-ts/ssr'
@@ -46,6 +48,37 @@ export interface ExpressVeneer {
   functions(): RequestHandler
 }
 
+/** The request of one page, from the Express request and the data of the call. */
+function pageRequest(req: Request, page: Pick<PageRequest, 'props' | 'status'>): PageRequest {
+  return {
+    url: req.originalUrl,
+    headers: req.headers,
+    // The scheme picks the name of the form cookie. Behind a TLS proxy, set `trust proxy`.
+    secure: req.protocol === 'https',
+    ...page,
+  }
+}
+
+/**
+ * Sets the headers of the answer on the response. `res.setHeader` and a Buffer keep the
+ * Content-Type as it is: `res.set` and `res.send` of a string add `charset=utf-8` to
+ * `application/json`
+ * (https://github.com/expressjs/express/blob/v5.3.0/lib/response.js, `res.header` and `res.send`).
+ */
+function setAnswerHeaders(res: Response, headers: Record<string, string>): void {
+  for (const [name, value] of Object.entries(headers)) {
+    // `setHeader` replaces: keep each cookie that the app set before the render.
+    const before = name === 'set-cookie' ? res.getHeader(name) : undefined
+    res.setHeader(name, before === undefined ? value : [before].flat().map(String).concat(value))
+  }
+}
+
+/** Sends the redirect or the HTML document of the answer. */
+function sendAnswer(res: Response, answer: PageAnswer): void {
+  if (answer.redirect) res.redirect(answer.status, answer.location)
+  else res.status(answer.status).send(Buffer.from(answer.html))
+}
+
 /**
  * Veneer for Express:
  *
@@ -62,27 +95,9 @@ export function createVeneer(options: VeneerOptions): ExpressVeneer {
   const handler = functions && createFunctionHandler({ functions, allowedOrigins, logger })
   return {
     async render(req, res, props, renderOptions = {}) {
-      const answer = await host.page({
-        url: req.originalUrl,
-        headers: req.headers,
-        // The scheme picks the name of the form cookie. Behind a TLS proxy, set `trust proxy`.
-        secure: req.protocol === 'https',
-        props,
-        status: renderOptions.status,
-      })
-      // `res.setHeader` and a Buffer keep the Content-Type as it is: `res.set` and `res.send` of
-      // a string add `charset=utf-8` to `application/json`
-      // (https://github.com/expressjs/express/blob/v5.3.0/lib/response.js, `res.header` and `res.send`).
-      for (const [name, value] of Object.entries(answer.headers)) {
-        // `setHeader` replaces: keep each cookie that the app set before the render.
-        const before = name === 'set-cookie' ? res.getHeader(name) : undefined
-        res.setHeader(
-          name,
-          before === undefined ? value : [before].flat().map(String).concat(value),
-        )
-      }
-      if (answer.redirect) res.redirect(answer.status, answer.location)
-      else res.status(answer.status).send(Buffer.from(answer.html))
+      const answer = await host.page(pageRequest(req, { props, status: renderOptions.status }))
+      setAnswerHeaders(res, answer.headers)
+      sendAnswer(res, answer)
     },
     island: (req, name, props) => host.island({ name, props, headers: req.headers }),
     functions() {
