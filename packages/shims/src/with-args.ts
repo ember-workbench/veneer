@@ -46,6 +46,44 @@ function fail(message: string): never {
 const sameKeys = (keys: readonly string[], last: ReadonlySet<string>): boolean =>
   keys.length === last.size && keys.every(key => last.has(key))
 
+/** Checks the args of one call and gives the component and the object. */
+function readArgs(args: Arguments): { component: unknown; object: unknown } {
+  const { positional, named } = args
+  if (Object.keys(named).length > 0) fail('it takes no named arguments.')
+  if (positional.length !== 2) fail('it takes two positional arguments.')
+  const component = positional[0]
+  const object = positional[1]
+  if (component === null || component === undefined) return { component, object }
+  checkComponent(component)
+  if (object !== null && object !== undefined && typeof object !== 'object') {
+    fail(`the args must be an object, not ${typeof object}.`)
+  }
+  return { component, object }
+}
+
+function checkComponent(component: unknown): void {
+  if (typeof component === 'string') {
+    fail(
+      `the component must be a component definition, not a string ("${component}"). Use (component "${component}") to look a component up by name.`,
+    )
+  }
+  if (typeof component !== 'object' && typeof component !== 'function') {
+    fail(`the component must be a component definition, not ${typeof component}.`)
+  }
+}
+
+/** One compute ref for each key. The ref reads the current object, so a new value shows at once. */
+function keyRefs(bucket: Bucket, keys: readonly string[]): Record<string, Reference> {
+  const refs: Record<string, Reference> = {}
+  for (const key of keys) {
+    refs[key] = createComputeRef(() => {
+      const current = bucket.args.positional[1]
+      return typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined
+    }, null)
+  }
+  return refs
+}
+
 class WithArgsManager {
   readonly capabilities = capabilities('3.23', { hasValue: true })
   private readonly owner: Owner
@@ -66,44 +104,21 @@ class WithArgsManager {
    * makes a new curried component, and Glimmer makes a new instance of the child.
    */
   getValue(bucket: Bucket): CurriedValue<CurriedComponent> | null {
-    const { positional, named } = bucket.args
-    if (Object.keys(named).length > 0) fail('it takes no named arguments.')
-    if (positional.length !== 2) fail('it takes two positional arguments.')
-    const component = positional[0]
-    const object = positional[1]
+    const { component, object } = readArgs(bucket.args)
     if (component === null || component === undefined) {
       bucket.component = undefined
       bucket.value = null
       return null
     }
-    if (typeof component === 'string') {
-      fail(
-        `the component must be a component definition, not a string ("${component}"). Use (component "${component}") to look a component up by name.`,
-      )
-    }
-    if (typeof component !== 'object' && typeof component !== 'function') {
-      fail(`the component must be a component definition, not ${typeof component}.`)
-    }
-    if (object !== null && object !== undefined && typeof object !== 'object') {
-      fail(`the args must be an object, not ${typeof object}.`)
-    }
     const keys = object ? Object.keys(object) : []
     if (bucket.value && component === bucket.component && sameKeys(keys, bucket.keys)) {
       return bucket.value
-    }
-    const refs: Record<string, Reference> = {}
-    for (const key of keys) {
-      refs[key] = createComputeRef(() => {
-        const current = bucket.args.positional[1]
-        return typeof current === 'object' && current !== null
-          ? Reflect.get(current, key)
-          : undefined
-      }, null)
     }
     // The named args of the curried component. At the invocation, Glimmer keeps the args of the
     // invocation and adds only the other names: `args.named.merge(...)` in VM_PREPARE_ARGS_OP and
     // `NamedArgumentsImpl.merge` in node_modules/ember-source/dist/dev/packages/shared-chunks/
     // arguments-LEaMCStR.js. Thus an arg of the invocation wins.
+    const refs = keyRefs(bucket, keys)
     const value = curry(0, component, this.owner, createCapturedArgs(refs, EMPTY_POSITIONAL))
     bucket.component = component
     bucket.keys = new Set(keys)
