@@ -129,21 +129,35 @@ function features(list: string | undefined): Feature[] | undefined {
   return FEATURES.filter(feature => names.includes(feature))
 }
 
-function report(plan: Plan, dryRun: boolean): void {
-  const files = plan.changes.filter(change => !change.path.startsWith('tests/veneer/'))
-  const tests = plan.changes.filter(change => change.path.startsWith('tests/veneer/'))
+const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
+
+/** The first line of the report. */
+function headline(plan: Plan, dryRun: boolean, files: number, tests: number): string {
   const verb = dryRun ? 'would change' : 'changed'
-  if (!plan.ok && !dryRun) {
-    console.log(`veneer ${plan.command}: changed no file, because of the errors below.`)
-  } else if (plan.command === 'adopt') {
-    console.log(
-      `veneer adopt: ${verb} ${files.length} ${files.length === 1 ? 'file' : 'files'}, and ${dryRun ? 'would write' : 'wrote'} ${tests.length} ${tests.length === 1 ? 'test' : 'tests'}.`,
-    )
-  } else {
-    console.log(
-      `veneer eject: ${verb} ${files.length} ${files.length === 1 ? 'file' : 'files'}, and ${dryRun ? 'would remove' : 'removed'} ${tests.length} ${tests.length === 1 ? 'test' : 'tests'}.`,
-    )
+  if (!plan.ok && !dryRun)
+    return `veneer ${plan.command}: changed no file, because of the errors below.`
+  if (plan.command === 'adopt') {
+    return `veneer adopt: ${verb} ${plural(files, 'file')}, and ${dryRun ? 'would write' : 'wrote'} ${plural(tests, 'test')}.`
   }
+  return `veneer eject: ${verb} ${plural(files, 'file')}, and ${dryRun ? 'would remove' : 'removed'} ${plural(tests, 'test')}.`
+}
+
+/** The steps after a change, for the report. */
+function nextSteps(command: Plan['command'], tests: number): string[] {
+  const install = '  1. Install the dependencies (npm install, pnpm install or yarn).'
+  if (command === 'eject') return [install, '  2. Build the app and run its tests.']
+  return [
+    install,
+    ...(tests > 0
+      ? [`  2. Run the tests that veneer adopt wrote: npm run test:veneer (${TEST_SCRIPT}).`]
+      : []),
+    `  ${tests > 0 ? 3 : 2}. Build the app and run its tests.`,
+  ]
+}
+
+function report(plan: Plan, dryRun: boolean): void {
+  const tests = plan.changes.filter(change => change.path.startsWith('tests/veneer/')).length
+  console.log(headline(plan, dryRun, plan.changes.length - tests, tests))
   for (const message of plan.messages) {
     const prefix = message.level === 'info' ? '  ' : `  ${message.level}: `
     ;(message.level === 'info' ? console.log : console.error)(`${prefix}${message.text}`)
@@ -158,17 +172,7 @@ function report(plan: Plan, dryRun: boolean): void {
   if (dryRun || !plan.ok || plan.changes.length === 0) return
   console.log('')
   console.log('Next steps:')
-  if (plan.command === 'adopt') {
-    console.log('  1. Install the dependencies (npm install, pnpm install or yarn).')
-    if (tests.length > 0)
-      console.log(
-        `  2. Run the tests that veneer adopt wrote: npm run test:veneer (${TEST_SCRIPT}).`,
-      )
-    console.log(`  ${tests.length > 0 ? 3 : 2}. Build the app and run its tests.`)
-  } else {
-    console.log('  1. Install the dependencies (npm install, pnpm install or yarn).')
-    console.log('  2. Build the app and run its tests.')
-  }
+  for (const line of nextSteps(plan.command, tests)) console.log(line)
   console.log('Veneer is not released. The @veneer-ts packages are not on npm yet.')
 }
 
@@ -186,13 +190,22 @@ async function manifest(): Promise<never> {
   try {
     const names = await writeFunctionManifest(modulePath, values.out, runtime)
     console.log(
-      `veneer manifest: wrote ${names.length} ${names.length === 1 ? 'function' : 'functions'} to ${values.out}: ${names.join(', ')}`,
+      `veneer manifest: wrote ${plural(names.length, 'function')} to ${values.out}: ${names.join(', ')}`,
     )
     process.exit(0)
   } catch (error) {
     console.error(`veneer manifest: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)
   }
+}
+
+/** The line that `veneer functions` prints for the state of the module. */
+function functionsLine(state: string, names: string[], out: string, again: string): string {
+  if (state === 'written') {
+    return `veneer functions: wrote ${plural(names.length, 'function')} to ${out}: ${names.join(', ')}`
+  }
+  if (state === 'current') return `veneer functions: ${out} is current`
+  return `veneer functions: ${out} is ${state === 'missing' ? 'missing' : 'not current'}. ${again}`
 }
 
 function functions(): never {
@@ -202,16 +215,9 @@ function functions(): never {
   const again = `Run: veneer functions ${manifestPath} --out ${out}`
   try {
     const { names, state } = writeFunctionsModule(manifestPath, out, values.check)
-    if (state === 'written')
-      console.log(
-        `veneer functions: wrote ${names.length} ${names.length === 1 ? 'function' : 'functions'} to ${out}: ${names.join(', ')}`,
-      )
-    else if (state === 'current') console.log(`veneer functions: ${out} is current`)
-    else
-      console.error(
-        `veneer functions: ${out} is ${state === 'missing' ? 'missing' : 'not current'}. ${again}`,
-      )
-    process.exit(state === 'written' || state === 'current' ? 0 : 1)
+    const ok = state === 'written' || state === 'current'
+    ;(ok ? console.log : console.error)(functionsLine(state, names, out, again))
+    process.exit(ok ? 0 : 1)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     console.error(`veneer functions: ${manifestPath}: ${message}`)

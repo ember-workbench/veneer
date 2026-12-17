@@ -51,9 +51,8 @@ export interface TemplateTestInput {
   changes: readonly Change[]
 }
 
-/** The test of a template file: its Veneer build must be the file from before `veneer adopt`. */
-export function templateTest({ file, original, changes }: TemplateTestInput): string {
-  const position = locator(original)
+/** The notes that tell why a change is in the list of changes. */
+function changeNotes(changes: readonly Change[]): string[] {
   const notes: string[] = []
   if (changes.some(change => change.insert === ' ')) {
     notes.push(
@@ -67,7 +66,12 @@ export function templateTest({ file, original, changes }: TemplateTestInput): st
       '//   later, array and hash are keywords in strict mode, so the template needs no import.',
     )
   }
-  const lines = [
+  return notes
+}
+
+/** The lines of a template test before the changes: the imports and the text from before. */
+function templateHeader(file: string, original: string): string[] {
+  return [
     HEADER,
     '//',
     `// The Veneer build of ${file} must give Ember the same template as before veneer adopt.`,
@@ -85,35 +89,40 @@ export function templateTest({ file, original, changes }: TemplateTestInput): st
     `const original = ${templateLiteral(original)}`,
     '',
   ]
-  let expected = 'original'
-  if (changes.length > 0) {
-    lines.push(
-      '// The Veneer build is the file from before veneer adopt with these changes. Each change',
-      '// is at a line and a column of the file from before veneer adopt.',
-      ...notes,
-      'const changes = [',
-      ...changes.map(change => {
-        const { line, column } = position(change.offset)
-        return `  { line: ${line}, column: ${column}, remove: ${JSON.stringify(change.remove)}, insert: ${JSON.stringify(change.insert)} },`
-      }),
-      ']',
-      '',
-      'function withChanges(text) {',
-      '  const starts = [0]',
-      "  for (let i = text.indexOf('\\n'); i !== -1; i = text.indexOf('\\n', i + 1)) starts.push(i + 1)",
-      '  let result = text',
-      '  for (const { line, column, remove, insert } of [...changes].reverse()) {',
-      '    const at = starts[line - 1] + column - 1',
-      '    assert.equal(result.slice(at, at + remove.length), remove)',
-      '    result = result.slice(0, at) + insert + result.slice(at + remove.length)',
-      '  }',
-      '  return result',
-      '}',
-      '',
-    )
-    expected = 'withChanges(original)'
-  }
-  lines.push(
+}
+
+/** The lines of a template test that list the changes, and the function that applies them. */
+function changesBlock(changes: readonly Change[], original: string): string[] {
+  const position = locator(original)
+  return [
+    '// The Veneer build is the file from before veneer adopt with these changes. Each change',
+    '// is at a line and a column of the file from before veneer adopt.',
+    ...changeNotes(changes),
+    'const changes = [',
+    ...changes.map(change => {
+      const { line, column } = position(change.offset)
+      return `  { line: ${line}, column: ${column}, remove: ${JSON.stringify(change.remove)}, insert: ${JSON.stringify(change.insert)} },`
+    }),
+    ']',
+    '',
+    'function withChanges(text) {',
+    '  const starts = [0]',
+    "  for (let i = text.indexOf('\\n'); i !== -1; i = text.indexOf('\\n', i + 1)) starts.push(i + 1)",
+    '  let result = text',
+    '  for (const { line, column, remove, insert } of [...changes].reverse()) {',
+    '    const at = starts[line - 1] + column - 1',
+    '    assert.equal(result.slice(at, at + remove.length), remove)',
+    '    result = result.slice(0, at) + insert + result.slice(at + remove.length)',
+    '  }',
+    '  return result',
+    '}',
+    '',
+  ]
+}
+
+/** The tests of a template test: the file reads, and its Veneer build is `expected`. */
+function templateChecks(file: string, expected: string): string[] {
+  return [
     `test(${quote(`${file}: the Veneer compiler reads each literal`)}, () => {`,
     "  const source = readFileSync(join(root, file), 'utf8')",
     '  assert.doesNotThrow(() => transformModule(source, file))',
@@ -124,8 +133,17 @@ export function templateTest({ file, original, changes }: TemplateTestInput): st
     `  assert.equal(transformModule(source, file).code, ${expected})`,
     '})',
     '',
-  )
-  return lines.join('\n')
+  ]
+}
+
+/** The test of a template file: its Veneer build must be the file from before `veneer adopt`. */
+export function templateTest({ file, original, changes }: TemplateTestInput): string {
+  const hasChanges = changes.length > 0
+  return [
+    ...templateHeader(file, original),
+    ...(hasChanges ? changesBlock(changes, original) : []),
+    ...templateChecks(file, hasChanges ? 'withChanges(original)' : 'original'),
+  ].join('\n')
 }
 
 export interface PackageJsonTestInput {
@@ -260,34 +278,21 @@ function readTemplateLiteral(text: string, start: number): string | undefined {
   return undefined
 }
 
-/**
- * Reads the values of a test that `veneer adopt` wrote: the file, and the text and the changes
- * from before `veneer adopt`. Gives null for a file with no marker. A value that the reader does
- * not find is not in the result: `veneer eject` then does not use it.
- */
-export function parseWrittenTest(text: string): WrittenTest | null {
-  if (!isWrittenTest(text)) return null
-  const result: WrittenTest = {}
+/** The file that a test checks. */
+function testedFile(text: string): string | undefined {
   const file = new RegExp(`^const file = ${STRING}`, 'm').exec(text)
-  if (file) result.file = readString(file[1]!)
-  else if (
-    /readFileSync\(join\(import\.meta\.dirname, '\.\.\/\.\.', 'package\.json'\)/.test(text)
-  ) {
-    result.file = 'package.json'
-  } else {
-    const config = new RegExp(
-      `readFileSync\\(join\\(import\\.meta\\.dirname, ${STRING}, ${STRING}\\)`,
-    ).exec(text)
-    if (config) result.file = readString(config[2]!)
+  if (file) return readString(file[1]!)
+  if (/readFileSync\(join\(import\.meta\.dirname, '\.\.\/\.\.', 'package\.json'\)/.test(text)) {
+    return 'package.json'
   }
-  const before = new RegExp(`^const emberSourceBefore = ${STRING}`, 'm').exec(text)
-  if (before) result.emberSourceBefore = readString(before[1]!)
-  const marker = 'const original = `'
-  const at = text.indexOf(marker)
-  if (at === -1) return result
-  const original = readTemplateLiteral(text, at + marker.length)
-  if (original === undefined) return result
-  result.original = original
+  const config = new RegExp(
+    `readFileSync\\(join\\(import\\.meta\\.dirname, ${STRING}, ${STRING}\\)`,
+  ).exec(text)
+  return config ? readString(config[2]!) : undefined
+}
+
+/** The changes of a test, at offsets of `original`. Gives `null` for a change at a bad line. */
+function readChanges(text: string, original: string): Change[] | null {
   const starts = [0]
   for (let i = original.indexOf('\n'); i !== -1; i = original.indexOf('\n', i + 1))
     starts.push(i + 1)
@@ -298,13 +303,35 @@ export function parseWrittenTest(text: string): WrittenTest | null {
   )
   for (let match = change.exec(text); match; match = change.exec(text)) {
     const lineStart = starts[Number(match[1]) - 1]
-    if (lineStart === undefined) return result
+    if (lineStart === undefined) return null
     changes.push({
       offset: lineStart + Number(match[2]) - 1,
       remove: readString(match[3]!),
       insert: readString(match[4]!),
     })
   }
-  result.changes = changes
+  return changes
+}
+
+/**
+ * Reads the values of a test that `veneer adopt` wrote: the file, and the text and the changes
+ * from before `veneer adopt`. Gives null for a file with no marker. A value that the reader does
+ * not find is not in the result: `veneer eject` then does not use it.
+ */
+export function parseWrittenTest(text: string): WrittenTest | null {
+  if (!isWrittenTest(text)) return null
+  const result: WrittenTest = {}
+  const file = testedFile(text)
+  if (file !== undefined) result.file = file
+  const before = new RegExp(`^const emberSourceBefore = ${STRING}`, 'm').exec(text)
+  if (before) result.emberSourceBefore = readString(before[1]!)
+  const marker = 'const original = `'
+  const at = text.indexOf(marker)
+  if (at === -1) return result
+  const original = readTemplateLiteral(text, at + marker.length)
+  if (original === undefined) return result
+  result.original = original
+  const changes = readChanges(text, original)
+  if (changes !== null) result.changes = changes
   return result
 }

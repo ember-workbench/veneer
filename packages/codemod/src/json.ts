@@ -17,71 +17,88 @@ type Value =
 /** Reads the JSON text and gives each object with the offsets of its members. */
 function parse(text: string): Value {
   JSON.parse(text)
-  let at = 0
-  const space = () => {
-    while (at < text.length && /\s/.test(text[at]!)) at += 1
+  return new JsonReader(text).value()
+}
+
+class JsonReader {
+  private readonly text: string
+  private at = 0
+
+  constructor(text: string) {
+    this.text = text
   }
-  const string = (): string => {
-    const start = at
-    at += 1
-    while (text[at] !== '"') at += text[at] === '\\' ? 2 : 1
-    at += 1
-    return JSON.parse(text.slice(start, at)) as string
+
+  private space(): void {
+    while (this.at < this.text.length && /\s/.test(this.text[this.at]!)) this.at += 1
   }
-  const value = (): Value => {
-    space()
-    const start = at
-    const char = text[at]
-    if (char === '{') {
-      at += 1
-      const members: Member[] = []
-      space()
-      if (text[at] === '}') {
-        at += 1
-        return { kind: 'object', start, end: at, members }
-      }
-      for (;;) {
-        space()
-        const keyStart = at
-        const key = string()
-        space()
-        at += 1 // ":"
-        space()
-        const valueStart = at
-        const inner = value()
-        members.push({ key, keyStart, valueStart, valueEnd: inner.end, value: inner })
-        space()
-        if (text[at] === ',') {
-          at += 1
-          continue
-        }
-        at += 1 // "}"
-        return { kind: 'object', start, end: at, members }
-      }
-    }
-    if (char === '[') {
-      at += 1
-      space()
-      if (text[at] === ']') {
-        at += 1
-        return { kind: 'other', start, end: at }
-      }
-      for (;;) {
-        value()
-        space()
-        const next = text[at]
-        at += 1
-        if (next === ']') return { kind: 'other', start, end: at }
-      }
-    }
+
+  private string(): string {
+    const start = this.at
+    this.at += 1
+    while (this.text[this.at] !== '"') this.at += this.text[this.at] === '\\' ? 2 : 1
+    this.at += 1
+    return JSON.parse(this.text.slice(start, this.at)) as string
+  }
+
+  value(): Value {
+    this.space()
+    const start = this.at
+    const char = this.text[this.at]
+    if (char === '{') return this.object(start)
+    if (char === '[') return this.array(start)
     if (char === '"') {
-      string()
+      this.string()
     } else {
-      while (at < text.length && /[\w.+-]/.test(text[at]!)) at += 1
+      while (this.at < this.text.length && /[\w.+-]/.test(this.text[this.at]!)) this.at += 1
     }
-    return { kind: 'other', start, end: at }
+    return { kind: 'other', start, end: this.at }
   }
-  return value()
+
+  private object(start: number): Value {
+    this.at += 1
+    const members: Member[] = []
+    this.space()
+    if (this.text[this.at] === '}') {
+      this.at += 1
+      return { kind: 'object', start, end: this.at, members }
+    }
+    for (;;) {
+      members.push(this.member())
+      this.space()
+      if (this.text[this.at] !== ',') break
+      this.at += 1
+    }
+    this.at += 1 // "}"
+    return { kind: 'object', start, end: this.at, members }
+  }
+
+  private member(): Member {
+    this.space()
+    const keyStart = this.at
+    const key = this.string()
+    this.space()
+    this.at += 1 // ":"
+    this.space()
+    const valueStart = this.at
+    const inner = this.value()
+    return { key, keyStart, valueStart, valueEnd: inner.end, value: inner }
+  }
+
+  private array(start: number): Value {
+    this.at += 1
+    this.space()
+    if (this.text[this.at] === ']') {
+      this.at += 1
+      return { kind: 'other', start, end: this.at }
+    }
+    for (;;) {
+      this.value()
+      this.space()
+      const next = this.text[this.at]
+      this.at += 1
+      if (next === ']') return { kind: 'other', start, end: this.at }
+    }
+  }
 }
 
 function objectAt(root: Value, path: readonly string[]): Value | undefined {
@@ -125,11 +142,60 @@ export interface SetOptions {
   after?: string
 }
 
+/** Where a member goes in an object, and its text. */
+interface Slot {
+  index: number
+  entry: string
+}
+
+interface NewObject {
+  text: string
+  root: Value
+  path: readonly string[]
+  /** The text of the first member of the new object. */
+  entry: string
+  after: string | undefined
+}
+
+/** Adds the object at `path` with one member, to its parent. */
+function insertObject({ text, root, path, entry, after }: NewObject): string {
+  const parentPath = path.slice(0, -1)
+  const parent = objectAt(root, parentPath)
+  if (parent?.kind !== 'object')
+    throw new Error(`${parentPath.join('.') || 'The root'} is not an object.`)
+  const unit = indentUnit(text, root)
+  const indent =
+    indentAt(text, parent.members[0]?.keyStart ?? parent.start) + (parent.members[0] ? '' : unit)
+  const eol = lineEnd(text)
+  const object = `{${eol}${indent}${unit}${entry}${eol}${indent}}`
+  const index = parent.members.findIndex(member => member.key === after)
+  return insert(text, parent, {
+    index: index === -1 ? parent.members.length : index + 1,
+    entry: `${JSON.stringify(path.at(-1))}: ${object}`,
+  })
+}
+
+/** Adds a member to an object. It goes in the order of the names when the names are in order. */
+function insertMember(
+  text: string,
+  target: Value & { kind: 'object' },
+  member: { key: string; entry: string },
+): string {
+  const { key, entry } = member
+  const keys = target.members.map(member => member.key)
+  const sorted = keys.every(
+    (name, index) => index === 0 || keys[index - 1]!.localeCompare(name, 'en') <= 0,
+  )
+  const position = sorted ? keys.findIndex(name => name.localeCompare(key, 'en') > 0) : -1
+  return insert(text, target, { index: position === -1 ? keys.length : position, entry })
+}
+
 /**
  * Sets a string property of the object at `path` (keys from the root). A new property goes in the
  * order of the names when the names are in order, else at the end. When the object is not there,
  * a new object goes in its parent.
  */
+// skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 export function setProperty(
   text: string,
   path: readonly string[],
@@ -140,24 +206,7 @@ export function setProperty(
   const root = parse(text)
   const target = objectAt(root, path)
   const entry = `${JSON.stringify(key)}: ${JSON.stringify(value)}`
-  if (target === undefined) {
-    const parentPath = path.slice(0, -1)
-    const parent = objectAt(root, parentPath)
-    if (parent?.kind !== 'object')
-      throw new Error(`${parentPath.join('.') || 'The root'} is not an object.`)
-    const unit = indentUnit(text, root)
-    const indent =
-      indentAt(text, parent.members[0]?.keyStart ?? parent.start) + (parent.members[0] ? '' : unit)
-    const eol = lineEnd(text)
-    const object = `{${eol}${indent}${unit}${entry}${eol}${indent}}`
-    const index = parent.members.findIndex(member => member.key === options.after)
-    return insert(
-      text,
-      parent,
-      index === -1 ? parent.members.length : index + 1,
-      `${JSON.stringify(path.at(-1))}: ${object}`,
-    )
-  }
+  if (target === undefined) return insertObject({ text, root, path, entry, after: options.after })
   if (target.kind !== 'object') throw new Error(`${path.join('.')} is not an object.`)
   const existing = target.members.find(member => member.key === key)
   if (existing) {
@@ -165,21 +214,12 @@ export function setProperty(
       text.slice(0, existing.valueStart) + JSON.stringify(value) + text.slice(existing.valueEnd)
     )
   }
-  const keys = target.members.map(member => member.key)
-  const sorted = keys.every(
-    (name, index) => index === 0 || keys[index - 1]!.localeCompare(name, 'en') <= 0,
-  )
-  const position = sorted ? keys.findIndex(name => name.localeCompare(key, 'en') > 0) : -1
-  return insert(text, target, position === -1 ? keys.length : position, entry)
+  return insertMember(text, target, { key, entry })
 }
 
 /** Inserts a member at `index` of an object, with the space of the members around it. */
-function insert(
-  text: string,
-  object: Value & { kind: 'object' },
-  index: number,
-  entry: string,
-): string {
+function insert(text: string, object: Value & { kind: 'object' }, slot: Slot): string {
+  const { index, entry } = slot
   const members = object.members
   if (members.length === 0) {
     const root = parse(text)
