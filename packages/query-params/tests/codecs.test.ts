@@ -187,6 +187,13 @@ describe('list', () => {
     expect(list(string).serialize([])).toBe('')
   })
 
+  it('rejects a list that the URL cannot hold: one item with an empty text', () => {
+    expect(() => list(string).serialize([''])).toThrow(RangeError)
+    expect(() => list(list(string)).serialize([[]])).toThrow(RangeError)
+    // Two items have a comma between them, so the codec reads them back.
+    expect(list(string).parse(list(string).serialize(['', '']))).toEqual(['', ''])
+  })
+
   it('reads back each list that it writes', () => {
     const codec = list(string)
     for (const value of [['a'], ['a', 'b'], ['a,b', 'c%2C', '%', '%25,']]) {

@@ -150,7 +150,7 @@ const unescapeItem = (item: string): string =>
 /**
  * A list in one param, with a comma between the items: `?tags=a,b`. The codec escapes a comma
  * in an item as `%2C` and a percent sign as `%25`. One bad item makes the list bad. The empty
- * string is the empty list.
+ * string is the empty list, so the codec throws a `RangeError` for a list of one empty string.
  *
  * The stock Ember router writes an array param as JSON (`?tags=["a","b"]`, encoded), and throws
  * a `SyntaxError` for a value that is not JSON. `defineQueryParams` also reads the form
@@ -168,7 +168,15 @@ export function list<T>(item: Codec<T>): Codec<T[]> {
       }
       return values
     },
-    values => values.map(value => escapeItem(item.serialize(value))).join(','),
+    values => {
+      const text = values.map(value => escapeItem(item.serialize(value))).join(',')
+      if (text === '' && values.length > 0) {
+        throw new RangeError(
+          'Not a list for the URL: one item with an empty text reads as no items',
+        )
+      }
+      return text
+    },
   )
   lists.add(codec)
   return codec
