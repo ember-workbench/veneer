@@ -97,6 +97,8 @@ describe('defineQueryParams: parse', () => {
     expect(search.parse({ page: ['1', '2'] }).page).toBe(1)
     // A controller with a default of the same name gives a number or a boolean.
     expect(search.parse({ page: 4, open: true })).toMatchObject({ page: 4, open: true })
+    // An array with an item that is not a string is a bad value, for a list too.
+    expect(search.parse({ tags: ['a', 1] }).tags).toEqual([])
     // `undefined` and `null` are missing values.
     expect(search.parse({ page: undefined, q: null })).toMatchObject({ page: 1, q: undefined })
   })
@@ -113,6 +115,58 @@ describe('defineQueryParams: parse', () => {
     const withDate = defineQueryParams({ from: date.default(new Date(Date.UTC(2026, 0, 1))) })
     withDate.parse({}).from.setUTCFullYear(1999)
     expect(withDate.parse({}).from.getUTCFullYear()).toBe(2026)
+  })
+
+  it('keeps the class of a default value that a custom codec makes', () => {
+    class Money {
+      readonly cents: number
+      constructor(cents: number) {
+        this.cents = cents
+      }
+      format() {
+        return `$${(this.cents / 100).toFixed(2)}`
+      }
+    }
+    const money = createCodec(
+      raw => new Money(Number(raw)),
+      (value: Money) => String(value.cents),
+    )
+    const d = defineQueryParams({
+      price: money.default(new Money(500)),
+      prices: list(money).default([new Money(100), new Money(250)]),
+    })
+    const values = d.parse({})
+    expect(values.price.format()).toBe('$5.00')
+    expect(values.prices.map(price => price.format())).toEqual(['$1.00', '$2.50'])
+    // The default itself stays out of the URL.
+    expect(d.serialize(values)).toEqual({})
+  })
+
+  it('takes a default that has no structured clone', () => {
+    const url = createCodec(
+      raw => ({ href: raw, open: () => raw }),
+      value => value.href,
+    )
+    const d = defineQueryParams({ next: url.default({ href: '/', open: () => '/' }) })
+    expect(d.parse({}).next.open()).toBe('/')
+  })
+
+  it('copies the contents of a default object, a Map and a Set', () => {
+    const any = <T>() => json((value: unknown): value is T => value !== undefined)
+    const d = defineQueryParams({
+      range: any<{ at: { min: number }[] }>().default({ at: [{ min: 1 }] }),
+      map: any<Map<string, number>>().default(new Map([['a', 1]])),
+      set: any<Set<string>>().default(new Set(['a'])),
+    })
+    const first = d.parse({})
+    first.range.at[0]!.min = 9
+    first.map.set('b', 2)
+    first.set.add('b')
+    expect(d.parse({})).toEqual({
+      range: { at: [{ min: 1 }] },
+      map: new Map([['a', 1]]),
+      set: new Set(['a']),
+    })
   })
 
   it('gives the default when a custom codec throws', () => {

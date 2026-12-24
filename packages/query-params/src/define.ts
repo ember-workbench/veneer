@@ -87,9 +87,20 @@ function equal(a: unknown, b: unknown): boolean {
   return false
 }
 
-/** A copy of a default, so that a change to one value does not change the default. */
-const copy = <T>(value: T): T =>
-  typeof value === 'object' && value !== null ? structuredClone(value) : value
+const isCloneable = (value: unknown): boolean =>
+  value instanceof Date || value instanceof Map || value instanceof Set
+
+/**
+ * A copy of a default, so that a change to one value does not change the default. It copies
+ * arrays, plain objects, dates, maps and sets. A different object, such as an instance of a
+ * class, stays the same object: a structured clone has no methods and can throw.
+ */
+function copy(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(copy)
+  if (isPlainObject(value))
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]))
+  return isCloneable(value) ? structuredClone(value) : value
+}
 
 /**
  * Defines the query params of a route. Each key is the name in the URL. Give a codec for a param
