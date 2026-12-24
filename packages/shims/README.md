@@ -184,9 +184,9 @@ shim.
 ## Known gaps
 
 - The tests render in Node with SimpleDOM. No test runs in a browser or in an Embroider build.
-- The package is not an Ember v2 addon. The bundler of the app must resolve the bare names
-  `@glimmer/runtime` and `@glimmer/reference` to ember-source, as it does for `@ember/*`. This
-  is not tested in an app build.
+- The package is an Ember v2 addon, but no test builds an app with it. The bundler of the app
+  must resolve the bare names `@glimmer/runtime` and `@glimmer/reference` to ember-source, as it
+  does for `@ember/*`.
 - `withArgs` has no Glint signature. Its type is an opaque object (`WithArgs`).
 
 ## License
