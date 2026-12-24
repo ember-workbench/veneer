@@ -21,6 +21,12 @@ const fixture = fileURLToPath(new URL('fixtures/app-plans.json', import.meta.url
 const temp = mkdtempSync(join(tmpdir(), 'veneer-plans-'))
 afterAll(() => rmSync(temp, { recursive: true, force: true }))
 
+// adopt writes the Veneer packages at the version of this package. The fixture has 0.0.0.
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { version: string }
+const withFixtureVersion = (json: string) => json.split(`^${version}`).join('^0.0.0')
+
 type Files = Record<string, string>
 
 const pkg = (fields: Record<string, unknown>): string =>
@@ -315,7 +321,10 @@ function digest(plans: Record<string, unknown>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(plans).map(([key, plan]) => [
       key,
-      createHash('sha256').update(JSON.stringify(plan)).digest('hex').slice(0, 16),
+      createHash('sha256')
+        .update(withFixtureVersion(JSON.stringify(plan)))
+        .digest('hex')
+        .slice(0, 16),
     ]),
   )
 }

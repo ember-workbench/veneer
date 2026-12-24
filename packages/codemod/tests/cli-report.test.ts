@@ -21,6 +21,12 @@ const fixture = fileURLToPath(new URL('fixtures/cli-report.json', import.meta.ur
 const temp = mkdtempSync(join(tmpdir(), 'veneer-report-'))
 afterAll(() => rmSync(temp, { recursive: true, force: true }))
 
+// adopt writes the Veneer packages at the version of this package. The fixture has 0.0.0.
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { version: string }
+const withFixtureVersion = (json: string) => json.split(`^${version}`).join('^0.0.0')
+
 const PKG = '{\n  "name": "a",\n  "devDependencies": {\n    "ember-source": "^7.4.2"\n  }\n}\n'
 const VITE = 'export default { plugins: [] }\n'
 const GJS =
@@ -116,6 +122,8 @@ describe('the text of veneer adopt and veneer eject', () => {
   it('is the text of the fixture', { timeout: 120000 }, () => {
     const current = runs()
     if (process.env.UPDATE_REPORT) writeFileSync(fixture, `${JSON.stringify(current, null, 1)}\n`)
-    expect(current).toEqual(JSON.parse(readFileSync(fixture, 'utf8')))
+    expect(JSON.parse(withFixtureVersion(JSON.stringify(current)))).toEqual(
+      JSON.parse(readFileSync(fixture, 'utf8')),
+    )
   })
 })
