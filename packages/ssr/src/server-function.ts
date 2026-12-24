@@ -150,6 +150,12 @@ function dropSafeBounds(out: Record<string, unknown>): void {
 const isNullSchema = (item: unknown): boolean =>
   isPlainObject(item) && item['type'] === 'null' && Object.keys(item).length === 1
 
+/** The schema of the pair that is not `{type: "null"}`, or undefined when no schema is it. */
+function notNullOf([first, second]: unknown[]): unknown {
+  if (isNullSchema(second)) return first
+  return isNullSchema(first) ? second : undefined
+}
+
 /**
  * The subset form of `anyOf: [<schema>, {type: "null"}]` (in any order), or undefined when
  * `out` has no such `anyOf`. An enum cannot be null.
@@ -157,8 +163,7 @@ const isNullSchema = (item: unknown): boolean =>
 function nullableSubset(out: Record<string, unknown>, path: string): unknown {
   const anyOf = out['anyOf']
   if (!Array.isArray(anyOf) || anyOf.length !== 2) return undefined
-  const other = isNullSchema(anyOf[1]) ? anyOf[0] : isNullSchema(anyOf[0]) ? anyOf[1] : undefined
-  const inner = toSubset(other, path)
+  const inner = toSubset(notNullOf(anyOf), path)
   if (isPlainObject(inner) && 'enum' in inner)
     throw new ManifestError(`${path}: an enum cannot be null`)
   if (!isPlainObject(inner) || typeof inner['type'] !== 'string') return undefined
@@ -425,17 +430,7 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     if ('error' in outcome) logFailure(logger, name, outcome.error)
     if (request.headers.get('veneer-function') === '1')
       return answer(outcome.status, outcome.result)
-    const back = fields.filter(([field]) => field === '_veneer_return').at(-1)?.[1]
-    const headers: Record<string, string> = {
-      location: returnPath(back),
-      'cache-control': 'no-store',
-    }
-    if (!outcome.result.ok) {
-      const state = { name, error: outcome.result.error, values: formValues(schema, fields) }
-      const secure = new URL(request.url).protocol === 'https:'
-      headers['set-cookie'] = formCookie(state, { secure })
-    }
-    return new Response(null, { status: 303, headers })
+    return formRedirect(request, { name, schema, fields }, outcome.result)
   }
 
   /**
@@ -486,6 +481,26 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     const refusal = headerRefusal(request, name, type)
     return refusal ? unread(request, refusal) : jsonPost(request, name, context)
   }
+}
+
+/** The 303 of a form post to its return path, with the form cookie when the call failed. */
+function formRedirect(
+  request: Request,
+  post: { name: string; schema: FunctionObjectSchema; fields: FormFields },
+  result: FunctionResult,
+): Response {
+  const { name, schema, fields } = post
+  const back = fields.filter(([field]) => field === '_veneer_return').at(-1)?.[1]
+  const headers: Record<string, string> = {
+    location: returnPath(back),
+    'cache-control': 'no-store',
+  }
+  if (!result.ok) {
+    const state = { name, error: result.error, values: formValues(schema, fields) }
+    const secure = new URL(request.url).protocol === 'https:'
+    headers['set-cookie'] = formCookie(state, { secure })
+  }
+  return new Response(null, { status: 303, headers })
 }
 
 type Refusal = [status: number, kind: 'forbidden' | 'not-found' | 'invalid']

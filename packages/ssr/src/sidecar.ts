@@ -171,36 +171,19 @@ export type SidecarHandler = (request: IncomingMessage, response: ServerResponse
  * for `functions` with no token, and for a limit that is not a whole number from 1 to 2147483647.
  */
 export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
-  if (options.token !== undefined) checkToken(options.token)
-  if (options.functions && options.token === undefined)
-    throw new TypeError(
-      'veneer-sidecar: functions need a token: without it, each host that can connect can call a function with any context',
-    )
-  const authorized = options.token === undefined ? () => true : tokenCheck(options.token)
+  const authorized = authorization(options)
   const limit = options.maxBodyBytes ?? 1_000_000
   const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
-  const { render, renderIsland } = options
-  const routes: Record<string, Route> = {
-    '/render': renderRoute(json => render(parseRenderRequest(json)), onError, false),
-  }
-  if (renderIsland)
-    routes['/island'] = renderRoute(json => renderIsland(parseIslandRequest(json)), onError, true)
-  if (options.functions)
-    routes['/function'] = functionRoute(
-      functionCaller(options.functions),
-      limitOption('functionTimeoutMs', options.functionTimeoutMs, 10_000),
-      limitOption('maxRunningFunctions', options.maxRunningFunctions, 8),
-      onError,
-    )
+  const routes = sidecarRoutes(options, onError)
 
   return async (request, response) => {
-    const path = (request.url ?? '/').split('?')[0]!
+    const path = pathOf(request)
     if (path === '/health') return sendHealth(response)
     // The answer does not tell if the token is missing or bad. The renderer never gets the
     // headers of this request: it gets the `headers` of the JSON body only.
     if (!authorized(request.headers.authorization))
       return send(response, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer' })
-    const route = Object.hasOwn(routes, path) ? routes[path] : undefined
+    const route = routes.get(path)
     if (!route) return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
@@ -208,6 +191,53 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
     if (!body.ok) return send(response, body.status, { error: body.error })
     sendText(response, ...(await route(body.json)))
   }
+}
+
+/** The check of the `Authorization` header: always true with no token. `functions` need a token. */
+function authorization({
+  token,
+  functions,
+}: SidecarOptions): (authorization: string | undefined) => boolean {
+  if (token !== undefined) {
+    checkToken(token)
+    return tokenCheck(token)
+  }
+  if (functions)
+    throw new TypeError(
+      'veneer-sidecar: functions need a token: without it, each host that can connect can call a function with any context',
+    )
+  return () => true
+}
+
+const pathOf = (request: IncomingMessage): string => (request.url ?? '/').split('?')[0]!
+
+/** The routes of the sidecar, by path. */
+function sidecarRoutes(
+  options: SidecarOptions,
+  onError: (error: unknown) => void,
+): ReadonlyMap<string, Route> {
+  const { render, renderIsland, functions } = options
+  const routes = new Map<string, Route>()
+  routes.set(
+    '/render',
+    renderRoute(json => render(parseRenderRequest(json)), onError, false),
+  )
+  if (renderIsland)
+    routes.set(
+      '/island',
+      renderRoute(json => renderIsland(parseIslandRequest(json)), onError, true),
+    )
+  if (functions)
+    routes.set(
+      '/function',
+      functionRoute(
+        functionCaller(functions),
+        limitOption('functionTimeoutMs', options.functionTimeoutMs, 10_000),
+        limitOption('maxRunningFunctions', options.maxRunningFunctions, 8),
+        onError,
+      ),
+    )
+  return routes
 }
 
 function sendHealth(response: ServerResponse): void {

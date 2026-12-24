@@ -105,6 +105,13 @@ function readToken(file: string | undefined): string | undefined {
     const token = process.env[TOKEN_ENV]
     return token ? check(token, TOKEN_ENV) : undefined
   }
+  const token = readTokenFile(file)
+  if (token === '') stop(`the token file ${file} is empty`)
+  return check(token, `the token file ${file}`)
+}
+
+/** The text of a token file, with no white space at the ends: a file often ends with a line break. */
+function readTokenFile(file: string): string {
   let text: string
   try {
     text = readFileSync(file, 'utf8')
@@ -112,10 +119,7 @@ function readToken(file: string | undefined): string | undefined {
     const code = error instanceof Error && 'code' in error ? String(error.code) : String(error)
     stop(`cannot read the token file ${file}: ${code}`)
   }
-  // A file often ends with a line break.
-  const token = text.trim()
-  if (token === '') stop(`the token file ${file} is empty`)
-  return check(token, `the token file ${file}`)
+  return text.trim()
 }
 
 const token = readToken(values['token-file'])
