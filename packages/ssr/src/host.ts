@@ -127,15 +127,18 @@ function jsonProps(props: Record<string, unknown> = {}): Record<string, unknown>
   return value
 }
 
-/** The headers of a result for the response: all but `location`. */
-const responseHeaders = (result: RenderResult): Record<string, string> =>
-  Object.fromEntries(Object.entries(result.headers).filter(([name]) => name !== 'location'))
+/** The headers that the host writes itself: the redirect, and the headers of the body. */
+const OWN_HEADERS = new Set(['location', 'content-length', 'content-type'])
 
-/** The `vary` header of a page: the `vary` of the result, with `Accept`. */
+/** The headers of a result for the response, with no header of `OWN_HEADERS`. */
+const responseHeaders = (result: RenderResult): Record<string, string> =>
+  Object.fromEntries(Object.entries(result.headers).filter(([name]) => !OWN_HEADERS.has(name)))
+
+/** The `vary` header of a page: the `vary` of the result, with `Accept`. A `*` stays `*`. */
 function varyAccept(result: RenderResult): string {
   const vary = result.headers['vary']
   if (!vary) return 'Accept'
-  return vary.split(',').some(name => name.trim().toLowerCase() === 'accept')
+  return vary.split(',').some(name => ['accept', '*'].includes(name.trim().toLowerCase()))
     ? vary
     : `${vary}, Accept`
 }
