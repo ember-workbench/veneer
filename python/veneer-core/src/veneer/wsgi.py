@@ -212,6 +212,9 @@ def site(environ: Environ) -> str:
 
 
 def _read_body(environ: Environ) -> bytes | None:
+    """The body of the request, or None when it is too large, or when it ends before
+    CONTENT_LENGTH: a part of a form is also a form, so the function must not run with it.
+    """
     from .functions import read_limited
 
     stream = environ["wsgi.input"]
@@ -229,7 +232,8 @@ def _read_body(environ: Environ) -> bytes | None:
         left -= len(chunk)
         return chunk
 
-    return read_limited(read)
+    body = read_limited(read)
+    return None if left else body
 
 
 def functions(

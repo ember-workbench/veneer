@@ -190,14 +190,16 @@ def site(scope: Scope) -> str:
 
 async def read_body(receive: Receive, limit: int) -> bytes | None:
     """The body of the request, or None when it has more than `limit` bytes. It stops at the
-    first chunk over the limit, so a large body is not read into memory.
+    first chunk over the limit, so a large body is not read into memory. It is None too when the
+    client disconnects before the end of the body: a part of a form is also a form, so the
+    function must not run with it.
     """
     chunks: list[bytes] = []
     size = 0
     while True:
         message = await receive()
         if message["type"] != "http.request":
-            return b"".join(chunks)
+            return None
         chunk = message.get("body", b"")
         size += len(chunk)
         if size > limit:
