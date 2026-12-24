@@ -292,6 +292,21 @@ describe('createSidecarClient: an answer that is not a render', () => {
     expect(error.message).toBe('the sidecar answered 503: down for a moment')
   })
 
+  it('tells only the status for an answer with no body, and does not refuse a 3xx', async () => {
+    for (const status of [300, 500]) {
+      const client = createSidecarClient({ fetch: async () => new Response('', { status }) })
+      const error = await client.render({ url: '/', headers: {}, props: {} }).catch(e => e)
+      expect(error).toBeInstanceOf(RendererUnavailableError)
+      expect(error.message).toBe(`the sidecar answered ${status}`)
+    }
+  })
+
+  it('keeps the cause of a body that is not JSON', async () => {
+    const client = createSidecarClient({ fetch: async () => new Response('{') })
+    const error = await client.render({ url: '/', headers: {}, props: {} }).catch(e => e)
+    expect(error.cause).toBeInstanceOf(SyntaxError)
+  })
+
   it('gives a RenderRefusedError with the status for a 4xx with no JSON message', async () => {
     const sidecar = await fakeSidecar(response => {
       response.writeHead(413)
