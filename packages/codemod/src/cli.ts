@@ -227,6 +227,12 @@ function functions(): never {
 
 const [command, path = '.', ...rest] = positionals
 if (command !== 'functions' && values.check) stop('only functions has --check')
+if (command === 'manifest' || command === 'functions') {
+  if (values['dry-run']) stop('only adopt and eject have --dry-run')
+  if (values.features !== undefined || !values.tests) {
+    stop('only adopt has --features and --no-tests')
+  }
+}
 if (command !== 'manifest' && values.runtime !== undefined) stop('only manifest has --runtime')
 if (command === 'manifest') await manifest()
 if (command === 'functions') functions()
