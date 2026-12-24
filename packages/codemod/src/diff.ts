@@ -36,6 +36,13 @@ function startOfStep(v: readonly number[], offset: number, d: number, k: number)
   return comesDown(v, offset, d, k) ? v[offset + k + 1]! : v[offset + k - 1]! + 1
 }
 
+/** The end of the equal lines from `x` in `a`, on the diagonal k. */
+function endOfSame(a: readonly Line[], b: readonly Line[], from: number, k: number): number {
+  let x = from
+  while (x < a.length && x - k < b.length && same(a[x]!, b[x - k]!)) x += 1
+  return x
+}
+
 /** The furthest points of the shortest edit paths, step by step. */
 function search(a: Line[], b: Line[]): Search {
   const max = a.length + b.length
@@ -45,14 +52,9 @@ function search(a: Line[], b: Line[]): Search {
   for (let d = 0; d <= max; d += 1) {
     trace.push([...v])
     for (let k = -d; k <= d; k += 2) {
-      let x = startOfStep(v, offset, d, k)
-      let y = x - k
-      while (x < a.length && y < b.length && same(a[x]!, b[y]!)) {
-        x += 1
-        y += 1
-      }
+      const x = endOfSame(a, b, startOfStep(v, offset, d, k), k)
       v[offset + k] = x
-      if (x >= a.length && y >= b.length) return { trace, offset }
+      if (x >= a.length && x - k >= b.length) return { trace, offset }
     }
   }
   return { trace, offset }
@@ -63,6 +65,11 @@ function operations(a: Line[], b: Line[]): Op[] {
   // The search keeps a copy of its points for each step: too much memory for a long new file.
   if (a.length === 0) return b.map((line, index) => ({ kind: '+', line, old: 0, new: index }))
   if (b.length === 0) return a.map((line, index) => ({ kind: '-', line, old: index, new: 0 }))
+  return searchedOperations(a, b)
+}
+
+/** The operations of the shortest path that the search finds, from its end to its start. */
+function searchedOperations(a: Line[], b: Line[]): Op[] {
   const { trace, offset } = search(a, b)
   const ops: Op[] = []
   let x = a.length

@@ -261,6 +261,24 @@ export function namedImports(source: string, code: string): NamedImport[] {
   return found
 }
 
+/** The edit of an import on one line, with only the specifiers that stay. */
+function oneLineEdit(statement: NamedImport, inner: string, kept: readonly Specifier[]): Edit {
+  const lead = /^\s*/.exec(inner)![0]
+  const trail = /,?\s*$/.exec(inner)![0]
+  const text = lead + kept.map(specifier => specifier.text).join(', ') + trail
+  return { start: statement.open + 1, end: statement.close, text }
+}
+
+/** The edit that removes the line of a specifier, or `null` when other text is on the line. */
+function specifierLineEdit(source: string, specifier: Specifier): Edit | null {
+  const lineStart = source.lastIndexOf('\n', specifier.start - 1) + 1
+  const lineEnd = source.indexOf('\n', specifier.end)
+  const before = source.slice(lineStart, specifier.start)
+  const after = source.slice(specifier.end, lineEnd)
+  if (lineEnd === -1 || !/^\s*$/.test(before) || !/^,?\s*$/.test(after)) return null
+  return { start: lineStart, end: lineEnd + 1, text: '' }
+}
+
 /**
  * The edits that remove some specifiers of an import. With no specifier left, the statement goes
  * (with its line, when it is on a line of its own). Gives `null` when the format of the import is
@@ -275,21 +293,13 @@ export function removeSpecifiers(
   if (kept.length === statement.specifiers.length) return []
   if (kept.length === 0) return [wholeLines(source, statement.start, statement.end)]
   const inner = source.slice(statement.open + 1, statement.close)
-  if (!inner.includes('\n')) {
-    const lead = /^\s*/.exec(inner)![0]
-    const trail = /,?\s*$/.exec(inner)![0]
-    const text = lead + kept.map(specifier => specifier.text).join(', ') + trail
-    return [{ start: statement.open + 1, end: statement.close, text }]
-  }
+  if (!inner.includes('\n')) return [oneLineEdit(statement, inner, kept)]
   const edits: Edit[] = []
   for (const specifier of statement.specifiers) {
     if (!remove.has(specifier.text)) continue
-    const lineStart = source.lastIndexOf('\n', specifier.start - 1) + 1
-    const lineEnd = source.indexOf('\n', specifier.end)
-    const before = source.slice(lineStart, specifier.start)
-    const after = source.slice(specifier.end, lineEnd)
-    if (lineEnd === -1 || !/^\s*$/.test(before) || !/^,?\s*$/.test(after)) return null
-    edits.push({ start: lineStart, end: lineEnd + 1, text: '' })
+    const edit = specifierLineEdit(source, specifier)
+    if (edit === null) return null
+    edits.push(edit)
   }
   return edits
 }

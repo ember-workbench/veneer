@@ -319,6 +319,26 @@ function hasKeywords(bound: Version | null, installed: string | null): boolean {
   )
 }
 
+/** The version of ember-source for the Veneer build. `null`, with an error, when it has none. */
+function buildVersion(plan: PlanBuilder, range: string, installed: string | null): Version | null {
+  const version = installed ?? lowerBound(range)?.text
+  const parsed = version === undefined ? null : parseVersion(version)
+  if (!parsed) {
+    plan.error(
+      `ember-source: the codemod cannot read a version from "${range}". Install the dependencies, then run veneer adopt again.`,
+    )
+    return null
+  }
+  if (!atLeast(parsed, 7, 4, 2)) {
+    // ember-source/README.md: the Veneer patches apply to 7.4.2 and later.
+    plan.error(
+      `ember-source: Veneer has no build of ember-source ${parsed.text}. The Veneer patches apply to 7.4.2 and later.`,
+    )
+    return null
+  }
+  return parsed
+}
+
 /** The alias of the `ember-source` feature, or `null` when the dependency does not change. */
 function planEmberSource(ctx: AdoptContext, ember: EmberSource | null): EmberAlias | null {
   const { plan, root } = ctx
@@ -331,21 +351,8 @@ function planEmberSource(ctx: AdoptContext, ember: EmberSource | null): EmberAli
     return null
   }
   const installed = installedEmberVersion(root)
-  const version = installed ?? lowerBound(ember.range)?.text ?? null
-  const parsed = version === null ? null : parseVersion(version)
-  if (!parsed) {
-    plan.error(
-      `ember-source: the codemod cannot read a version from "${ember.range}". Install the dependencies, then run veneer adopt again.`,
-    )
-    return null
-  }
-  if (!atLeast(parsed, 7, 4, 2)) {
-    // ember-source/README.md: the Veneer patches apply to 7.4.2 and later.
-    plan.error(
-      `ember-source: Veneer has no build of ember-source ${parsed.text}. The Veneer patches apply to 7.4.2 and later.`,
-    )
-    return null
-  }
+  const parsed = buildVersion(plan, ember.range, installed)
+  if (!parsed) return null
   if (!installed) {
     plan.info(
       `ember-source: the alias uses ${parsed.text}, the lowest version of "${ember.range}" (ember-source is not in node_modules).`,
@@ -404,35 +411,36 @@ function adoptHelpers(features: ReadonlySet<Feature>): Set<Kind> {
   ])
 }
 
+/** The error for templates that cannot change, because no build reads their literals. */
+function noPluginError({ plan, features }: AdoptContext): void {
+  const names = ['literals', 'strings'].filter(name => features.has(name as Feature)).join(' and ')
+  plan.error(
+    `${names}: the templates do not change, because the build of the app does not run veneerLiterals(). Add it to the Vite config (veneer adopt --features vite), then run veneer adopt again.`,
+  )
+}
+
+/** The message about the imports of array and hash that stay. */
+function keptImportsMessage({ plan, features, bound, keywords }: AdoptContext): void {
+  if (keywords || !features.has('literals')) return
+  if (!plan.changes.some(change => /\.g[jt]s$/.test(change.path))) return
+  plan.info(
+    `literals: the imports of array and hash from '@ember/helper' stay. ${bound ? `ember-source ${bound.text}` : 'This ember-source'} does not have them as keywords: they are keywords from ember-source 7.1.`,
+  )
+}
+
 /** The templates. */
 function planAdoptTemplates(ctx: AdoptContext): void {
-  const { plan, features, bound, keywords } = ctx
+  const { plan, features, keywords } = ctx
   const helpers = adoptHelpers(features)
   if (helpers.size === 0) return
-  if (!ctx.buildRunsPlugin) {
-    const names = ['literals', 'strings']
-      .filter(name => features.has(name as Feature))
-      .join(' and ')
-    plan.error(
-      `${names}: the templates do not change, because the build of the app does not run veneerLiterals(). Add it to the Vite config (veneer adopt --features vite), then run veneer adopt again.`,
-    )
-    return
-  }
+  if (!ctx.buildRunsPlugin) return noPluginError(ctx)
   ctx.compilerNeeded = true
   rewriteTemplates(plan, ctx.root, {
     helpers,
     removeImports: keywords,
     addTest: ctx.writeTests ? (file, text) => addTest(ctx, file, text) : null,
   })
-  if (
-    !keywords &&
-    features.has('literals') &&
-    plan.changes.some(change => /\.g[jt]s$/.test(change.path))
-  ) {
-    plan.info(
-      `literals: the imports of array and hash from '@ember/helper' stay. ${bound ? `ember-source ${bound.text}` : 'This ember-source'} does not have them as keywords: they are keywords from ember-source 7.1.`,
-    )
-  }
+  keptImportsMessage(ctx)
 }
 
 /** The text of package.json with `name` in devDependencies, unless it is there already. */
@@ -445,6 +453,20 @@ function withDevDependency(pkgText: string, name: string): string {
   })
 }
 
+/** The text of package.json with the `test:veneer` script, unless it has one already. */
+function withTestScript(plan: PlanBuilder, pkgText: string): string {
+  const script = parsePackage(pkgText).scripts?.['test:veneer']
+  if (script === undefined) {
+    return setProperty(pkgText, ['scripts'], 'test:veneer', TEST_SCRIPT)
+  }
+  if (script !== TEST_SCRIPT) {
+    plan.warn(
+      `package.json has a test:veneer script that is not "${TEST_SCRIPT}". The script does not change.`,
+    )
+  }
+  return pkgText
+}
+
 /** The text of package.json after `veneer adopt`, with the `test:veneer` script. */
 function adoptedPackageJson(ctx: AdoptContext): string {
   const { pkgText, alias } = ctx
@@ -452,17 +474,8 @@ function adoptedPackageJson(ctx: AdoptContext): string {
   if (ctx.compilerNeeded) pkgAfter = withDevDependency(pkgAfter, COMPILER_PACKAGE)
   if (ctx.features.has('service')) pkgAfter = withDevDependency(pkgAfter, EMBER_PACKAGE)
   if (alias) pkgAfter = setProperty(pkgAfter, [alias.field], 'ember-source', alias.after)
-  if (!(ctx.writeTests && (ctx.tests.size > 0 || pkgAfter !== pkgText))) return pkgAfter
-  const script = parsePackage(pkgAfter).scripts?.['test:veneer']
-  if (script === undefined) {
-    return setProperty(pkgAfter, ['scripts'], 'test:veneer', TEST_SCRIPT)
-  }
-  if (script !== TEST_SCRIPT) {
-    ctx.plan.warn(
-      `package.json has a test:veneer script that is not "${TEST_SCRIPT}". The script does not change.`,
-    )
-  }
-  return pkgAfter
+  const hasTests = ctx.writeTests && (ctx.tests.size > 0 || pkgAfter !== pkgText)
+  return hasTests ? withTestScript(ctx.plan, pkgAfter) : pkgAfter
 }
 
 /** The test of package.json. */
@@ -503,18 +516,21 @@ function packageMessages(ctx: AdoptContext, pkgAfter: string): void {
   }
 }
 
-/** Makes the plan of `veneer adopt`. Throws a `UsageError` when the folder has no package.json. */
-export function planAdopt(options: AdoptOptions): Plan {
-  const plan = new PlanBuilder('adopt', options.root)
-  const ctx = makeAdoptContext(options, plan)
-
-  // ember-source: the version decides if the imports of array and hash can go.
+/** Reads ember-source: the version decides if the imports of array and hash can go. */
+function planEmber(ctx: AdoptContext): void {
   const ember = emberSource(ctx.pkgText)
   ctx.alias = ctx.features.has('ember-source') ? planEmberSource(ctx, ember) : null
   const emberRange = ctx.alias?.after ?? ember?.range ?? null
   ctx.bound = emberRange === null ? null : lowerBound(emberRange)
   ctx.keywords = hasKeywords(ctx.bound, installedEmberVersion(ctx.root))
+}
 
+/** Makes the plan of `veneer adopt`. Throws a `UsageError` when the folder has no package.json. */
+export function planAdopt(options: AdoptOptions): Plan {
+  const plan = new PlanBuilder('adopt', options.root)
+  const ctx = makeAdoptContext(options, plan)
+
+  planEmber(ctx)
   planVite(ctx)
   planAdoptTemplates(ctx)
 
@@ -818,6 +834,18 @@ function restore(build: string, record: WrittenTest | undefined): string {
   return build
 }
 
+/** Removes the folder and each folder above it in the root, while they are empty. */
+function removeEmptyFolders(root: string, start: string): void {
+  for (
+    let folder = start;
+    folder.startsWith(root + sep) && folder !== root;
+    folder = dirname(folder)
+  ) {
+    if (!existsSync(folder) || readdirSync(folder).length > 0) break
+    rmdirSync(folder)
+  }
+}
+
 /** Writes the plan to the app. A file that goes, goes with each folder that it leaves empty. */
 export function writePlan(plan: Plan): void {
   const root = resolve(plan.root)
@@ -832,16 +860,7 @@ export function writePlan(plan: Plan): void {
       writeFileSync(file, change.after)
     }
   }
-  for (const start of emptied) {
-    for (
-      let folder = start;
-      folder.startsWith(root + sep) && folder !== root;
-      folder = dirname(folder)
-    ) {
-      if (!existsSync(folder) || readdirSync(folder).length > 0) break
-      rmdirSync(folder)
-    }
-  }
+  for (const folder of emptied) removeEmptyFolders(root, folder)
 }
 
 /** The unified diff of each change of the plan. */

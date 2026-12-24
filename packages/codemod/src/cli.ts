@@ -20,6 +20,7 @@ import {
   UsageError,
   writePlan,
   type Feature,
+  type Message,
   type Plan,
 } from './app.js'
 import { writeFunctionsModule } from './functions.js'
@@ -129,6 +130,8 @@ function features(list: string | undefined): Feature[] | undefined {
   return FEATURES.filter(feature => names.includes(feature))
 }
 
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
 
 /** The first line of the report. */
@@ -155,20 +158,23 @@ function nextSteps(command: Plan['command'], tests: number): string[] {
   ]
 }
 
+/** Prints a message of the plan: a warning and an error go to stderr. */
+function printMessage(message: Message): void {
+  const prefix = message.level === 'info' ? '  ' : `  ${message.level}: `
+  ;(message.level === 'info' ? console.log : console.error)(`${prefix}${message.text}`)
+}
+
+const FIX_ERRORS = {
+  adopt:
+    'Fix the errors, or give --features with only the features that can change the app (veneer --help shows them).',
+  eject: 'Fix the errors, then run veneer eject again.',
+}
+
 function report(plan: Plan, dryRun: boolean): void {
   const tests = plan.changes.filter(change => change.path.startsWith('tests/veneer/')).length
   console.log(headline(plan, dryRun, plan.changes.length - tests, tests))
-  for (const message of plan.messages) {
-    const prefix = message.level === 'info' ? '  ' : `  ${message.level}: `
-    ;(message.level === 'info' ? console.log : console.error)(`${prefix}${message.text}`)
-  }
-  if (!plan.ok) {
-    console.error(
-      plan.command === 'adopt'
-        ? 'Fix the errors, or give --features with only the features that can change the app (veneer --help shows them).'
-        : 'Fix the errors, then run veneer eject again.',
-    )
-  }
+  for (const message of plan.messages) printMessage(message)
+  if (!plan.ok) console.error(FIX_ERRORS[plan.command])
   if (dryRun || !plan.ok || plan.changes.length === 0) return
   console.log('')
   console.log('Next steps:')
@@ -181,9 +187,15 @@ if (values.help) {
   console.log(usage)
   process.exit(0)
 }
+/** The one argument of a command. */
+function oneArgument(message: string): string {
+  const [, argument, ...more] = positionals
+  if (argument === undefined || more.length > 0) stop(message)
+  return argument
+}
+
 async function manifest(): Promise<never> {
-  const [, modulePath, ...more] = positionals
-  if (modulePath === undefined || more.length > 0) stop('manifest needs one module')
+  const modulePath = oneArgument('manifest needs one module')
   if (values.out === undefined) stop('manifest needs --out <file>')
   const runtime = values.runtime ?? 'host'
   if (runtime !== 'host' && runtime !== 'js') stop(`--runtime must be host or js, not ${runtime}`)
@@ -194,7 +206,7 @@ async function manifest(): Promise<never> {
     )
     process.exit(0)
   } catch (error) {
-    console.error(`veneer manifest: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`veneer manifest: ${errorText(error)}`)
     process.exit(1)
   }
 }
@@ -209,8 +221,7 @@ function functionsLine(state: string, names: string[], out: string, again: strin
 }
 
 function functions(): never {
-  const [, manifestPath, ...more] = positionals
-  if (manifestPath === undefined || more.length > 0) stop('functions needs one manifest')
+  const manifestPath = oneArgument('functions needs one manifest')
   const out = values.out ?? stop('functions needs --out <file>')
   const again = `Run: veneer functions ${manifestPath} --out ${out}`
   try {
@@ -219,8 +230,7 @@ function functions(): never {
     ;(ok ? console.log : console.error)(functionsLine(state, names, out, again))
     process.exit(ok ? 0 : 1)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error(`veneer functions: ${manifestPath}: ${message}`)
+    console.error(`veneer functions: ${manifestPath}: ${errorText(error)}`)
     process.exit(1)
   }
 }

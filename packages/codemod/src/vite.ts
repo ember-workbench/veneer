@@ -8,7 +8,14 @@
 // content-tag parses the result, so an edit never gives a config that does not parse.
 import { Preprocessor } from 'content-tag'
 import { applyEdits, type Edit } from './changes.js'
-import { codeOnly, namedImports, occurrences, removeSpecifiers, wholeLines } from './script.js'
+import {
+  codeOnly,
+  namedImports,
+  occurrences,
+  removeSpecifiers,
+  wholeLines,
+  type NamedImport,
+} from './script.js'
 
 export const PLUGIN = 'veneerLiterals'
 export const PLUGIN_MODULE = '@veneer-ts/compiler/vite'
@@ -141,28 +148,69 @@ function pluginEdit(source: string, code: string, bracket: number): Edit {
   return { start: first, end: first, text }
 }
 
-function importEdit(source: string, code: string): Edit {
+/** The end and the style of an import statement. */
+interface ImportStyle {
+  end: number
+  quote: string
+  semicolon: boolean
+}
+
+/** The last import statement of the config, or `null` when it has none. */
+function lastImport(source: string, code: string): ImportStyle | null {
   const statement = /import[\s\S]*?(['"])[^'"\n]*\1([ \t]*;)?/y
-  let end = -1
-  let quote = "'"
-  let semicolon = /;[ \t]*\r?$/m.test(code)
+  let last: ImportStyle | null = null
   for (const match of code.matchAll(/(?<![\w$.])import(?=\s*[\w${*'"])/g)) {
     statement.lastIndex = match.index
     const parsed = statement.exec(source)
     if (!parsed) continue
-    end = match.index + parsed[0].length
-    quote = parsed[1]!
-    semicolon = parsed[2] !== undefined
+    last = {
+      end: match.index + parsed[0].length,
+      quote: parsed[1]!,
+      semicolon: parsed[2] !== undefined,
+    }
   }
-  const text = `import { ${PLUGIN} } from ${quote}${PLUGIN_MODULE}${quote}${semicolon ? ';' : ''}`
-  if (end === -1) {
+  return last
+}
+
+function importText(quote: string, semicolon: boolean): string {
+  return `import { ${PLUGIN} } from ${quote}${PLUGIN_MODULE}${quote}${semicolon ? ';' : ''}`
+}
+
+/** The edit that adds the import after the last import, or at the start of the config. */
+function importEdit(source: string, code: string): Edit {
+  const last = lastImport(source, code)
+  if (last === null) {
+    const text = importText("'", /;[ \t]*\r?$/m.test(code))
     const start = source.startsWith('#!') ? source.indexOf('\n') + 1 : 0
     return { start, end: start, text: `${text}${source.includes('\r\n') ? '\r\n' : '\n'}` }
   }
-  const newline = source.indexOf('\n', end)
+  const text = importText(last.quote, last.semicolon)
+  const newline = source.indexOf('\n', last.end)
   const at = newline === -1 ? source.length : newline + 1
   const eol = source[newline - 1] === '\r' ? '\r\n' : '\n'
   return { start: at, end: at, text: newline === -1 ? `\n${text}` : `${text}${eol}` }
+}
+
+/** The edit that removes the plugin whose call starts at `start` from the plugins list. */
+function pluginRemoval(source: string, code: string, start: number, filename: string): Edit {
+  const end = closingParen(code, code.indexOf('(', start))
+  if (end === -1) throw new ViteConfigError(`${filename}: the call of ${PLUGIN} has no ")".`)
+  if (!isWholeItem(code, start, end)) {
+    throw new ViteConfigError(
+      `${filename}: the call of ${PLUGIN} is a part of an item. Remove ${PLUGIN} from ${filename} by hand.`,
+    )
+  }
+  return removeItem(source, code, { start, end })
+}
+
+/** The edits that remove the plugin from its import. */
+function importRemoval(source: string, statement: NamedImport, filename: string): Edit[] {
+  if (statement.specifiers.length === 1) {
+    return [wholeLines(source, statement.start, statement.end)]
+  }
+  const edits = removeSpecifiers(source, statement, new Set([PLUGIN]))
+  if (!edits) throw new ViteConfigError(`${filename}: remove the import of ${PLUGIN} by hand.`)
+  return edits
 }
 
 /** Removes the import and each call of `veneerLiterals`: the reverse of `addVeneerLiterals`. */
@@ -170,26 +218,10 @@ export function removeVeneerLiterals(source: string, filename: string): string {
   const code = codeOnly(source)
   const edits: Edit[] = []
   for (const start of pluginCalls(code)) {
-    const end = closingParen(code, code.indexOf('(', start))
-    if (end === -1) throw new ViteConfigError(`${filename}: the call of ${PLUGIN} has no ")".`)
-    if (!isWholeItem(code, start, end)) {
-      throw new ViteConfigError(
-        `${filename}: the call of ${PLUGIN} is a part of an item. Remove ${PLUGIN} from ${filename} by hand.`,
-      )
-    }
-    edits.push(removeItem(source, code, { start, end }))
+    edits.push(pluginRemoval(source, code, start, filename))
   }
   const statement = pluginImport(source, code)
-  if (statement) {
-    const removed =
-      statement.specifiers.length === 1
-        ? [wholeLines(source, statement.start, statement.end)]
-        : removeSpecifiers(source, statement, new Set([PLUGIN]))
-    if (!removed) {
-      throw new ViteConfigError(`${filename}: remove the import of ${PLUGIN} by hand.`)
-    }
-    edits.push(...removed)
-  }
+  if (statement) edits.push(...importRemoval(source, statement, filename))
   if (edits.length === 0) return source
   return checkParses(
     applyEdits(source, edits),
@@ -216,18 +248,22 @@ function isWholeItem(code: string, start: number, end: number): boolean {
   return /[[,]\s*$/.test(code.slice(0, start)) && /^\s*[\],]/.test(code.slice(end))
 }
 
+/** The edit that removes the lines of an item that is on lines of its own, or `null`. */
+function ownLines(source: string, code: string, item: { start: number; end: number }): Edit | null {
+  const lineStart = source.lastIndexOf('\n', item.start - 1) + 1
+  const newline = source.indexOf('\n', item.end)
+  const lineEnd = newline === -1 ? source.length : newline + 1
+  const alone =
+    /^[ \t]*$/.test(source.slice(lineStart, item.start)) &&
+    /^[ \t]*,?\s*$/.test(code.slice(item.end, lineEnd))
+  return alone ? { start: lineStart, end: lineEnd, text: '' } : null
+}
+
 /** The edit that removes the list item at [start, end) with its comma. */
 function removeItem(source: string, code: string, item: { start: number; end: number }): Edit {
   const { start, end } = item
-  const lineStart = source.lastIndexOf('\n', start - 1) + 1
-  const newline = source.indexOf('\n', end)
-  const lineEnd = newline === -1 ? source.length : newline + 1
-  if (
-    /^[ \t]*$/.test(source.slice(lineStart, start)) &&
-    /^[ \t]*,?\s*$/.test(code.slice(end, lineEnd))
-  ) {
-    return { start: lineStart, end: lineEnd, text: '' }
-  }
+  const lines = ownLines(source, code, item)
+  if (lines) return lines
   const after = spacesAfterComma(code, end)
   if (after !== -1) return { start, end: after, text: '' }
   let previous = start - 1

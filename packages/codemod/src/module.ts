@@ -147,6 +147,20 @@ interface HelperScope {
   shadowed: Set<string>
 }
 
+/** The helpers that the module imports with their own name, and the offsets of their specifiers. */
+function importedHelpers(helperImports: readonly HelperImport[]) {
+  const imported = new Set<Kind>()
+  const starts = new Set<number>()
+  for (const specifier of helperImports.flatMap(statement => statement.specifiers)) {
+    const name = specifier.text
+    if (name === 'array' || name === 'hash' || name === 'concat') {
+      imported.add(name)
+      starts.add(specifier.start)
+    }
+  }
+  return { imported, starts }
+}
+
 function helperScope(source: string, script: string): HelperScope {
   const code = codeOnly(script)
   const helperImports = namedImports(source, code).filter(
@@ -154,19 +168,11 @@ function helperScope(source: string, script: string): HelperScope {
   )
   // A helper that the module imports from '@ember/helper' with its own name is the helper. Any
   // other use of the name in the JavaScript can bind it to a different value.
-  const imported = new Set<Kind>()
-  const specifierStarts = new Set<number>()
-  for (const specifier of helperImports.flatMap(statement => statement.specifiers)) {
-    const name = specifier.text
-    if (name === 'array' || name === 'hash' || name === 'concat') {
-      imported.add(name)
-      specifierStarts.add(specifier.start)
-    }
-  }
+  const { imported, starts } = importedHelpers(helperImports)
   const usesInScript = new Map<Helper, number>()
   const shadowed = new Set<string>()
   for (const helper of HELPERS) {
-    const uses = occurrences(code, helper).filter(offset => !specifierStarts.has(offset)).length
+    const uses = occurrences(code, helper).filter(offset => !starts.has(offset)).length
     usesInScript.set(helper, uses)
     if (!imported.has(helper) && uses > 0) shadowed.add(helper)
   }
@@ -265,6 +271,18 @@ function unusedHelpers(scope: HelperScope, tags: TagsRewrite): Set<Helper> {
   )
 }
 
+/** Adds the edits of an import to the rewrite of the module. */
+function addImportEdits(source: string, tags: TagsRewrite, edits: readonly Edit[]): void {
+  for (const edit of edits) {
+    tags.edits.push(edit)
+    tags.changes.push({
+      offset: edit.start,
+      remove: source.slice(edit.start, edit.end),
+      insert: edit.text,
+    })
+  }
+}
+
 /** Removes the imports of the helpers that no use needs. Gives the helpers that went. */
 function removeHelperImports(source: string, scope: HelperScope, tags: TagsRewrite): Helper[] {
   const remove = unusedHelpers(scope, tags)
@@ -272,14 +290,7 @@ function removeHelperImports(source: string, scope: HelperScope, tags: TagsRewri
   for (const statement of scope.helperImports) {
     const importEdits = removeSpecifiers(source, statement, remove)
     if (!importEdits) continue
-    for (const edit of importEdits) {
-      tags.edits.push(edit)
-      tags.changes.push({
-        offset: edit.start,
-        remove: source.slice(edit.start, edit.end),
-        insert: edit.text,
-      })
-    }
+    addImportEdits(source, tags, importEdits)
     for (const { text } of statement.specifiers) {
       if ((text === 'array' || text === 'hash') && remove.has(text)) removed.add(text)
     }

@@ -131,27 +131,11 @@ class TemplateRewrite {
   }
 
   run(): TemplateResult {
-    let ast: ASTv1.Template
-    try {
-      ast = preprocess(this.source, { mode: 'codemod' })
-    } catch (error) {
-      throw new TemplateParseError(error instanceof Error ? error.message : String(error))
-    }
+    const ast = parseTemplate(this.source)
     this.collectBlockParams(ast)
     this.visit(ast, null)
     const roots = nest(this.calls)
-    // Outer calls first: an outer call can change with its inner calls as they are.
-    for (const call of [...this.calls].sort((a, b) => a.start - b.start)) {
-      this.accepted.add(call)
-      const { code, padding } = this.emitAll(roots)
-      if (!this.roundTrips(code, padding)) {
-        this.accepted.delete(call)
-        this.skip(
-          call,
-          'the Veneer compiler does not give back the same text (spaces that a literal cannot keep)',
-        )
-      }
-    }
+    this.acceptCalls(roots)
     const { code, padding } = this.emitAll(roots)
     const rewrittenBy: Record<Kind, number> = { array: 0, hash: 0, concat: 0 }
     for (const call of this.accepted) {
@@ -167,6 +151,22 @@ class TemplateRewrite {
         .sort((a, b) => a.offset - b.offset)
         .map(({ line, column, call, reason }) => ({ line, column, call, reason })),
       references: this.references,
+    }
+  }
+
+  /** Accepts each call that the Veneer compiler gives back as it is in the source. */
+  private acceptCalls(roots: Call[]): void {
+    // Outer calls first: an outer call can change with its inner calls as they are.
+    for (const call of [...this.calls].sort((a, b) => a.start - b.start)) {
+      this.accepted.add(call)
+      const { code, padding } = this.emitAll(roots)
+      if (!this.roundTrips(code, padding)) {
+        this.accepted.delete(call)
+        this.skipAt(
+          call,
+          'the Veneer compiler does not give back the same text (spaces that a literal cannot keep)',
+        )
+      }
     }
   }
 
@@ -246,19 +246,7 @@ class TemplateRewrite {
     if (reason !== undefined) return this.skipAt(range, reason)
     const literal = this.literalPairs(node.hash.pairs)
     if (typeof literal === 'string') return this.skipAt(range, literal)
-    const pathRange = span(node.path)
-    this.calls.push({
-      helper: name,
-      whole,
-      start: range.start,
-      end: range.end,
-      pathStart: pathRange.start,
-      pathEnd: pathRange.end,
-      closeStart: whole ? range.end - (node.strip.close ? 3 : 2) : range.end - 1,
-      params,
-      pairs: literal,
-      children: [],
-    })
+    this.calls.push({ ...callOf(name, node), params, pairs: literal })
   }
 
   /** Why a call of `array` or `hash` stays as it is, or `undefined` when a literal can go. */
@@ -340,6 +328,15 @@ class TemplateRewrite {
     })
   }
 
+  /** The spaces after "concat", between two params and before ")", for `planString`. */
+  private concatSpaces(call: Call, params: readonly Range[]): string[] {
+    return [
+      this.source.slice(call.pathEnd, params[0]!.start),
+      ...params.slice(1).map((param, index) => this.source.slice(params[index]!.end, param.start)),
+      call.whole ? '' : this.source.slice(params.at(-1)!.end, call.closeStart),
+    ]
+  }
+
   /**
    * A `concat` call becomes a template string in each place, a full mustache in the text too:
    * `{{concat "a" b}}` becomes `` {{`a${b}`}} ``.
@@ -351,48 +348,21 @@ class TemplateRewrite {
   ): void {
     const reason = this.concatSkipReason(node, params.length)
     if (reason !== undefined) return this.skipAt(range, reason)
-    const whole = node.type === 'MustacheStatement'
-    const pathRange = span(node.path)
-    const closeStart = whole
-      ? range.end - (node.strip.close ? 3 : 2) - (node.trusting ? 1 : 0)
-      : range.end - 1
-    const texts = this.concatTexts(node.params, params)
-    const last = params.at(-1)!
-    const spaces = [
-      this.source.slice(pathRange.end, params[0]!.start),
-      ...params.slice(1).map((param, index) => this.source.slice(params[index]!.end, param.start)),
-      whole ? '' : this.source.slice(last.end, closeStart),
-    ]
-    const plan = planString(texts, spaces)
+    const call = callOf('concat', node)
+    const plan = planString(this.concatTexts(node.params, params), this.concatSpaces(call, params))
     if (!plan) {
       return this.skipAt(
         range,
         'the Veneer compiler does not give back the same text (spaces that a template string cannot keep)',
       )
     }
-    this.calls.push({
-      helper: 'concat',
-      whole,
-      start: range.start,
-      end: range.end,
-      pathStart: pathRange.start,
-      pathEnd: pathRange.end,
-      closeStart,
-      params,
-      pairs: [],
-      children: [],
-      string: plan,
-    })
+    this.calls.push({ ...call, params, string: plan })
   }
 
   private skipAt(range: Range, reason: string): void {
     const { line, column } = this.position(range.start)
     const call = this.source.slice(range.start, range.end)
     this.skipped.push({ offset: range.start, line, column, call, reason })
-  }
-
-  private skip(call: Call, reason: string): void {
-    this.skipAt(call, reason)
   }
 
   private emitAll(roots: Call[]): { code: string; padding: number[] } {
@@ -474,15 +444,25 @@ class TemplateRewrite {
     let inner = s.slice(call.pathEnd, pairs[0]!.keyStart)
     pairs.forEach((pair, index) => {
       if (index > 0) inner += `,${s.slice(pairs[index - 1]!.value.end, pair.keyStart)}`
-      // "key=value" becomes "key: value". A newline around "=" stays.
-      const gap = s.slice(pair.keyEnd, pair.value.start)
-      const equals = gap.indexOf('=')
-      const after = gap.slice(equals + 1)
-      inner += `${pair.key}${gap.slice(0, equals)}:${after === '' ? ' ' : after}`
+      inner += this.keyText(pair)
       inner += this.emit(pair.value, call.children, padding)
     })
     const tail = s.slice(last.value.end, call.closeStart)
-    if (!call.whole) return `{${inner}${tail === '' ? ' ' : tail}}`
+    if (call.whole) return this.wholeObject(call, inner, tail, padding)
+    return `{${inner}${tail === '' ? ' ' : tail}}`
+  }
+
+  /** "key=value" becomes "key: value". A newline around "=" stays. */
+  private keyText(pair: Pair): string {
+    const gap = this.source.slice(pair.keyEnd, pair.value.start)
+    const equals = gap.indexOf('=')
+    const after = gap.slice(equals + 1)
+    return `${pair.key}${gap.slice(0, equals)}:${after === '' ? ' ' : after}`
+  }
+
+  /** The object of a full mustache. `inner` is the text of its pairs, `tail` the space after. */
+  private wholeObject(call: Call, inner: string, tail: string, padding: number[]): string {
+    const s = this.source
     // `{{hash a=1}}` becomes `{{ { a: 1 } }}`. "{{{" opens a triple-stash, so a space must come
     // after "{{". The compiler gives back `{{ hash a=1 }}`.
     const open = s.slice(call.start, call.pathStart)
@@ -512,6 +492,17 @@ export function planString(
   texts: readonly (string | null)[],
   spaces: readonly string[],
 ): StringPlan | null {
+  const kinds = firstKinds(texts)
+  for (;;) {
+    const layout = layoutSpaces(kinds, spaces)
+    if (layout === null) return null
+    if (layout.retry === null) return { texts: kinds, lead: layout.lead, trail: layout.trail }
+    kinds[layout.retry] = null
+  }
+}
+
+/** The text of each param that can stay text next to the other params, else `null`. */
+function firstKinds(texts: readonly (string | null)[]): (string | null)[] {
   const count = texts.length
   // Two text parts in a row become one text: the second is a value, `${"b"}`.
   const kinds: (string | null)[] = [...texts]
@@ -520,12 +511,7 @@ export function planString(
   }
   // With no "${}", the compiler gives a string, not a concat call.
   if (!kinds.includes(null)) kinds[count - 1] = null
-  for (;;) {
-    const layout = layoutSpaces(kinds, spaces)
-    if (layout === null) return null
-    if (layout.retry === null) return { texts: kinds, lead: layout.lead, trail: layout.trail }
-    kinds[layout.retry] = null
-  }
+  return kinds
 }
 
 /** The spaces in the "${}" of each value, or the param that must become a value. */
@@ -567,6 +553,34 @@ function layoutBetween(state: LayoutState, index: number): Step {
   return 'ok'
 }
 
+/** The spaces before the first param. */
+function layoutFirst({ kinds, spaces, lead }: LayoutState): Step {
+  // The compiler writes one space after "concat".
+  const first = spaces[0]!
+  if (!first.startsWith(' ')) return 'none'
+  lead[0] = first.slice(1)
+  return lead[0] !== '' && kinds[0] !== null ? 0 : 'ok'
+}
+
+/** The spaces between the params. */
+function layoutMiddle(state: LayoutState): Step {
+  for (let index = 1; index < state.kinds.length; index += 1) {
+    const step = layoutBetween(state, index)
+    if (step !== 'ok') return step
+  }
+  return 'ok'
+}
+
+/** The spaces after the last param. */
+function layoutLast({ kinds, spaces, trail }: LayoutState): Step {
+  const last = kinds.length - 1
+  const end = spaces[kinds.length]!
+  if (end === '') return 'ok'
+  if (kinds[last] !== null) return last
+  trail[last] = end
+  return 'ok'
+}
+
 /** The place of the spaces of a call, for these kinds of params. `null` for no place. */
 function layoutSpaces(kinds: readonly (string | null)[], spaces: readonly string[]): Layout | null {
   const count = kinds.length
@@ -577,21 +591,44 @@ function layoutSpaces(kinds: readonly (string | null)[], spaces: readonly string
     trail: new Array<string>(count).fill(''),
     retry: null,
   }
-  // The compiler writes one space after "concat".
-  const first = spaces[0]!
-  if (!first.startsWith(' ')) return null
-  state.lead[0] = first.slice(1)
-  if (state.lead[0] !== '' && kinds[0] !== null) return { ...state, retry: 0 }
-  for (let index = 1; index < count; index += 1) {
-    const step = layoutBetween(state, index)
+  for (const layout of [layoutFirst, layoutMiddle, layoutLast]) {
+    const step = layout(state)
     if (step === 'none') return null
     if (step !== 'ok') return { ...state, retry: step }
   }
-  const end = spaces[count]!
-  if (end === '') return state
-  if (kinds[count - 1] !== null) return { ...state, retry: count - 1 }
-  state.trail[count - 1] = end
   return state
+}
+
+function parseTemplate(source: string): ASTv1.Template {
+  try {
+    return preprocess(source, { mode: 'codemod' })
+  } catch (error) {
+    throw new TemplateParseError(error instanceof Error ? error.message : String(error))
+  }
+}
+
+/** The offset of the ")" or of the "}}" (or "~}}", or "}}}") that closes a call. */
+function closeOf(node: ASTv1.SubExpression | ASTv1.MustacheStatement, end: number): number {
+  if (node.type !== 'MustacheStatement') return end - 1
+  return end - (node.strip.close ? 3 : 2) - (node.trusting ? 1 : 0)
+}
+
+/** The offsets of a call of a helper, with no param and no pair. */
+function callOf(helper: Kind, node: ASTv1.SubExpression | ASTv1.MustacheStatement): Call {
+  const { start, end } = span(node)
+  const path = span(node.path)
+  return {
+    helper,
+    whole: node.type === 'MustacheStatement',
+    start,
+    end,
+    pathStart: path.start,
+    pathEnd: path.end,
+    closeStart: closeOf(node, end),
+    params: [],
+    pairs: [],
+    children: [],
+  }
 }
 
 function span(node: { loc: ASTv1.Node['loc'] }): Range {
@@ -599,6 +636,11 @@ function span(node: { loc: ASTv1.Node['loc'] }): Range {
   const end = node.loc.getEnd().offset
   if (start === null || end === null) throw new TemplateParseError('A node has no location.')
   return { start, end }
+}
+
+function blockChildren(node: ASTv1.BlockStatement): ASTv1.Node[] {
+  const children = [node.path, ...node.params, node.hash, node.program]
+  return node.inverse ? [...children, node.inverse] : children
 }
 
 /** The children of a node of a statement, or `null` for another kind of node. */
@@ -612,13 +654,7 @@ function statementChildren(node: ASTv1.Node): ASTv1.Node[] | null {
     case 'ElementModifierStatement':
       return [node.path, ...node.params, node.hash]
     case 'BlockStatement':
-      return [
-        node.path,
-        ...node.params,
-        node.hash,
-        node.program,
-        ...(node.inverse ? [node.inverse] : []),
-      ]
+      return blockChildren(node)
     default:
       return null
   }
