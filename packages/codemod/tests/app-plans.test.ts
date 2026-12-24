@@ -326,6 +326,14 @@ describe('planAdopt and planEject', () => {
     expect(plans).toEqual(JSON.parse(readFileSync(fixture, 'utf8')))
   })
 
+  it('remove the empty test folders for a root with a "/" at its end', () => {
+    const root = `${build('slash', { files: { 'package.json': EMBER('^7.4.2'), 'vite.config.mjs': VITE, 'app/a.hbs': HBS } })}/`
+    writePlan(planAdopt({ root }))
+    expect(readdirSync(root)).toContain('tests')
+    writePlan(planEject({ root }))
+    expect(readdirSync(root)).not.toContain('tests')
+  })
+
   it('stop with a UsageError for a folder with no package.json or a bad one', () => {
     const none = join(temp, 'none')
     mkdirSync(none)

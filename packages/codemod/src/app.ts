@@ -10,7 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { LiteralError, transformModule, type LiteralKind } from '@veneer-ts/compiler'
 import { applyChanges, type Change } from './changes.js'
 import { unifiedDiff } from './diff.js'
@@ -820,9 +820,10 @@ function restore(build: string, record: WrittenTest | undefined): string {
 
 /** Writes the plan to the app. A file that goes, goes with each folder that it leaves empty. */
 export function writePlan(plan: Plan): void {
+  const root = resolve(plan.root)
   const emptied = new Set<string>()
   for (const change of plan.changes) {
-    const file = join(plan.root, change.path)
+    const file = join(root, change.path)
     if (change.after === null) {
       rmSync(file, { force: true })
       emptied.add(dirname(file))
@@ -831,7 +832,6 @@ export function writePlan(plan: Plan): void {
       writeFileSync(file, change.after)
     }
   }
-  const root = join(plan.root)
   for (const start of emptied) {
     for (
       let folder = start;
