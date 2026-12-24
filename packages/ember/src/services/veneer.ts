@@ -180,7 +180,8 @@ export default class VeneerService extends Service {
     const text = await response.text()
     const state = readState({ getElementById: () => ({ textContent: text }) })
     if (!state) throw new Error(`veneer: the props answer of ${url} is not a state`)
-    if (id !== this.#refreshes) return
+    // A later refresh started, or the app is destroyed: this answer has no use.
+    if (id !== this.#refreshes || this.isDestroying) return
     this.#page.state = state
     setPageState(state)
     this.#taken.clear()

@@ -233,6 +233,39 @@ describe('VeneerService#refresh', () => {
     expect(text()).toEqual(['New', '2'])
   })
 
+  /** A host that keeps each answer until the test gives it. */
+  function heldHost() {
+    const answers: ((response: Response) => void)[] = []
+    fakeHost(() => new Promise<Response>(resolve => answers.push(resolve)))
+    return answers
+  }
+  const titled = (title: string) => json({ ...NEW, props: { ...NEW.props, title } })
+
+  it('uses the last refresh that started, also when an earlier answer comes later', async () => {
+    const answers = heldHost()
+    const { veneer } = await boot()
+    const first = veneer.refresh()
+    const second = veneer.refresh()
+    answers[1]!(titled('second'))
+    await second
+    answers[0]!(titled('first'))
+    await first
+    expect(veneer.props['title']).toBe('second')
+  })
+
+  it('does nothing when the app is destroyed before the answer comes', async () => {
+    const answers = heldHost()
+    const { veneer } = await boot()
+    const refresh = veneer.refresh()
+    instance!.destroy()
+    await renderSettled()
+    instance = undefined
+    answers[0]!(titled('late'))
+    await expect(refresh).resolves.toBeUndefined()
+    // The state of a destroyed app does not go to the next server function call.
+    expect(veneer.props).toEqual(OLD.props)
+  })
+
   it('rejects for a 5xx status or a body that is not a state, and keeps the props', async () => {
     let answer = json({ error: 'no' }, 500)
     fakeHost(() => answer)
