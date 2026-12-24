@@ -93,6 +93,7 @@ export function serverAction<Args, Result>(
     } catch (error) {
       if (id === latest) {
         state.error = toError(error)
+        state.refresh = false
         state.isPending = false
       }
       return undefined
