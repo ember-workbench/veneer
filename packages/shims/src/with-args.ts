@@ -46,6 +46,8 @@ function fail(message: string): never {
 const sameKeys = (keys: readonly string[], last: ReadonlySet<string>): boolean =>
   keys.length === last.size && keys.every(key => last.has(key))
 
+const isNil = (value: unknown): value is null | undefined => value === null || value === undefined
+
 /** Checks the args of one call and gives the component and the object. */
 function readArgs(args: Arguments): { component: unknown; object: unknown } {
   const { positional, named } = args
@@ -53,9 +55,9 @@ function readArgs(args: Arguments): { component: unknown; object: unknown } {
   if (positional.length !== 2) fail('it takes two positional arguments.')
   const component = positional[0]
   const object = positional[1]
-  if (component === null || component === undefined) return { component, object }
+  if (isNil(component)) return { component, object }
   checkComponent(component)
-  if (object !== null && object !== undefined && typeof object !== 'object') {
+  if (!isNil(object) && typeof object !== 'object') {
     fail(`the args must be an object, not ${typeof object}.`)
   }
   return { component, object }
@@ -105,7 +107,7 @@ class WithArgsManager {
    */
   getValue(bucket: Bucket): CurriedValue<CurriedComponent> | null {
     const { component, object } = readArgs(bucket.args)
-    if (component === null || component === undefined) {
+    if (isNil(component)) {
       bucket.component = undefined
       bucket.value = null
       return null
@@ -114,6 +116,15 @@ class WithArgsManager {
     if (bucket.value && component === bucket.component && sameKeys(keys, bucket.keys)) {
       return bucket.value
     }
+    return this.curryKeys(bucket, component, keys)
+  }
+
+  /** Makes a new curried component and keeps it in the bucket. */
+  private curryKeys(
+    bucket: Bucket,
+    component: object,
+    keys: readonly string[],
+  ): CurriedValue<CurriedComponent> {
     // The named args of the curried component. At the invocation, Glimmer keeps the args of the
     // invocation and adds only the other names: `args.named.merge(...)` in VM_PREPARE_ARGS_OP and
     // `NamedArgumentsImpl.merge` in node_modules/ember-source/dist/dev/packages/shared-chunks/
