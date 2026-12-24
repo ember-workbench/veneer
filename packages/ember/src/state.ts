@@ -73,6 +73,16 @@ function parseJson(text: string): unknown {
   }
 }
 
+function stateOf(value: Record<string, unknown>): VeneerState | undefined {
+  const { url, props, csrf, csrfField, form } = value
+  if (typeof url !== 'string' || !isRecord(props)) return undefined
+  const state: VeneerState = { url, props }
+  if (typeof csrf === 'string') state.csrf = csrf
+  if (typeof csrfField === 'string') state.csrfField = csrfField
+  if (isFormState(form)) state.form = form
+  return state
+}
+
 /**
  * Reads the state script of a page that the sidecar rendered. Returns undefined when the page
  * has no state script, or when its text is not a state: the app then runs without Veneer. A
@@ -83,13 +93,7 @@ export function readState(source: StateSource): VeneerState | undefined {
   const text = source.getElementById(STATE_ID)?.textContent
   if (!text) return undefined
   const value = parseJson(text)
-  if (!isRecord(value) || typeof value['url'] !== 'string' || !isRecord(value['props']))
-    return undefined
-  const state: VeneerState = { url: value['url'], props: value['props'] }
-  if (typeof value['csrf'] === 'string') state.csrf = value['csrf']
-  if (typeof value['csrfField'] === 'string') state.csrfField = value['csrfField']
-  if (isFormState(value['form'])) state.form = value['form']
-  return state
+  return isRecord(value) ? stateOf(value) : undefined
 }
 
 // The state of the last refresh. The state script of the page stays as the host wrote it.

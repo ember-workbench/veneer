@@ -36,6 +36,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const child = (element: Element, selector: string): Element | undefined =>
   [...element.children].find(node => node.matches(selector))
 
+/** The props of an island. It throws when the text of the script is not a JSON object. */
+function readProps(script: Element, name: string): Record<string, unknown> {
+  let props: unknown
+  try {
+    props = JSON.parse(script.textContent ?? '')
+  } catch {
+    props = undefined
+  }
+  if (!isRecord(props))
+    throw new Error(`bootIslands: the props of the island "${name}" are not a JSON object`)
+  return props
+}
+
 /** Reads one island of the page: its component, its props and its root. */
 function read(element: Element, islands: Record<string, object>): Found {
   const name = element.getAttribute(ISLAND_ATTRIBUTE) ?? ''
@@ -45,15 +58,7 @@ function read(element: Element, islands: Record<string, object>): Found {
   const into = child(element, '[data-veneer-root]')
   if (!script || !into)
     throw new Error(`bootIslands: the island "${name}" has no props script or no root`)
-  let props: unknown
-  try {
-    props = JSON.parse(script.textContent ?? '')
-  } catch {
-    props = undefined
-  }
-  if (!isRecord(props))
-    throw new Error(`bootIslands: the props of the island "${name}" are not a JSON object`)
-  return { name, component, into, props }
+  return { name, component, into, props: readProps(script, name) }
 }
 
 /**

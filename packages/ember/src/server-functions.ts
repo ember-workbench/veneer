@@ -63,6 +63,12 @@ export class ServerFunctionError extends Error {
   }
 }
 
+/** The error itself, or an error of kind `failed` with the error as its `cause`. */
+export const toServerFunctionError = (error: unknown): ServerFunctionError =>
+  error instanceof ServerFunctionError
+    ? error
+    : new ServerFunctionError('failed', 0, {}, { cause: error })
+
 /** An async function that calls one server function of the host. */
 export interface ServerFunction<Args, Result> {
   (args: Args): Promise<Result>
