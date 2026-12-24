@@ -23,10 +23,10 @@ const KEYWORDS_BEFORE_A_VALUE = new Set([
 /**
  * Gives the source with a space in place of each character of a comment, a string, the text of a
  * template literal (the code in `${}` stays) and a regular expression. The newlines stay, so each
- * offset is the same as in the source.
+ * offset is the same as in the source. With `keepQuotes`, the quotes of a string stay too.
  */
-export function codeOnly(source: string): string {
-  return new CodeReader(source).read()
+export function codeOnly(source: string, keepQuotes = false): string {
+  return new CodeReader(source, keepQuotes).read()
 }
 
 class CodeReader {
@@ -40,9 +40,11 @@ class CodeReader {
   private inWord = false
   private at = 0
   private readonly source: string
+  private readonly keepQuotes: boolean
 
-  constructor(source: string) {
+  constructor(source: string, keepQuotes: boolean) {
     this.source = source
+    this.keepQuotes = keepQuotes
     this.out = source.split('')
   }
 
@@ -104,7 +106,11 @@ class CodeReader {
     while (i < s.length && s[i] !== quote && s[i] !== '\n') {
       i += s[i] === '\\' ? 2 : 1
     }
-    this.blank(this.at, i + 1)
+    if (this.keepQuotes) {
+      this.blank(this.at + 1, i)
+    } else {
+      this.blank(this.at, i + 1)
+    }
     this.at = i + 1
     this.previous = 'a'
     this.endWord()

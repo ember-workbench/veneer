@@ -324,3 +324,38 @@ describe('the concat import rule', () => {
     expect(origin(generated.indexOf('(concat'))).toEqual([0, source.indexOf('`')])
   })
 })
+
+// The import and the declarations of a module, and not the text of a comment or a string.
+describe('the import rules and the comments of the module', () => {
+  const TEMPLATE = 'export default <template>{{foo `a ${@b}` {c: 1}}}</template>;\n'
+  const importOf = (head: string) => {
+    const { code } = transformModule(head + TEMPLATE, 'x.gjs')
+    return code.includes("import { concat } from '@ember/helper';")
+  }
+
+  it('adds the import when only a comment has it', () => {
+    expect(importOf("// import { concat } from '@ember/helper'\n")).toBe(true)
+    expect(importOf("/* import { concat } from '@ember/helper' */\n")).toBe(true)
+  })
+
+  it('reads an import with comments in it', () => {
+    const lines =
+      "import {\n  hash, // it's the hash\n  concat, /* a; b */\n} from '@ember/helper';\n"
+    expect(importOf(lines)).toBe(false)
+    expect(importOf("import { hash, /* and */ concat } from /* x */ '@ember/helper';\n")).toBe(
+      false,
+    )
+  })
+
+  it('does not stop for a name in a comment or in a string', () => {
+    expect(importOf("// import { hash } from 'rsvp'\n")).toBe(true)
+    expect(importOf('/*\nconst hash = 1\n*/\n')).toBe(true)
+    expect(importOf('const text = `\nconst hash = 1\n`;\n')).toBe(true)
+  })
+
+  it('stops for a local name after an import with no names, and after a type import', () => {
+    for (const head of ["import 'side'\n", "import type { A } from 'a';\n"])
+      expect(() => importOf(`${head}import hash from 'x'\n`)).toThrow('The local name "hash" hides')
+    expect(importOf("import type { hash } from 'x';\n")).toBe(true)
+  })
+})
