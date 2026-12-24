@@ -1,5 +1,7 @@
 """`veneer_django.render()` with a RequestFactory request and the fake sidecar of conftest.py."""
 
+import datetime
+import json
 import logging
 import types
 
@@ -127,6 +129,12 @@ def test_the_headers_of_the_body_of_a_redirect_do_not_go_into_the_response(venee
     response = veneer_django.render(rf.get("/posts/old"))
     assert response["X-Reason"] == "moved"
     assert not response.has_header("Content-Length")
+
+
+def test_the_props_answer_encodes_a_date(veneer, sidecar, rf):
+    request = rf.get("/", headers={"accept": "application/vnd.veneer.props+json"})
+    response = veneer_django.render(request, {"day": datetime.date(2026, 12, 24)})
+    assert json.loads(response.content)["props"] == {"day": "2026-12-24"}
 
 
 def test_only_the_forward_headers_go_to_the_sidecar(veneer, sidecar, rf):
