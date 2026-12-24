@@ -361,7 +361,10 @@ def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, l
 
 
 def _is_index(key: str) -> bool:
-    return key.isascii() and key.isdigit() and str(int(key)) == key and int(key) < 2**32 - 1
+    # An index has 10 digits or fewer. int() raises for a text of more than 4300 digits.
+    if len(key) > 10 or not (key.isascii() and key.isdigit()):
+        return False
+    return str(int(key)) == key and int(key) < 2**32 - 1
 
 
 def _js_order(fields: dict[str, list[str]]) -> dict[str, list[str]]:

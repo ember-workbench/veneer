@@ -29,6 +29,7 @@ import veneer.wsgi
 from veneer.functions import Functions, SchemaError
 from veneer.functions.wire import (
     camel_to_kebab,
+    check_args,
     js_number,
     kebab_to_camel,
     kebab_to_snake,
@@ -332,3 +333,15 @@ async def test_an_exception_after_the_schema_check_gives_500_on_asgi(path, body,
             response = await client.post(path, content=body, headers=headers)
     assert (response.status_code, response.content) == (500, FAILED)
     assert "RuntimeError: secret: the password is hunter2" in caplog.text
+
+
+NO_ARGS = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+
+
+def test_an_unknown_key_of_many_digits_gets_a_422():
+    # int() of Python refuses a text of more than 4300 digits.
+    args = {"1" * 5000: 1, "10": 1, "9": 1, "x": 1, "4294967295": 1}
+    value, fields = check_args(NO_ARGS, args)
+    assert value is None
+    # The array index keys of JavaScript come first: 4294967295 is not an index.
+    assert list(fields) == ["9", "10", "1" * 5000, "x", "4294967295"]
