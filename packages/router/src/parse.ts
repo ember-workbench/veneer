@@ -15,13 +15,9 @@ import {
   type RouteWarning,
   type SourceLocation,
 } from './route-map.js'
+import { mapCalls, type CallExpression, type Of, type Statement } from './router-calls.js'
 
-// The Babel node types come from the types that @babel/parser exports.
-type Statement = File['program']['body'][number]
-type Of<T, K extends string> = Extract<T, { type: K }>
-type CallExpression = Of<Expression, 'CallExpression'>
 type Argument = CallExpression['arguments'][number]
-type Callee = CallExpression['callee']
 type FunctionExpression = Of<Expression, 'FunctionExpression'>
 type ObjectExpression = Of<Expression, 'ObjectExpression'>
 type ObjectProperty = Of<ObjectExpression['properties'][number], 'ObjectProperty'>
@@ -62,9 +58,6 @@ export class RouterSyntaxError extends Error {
     this.name = 'RouterSyntaxError'
   }
 }
-
-/** The modules that export the Ember router class. */
-const ROUTER_MODULES = new Set(['@ember/routing/router', '@embroider/router'])
 
 const where = (node: Located): SourceLocation => ({
   line: node.loc?.start.line ?? 1,
@@ -110,106 +103,6 @@ function parseFile(source: string, filename: string | undefined): File {
   }
 }
 
-/** The local names of the Ember router class that the file imports. */
-function routerBases(program: Statement[]): Set<string> {
-  const bases = new Set<string>()
-  for (const statement of program) {
-    if (statement.type !== 'ImportDeclaration' || !ROUTER_MODULES.has(statement.source.value)) {
-      continue
-    }
-    for (const specifier of statement.specifiers) {
-      const isDefault =
-        specifier.type === 'ImportDefaultSpecifier' ||
-        (specifier.type === 'ImportSpecifier' &&
-          specifier.imported.type === 'Identifier' &&
-          specifier.imported.name === 'default')
-      if (isDefault) bases.add(specifier.local.name)
-    }
-  }
-  return bases
-}
-
-/** `Base.extend(...)`, with `Base` the Ember router class. */
-const isExtendCall = (
-  init: Expression,
-  extendsBase: (node: Callee | null | undefined) => boolean,
-) =>
-  init.type === 'CallExpression' &&
-  init.callee.type === 'MemberExpression' &&
-  extendsBase(init.callee.object) &&
-  init.callee.property.type === 'Identifier' &&
-  init.callee.property.name === 'extend'
-
-/** The name that a top-level statement declares, and whether it is a router. */
-function declared(
-  statement: Statement,
-  extendsBase: (node: Callee | null | undefined) => boolean,
-): { name: string; router: boolean; isClass: boolean }[] {
-  const declaration =
-    statement.type === 'ExportDefaultDeclaration' || statement.type === 'ExportNamedDeclaration'
-      ? statement.declaration
-      : statement
-  if (!declaration) return []
-  if (declaration.type === 'ClassDeclaration') {
-    if (!declaration.id) return []
-    return [
-      { name: declaration.id.name, router: extendsBase(declaration.superClass), isClass: true },
-    ]
-  }
-  if (declaration.type !== 'VariableDeclaration') return []
-  return declaration.declarations.flatMap(({ id, init }) =>
-    id.type !== 'Identifier' || !init
-      ? []
-      : [{ name: id.name, router: isRouterValue(init, extendsBase), isClass: false }],
-  )
-}
-
-const isRouterValue = (
-  init: Expression,
-  extendsBase: (node: Callee | null | undefined) => boolean,
-): boolean =>
-  (init.type === 'ClassExpression' && extendsBase(init.superClass)) ||
-  isExtendCall(init, extendsBase)
-
-/**
- * The names of the router classes in the file: each class that extends the Ember router, or that
- * extends a router class above it.
- */
-function routerNames(program: Statement[]): Set<string> {
-  const bases = routerBases(program)
-  const extendsBase = (node: Callee | null | undefined): boolean =>
-    node?.type === 'Identifier' && (bases.has(node.name) || routers.has(node.name))
-  const routers = new Set<string>()
-  const classes = new Set<string>()
-  for (const statement of program) {
-    for (const item of declared(statement, extendsBase)) {
-      if (item.isClass) classes.add(item.name)
-      if (item.router) routers.add(item.name)
-    }
-  }
-  // A base class from a module that veneer-routes does not know: each class can be the router.
-  return routers.size > 0 ? routers : classes
-}
-
-/** True for a call `<router>.map(...)`, with `<router>` a name in `routers`. */
-function isMapCall(call: CallExpression, routers: Set<string>): boolean {
-  if (call.callee.type !== 'MemberExpression') return false
-  const { object, property, computed } = call.callee
-  if (computed || property.type !== 'Identifier' || property.name !== 'map') return false
-  return object.type === 'Identifier' && routers.has(object.name)
-}
-
-/** The `Router.map(...)` calls at the top of the file, in order. */
-function mapCalls(program: Statement[], routers: Set<string>): CallExpression[] {
-  const calls: CallExpression[] = []
-  for (const statement of program) {
-    if (statement.type !== 'ExpressionStatement') continue
-    const call = statement.expression
-    if (call.type === 'CallExpression' && isMapCall(call, routers)) calls.push(call)
-  }
-  return calls
-}
-
 /** The `this.<method>(...)` call of a statement, if it is one. */
 function thisCall(statement: Statement): { method: string; call: CallExpression } | undefined {
   if (statement.type !== 'ExpressionStatement') return undefined
@@ -234,30 +127,50 @@ class Reader {
     for (const statement of callback.body.body) {
       if (statement.type === 'EmptyStatement') continue
       const found = thisCall(statement)
-      if (found?.method === 'route') {
-        this.route(dsl, found.call)
-      } else if (found?.method === 'mount') {
-        const engine = found.call.arguments[0]
-        const name = engine ? stringOf(engine) : undefined
-        this.warn(
-          statement,
-          `this.mount() mounts the engine '${name ?? '?'}'. veneer-routes does not read engines: its routes are not in the types.`,
-        )
-      } else {
-        this.warn(
-          statement,
-          `veneer-routes reads only this.route() calls in a map callback. It skips this ${statement.type}.`,
-        )
-      }
+      if (found?.method === 'route') this.route(dsl, found.call)
+      else this.skipStatement(statement, found?.method === 'mount' ? found.call : undefined)
     }
+  }
+
+  /** Warns for a statement that is not `this.route()`. `mount` is its `this.mount()` call. */
+  private skipStatement(statement: Statement, mount: CallExpression | undefined): void {
+    if (!mount) {
+      this.warn(
+        statement,
+        `veneer-routes reads only this.route() calls in a map callback. It skips this ${statement.type}.`,
+      )
+      return
+    }
+    const engine = mount.arguments[0]
+    const name = engine ? stringOf(engine) : undefined
+    this.warn(
+      statement,
+      `this.mount() mounts the engine '${name ?? '?'}'. veneer-routes does not read engines: its routes are not in the types.`,
+    )
   }
 
   /** `this.route(name, options?, callback?)`, as `DSLImpl#route` reads its arguments. */
   route(dsl: RouteDsl, call: CallExpression): void {
     const args = call.arguments.map(unwrap)
+    const name = this.routeName(call, args)
+    if (name === undefined || !this.nameIsValid(call, name)) return
+
+    const { options, callback } = this.routeArgs(name, args)
+    if (!options) return
+    const path = options.path ?? `/${name}`
+    // A route with a callback, and each route with substates, also has an error route: its path
+    // has the name.
+    const hasError = callback !== undefined || dsl.enableLoadingSubstates
+    if (!this.pathsAreValid(call, name, hasError ? [path, `/${name}_error`] : [path])) return
+
+    dsl.route(name, options, callback && this.childRoutes(name, callback), { loc: where(call) })
+  }
+
+  /** The name in the arguments of `this.route()`, or undefined when the route must be skipped. */
+  private routeName(call: CallExpression, args: Value[]): string | undefined {
     if (args.some(arg => arg.type === 'SpreadElement')) {
       this.warn(call, 'A spread argument is not supported. veneer-routes skips this route.')
-      return
+      return undefined
     }
     const [first] = args
     if (!first || args.length > 3) {
@@ -265,46 +178,35 @@ class Reader {
         call,
         'this.route() takes a name, then options or a callback, or both. veneer-routes skips this route.',
       )
-      return
+      return undefined
     }
     const name = stringOf(first)
     if (name === undefined) {
       this.warn(call, 'The route name is not a string literal. veneer-routes skips this route.')
-      return
     }
-    if (!this.nameIsValid(call, name)) return
+    return name
+  }
 
-    const { options, callback } = this.routeArgs(name, args)
-    if (!options) return
-    // A route with a callback, and each route with substates, also has an error route: its path
-    // has the name.
-    const hasError = callback !== undefined || dsl.enableLoadingSubstates
-    const paths = [options.path ?? `/${name}`, ...(hasError ? [`/${name}_error`] : [])]
+  private pathsAreValid(call: CallExpression, name: string, paths: string[]): boolean {
     const bad = paths.find(path => !isReadablePath(path))
-    if (bad !== undefined) {
-      this.warn(
-        call,
-        `The path '${bad}' of route '${name}' has a bad percent escape. Ember cannot read it. veneer-routes skips this route.`,
-      )
-      return
-    }
+    if (bad === undefined) return true
+    this.warn(
+      call,
+      `The path '${bad}' of route '${name}' has a bad percent escape. Ember cannot read it. veneer-routes skips this route.`,
+    )
+    return false
+  }
 
-    if (!callback) {
-      dsl.route(name, options, undefined, { loc: where(call) })
-      return
-    }
-    if (callback.type === 'FunctionExpression') {
-      const body = callback
-      dsl.route(name, options, child => this.body(child, body), { loc: where(call) })
-      return
-    }
+  /** The function that reads the routes in the callback of a route. */
+  private childRoutes(name: string, callback: Value): (child: RouteDsl) => void {
+    if (callback.type === 'FunctionExpression') return child => this.body(child, callback)
     // Ember calls each function (`isCallback`), so the route has its index, loading and error
     // routes. Its own routes are not known.
     this.warn(
       callback,
       `The callback of route '${name}' is not a function expression. Ember gives the DSL to the callback as \`this\`, which an arrow function does not get. veneer-routes does not read its routes.`,
     )
-    dsl.route(name, options, () => {}, { loc: where(call) })
+    return () => {}
   }
 
   /** The two rules that dsl.js asserts for a route name. */
@@ -362,32 +264,29 @@ class Reader {
     property: ObjectExpression['properties'][number],
     options: RouteOptions,
   ): boolean {
-    if (property.type === 'SpreadElement') {
-      this.warn(
-        property,
-        `A spread in the options of route '${name}' is not supported. veneer-routes skips this route.`,
-      )
+    if (property.type === 'SpreadElement' || property.computed) {
+      const problem =
+        property.type === 'SpreadElement'
+          ? `A spread in the options of route '${name}' is not supported.`
+          : `The options of route '${name}' have a computed key.`
+      this.warn(property, `${problem} veneer-routes skips this route.`)
       return false
     }
-    if (property.computed) {
-      this.warn(
-        property,
-        `The options of route '${name}' have a computed key. veneer-routes skips this route.`,
-      )
-      return false
-    }
-    const key = property.key.type === 'Identifier' ? property.key.name : stringOf(property.key)
     const value = property.type === 'ObjectProperty' ? unwrap(property.value) : undefined
-    if (key === 'path') return this.readPath(name, { property, value }, options)
-    if (key === 'resetNamespace') return this.readReset(name, { property, value }, options)
+    return this.readKey(name, { property, value, key: keyOf(property) }, options)
+  }
+
+  private readKey(name: string, option: OptionEntry, options: RouteOptions): boolean {
+    const { property, key } = option
+    if (key === 'path') return this.readPath(name, option, options)
+    if (key === 'resetNamespace') return this.readReset(name, option, options)
     if (key !== 'overrideNameAssertion') {
       this.warn(property, `Ember does not use the option '${key ?? '?'}' of route '${name}'.`)
     }
     return true
   }
 
-  private readPath(name: string, option: OptionEntry, options: RouteOptions): boolean {
-    const { property, value } = option
+  private readPath(name: string, { property, value }: OptionEntry, options: RouteOptions): boolean {
     const path = value ? stringOf(value) : undefined
     if (path === undefined) {
       this.warn(
@@ -400,8 +299,11 @@ class Reader {
     return true
   }
 
-  private readReset(name: string, option: OptionEntry, options: RouteOptions): boolean {
-    const { property, value } = option
+  private readReset(
+    name: string,
+    { property, value }: OptionEntry,
+    options: RouteOptions,
+  ): boolean {
     if (value?.type !== 'BooleanLiteral') {
       this.warn(
         value ?? property,
@@ -414,11 +316,15 @@ class Reader {
   }
 }
 
-/** One property of the options object, with its value when it has one. */
+/** One property of the options object, with its key and its value when it has one. */
 interface OptionEntry {
   property: Located
+  key: string | undefined
   value: Value | undefined
 }
+
+const keyOf = ({ key }: Pick<ObjectProperty, 'key'>): string | undefined =>
+  key.type === 'Identifier' ? key.name : stringOf(key)
 
 const isFunction = (node: Value): boolean =>
   node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression'
@@ -432,7 +338,7 @@ export function parseRouter(source: string, options: ParseOptions = {}): RouterM
   const file = parseFile(source, options.filename)
   const program = file.program.body
   const reader = new Reader()
-  const calls = mapCalls(program, routerNames(program))
+  const calls = mapCalls(program)
   if (calls.length === 0) {
     reader.warnings.push({
       message: 'The file has no Router.map(function () { ... }) call.',
