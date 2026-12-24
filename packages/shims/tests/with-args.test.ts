@@ -221,6 +221,41 @@ describe('withArgs with invokeHelper', () => {
     expect(() => getValue(cache)).toThrow(message)
   })
 
+  it('gives null for an undefined component, and keeps no component from before', async () => {
+    const state = trackedObject<{ component: object | undefined }>({ component: undefined })
+    const args = { label: 'a' }
+    const cache = invokeHelper(await context(), withArgs, () => ({
+      positional: [state.component, args],
+    }))
+    expect(getValue(cache)).toBeNull()
+    state.component = Badge
+    const first = getValue(cache)
+    expect(first).toBeTypeOf('object')
+    state.component = undefined
+    expect(getValue(cache)).toBeNull()
+    state.component = Badge
+    expect(getValue(cache)).not.toBe(first)
+  })
+
+  it('makes a new curried component for a different component with the same keys', async () => {
+    const state = trackedObject<{ component: object }>({ component: Badge })
+    const args = { label: 'a' }
+    const cache = invokeHelper(await context(), withArgs, () => ({
+      positional: [state.component, args],
+    }))
+    const first = getValue(cache)
+    state.component = Greeting
+    expect(getValue(cache)).not.toBe(first)
+  })
+
+  it('takes an undefined object as no args', async () => {
+    const cache = invokeHelper(await context(), withArgs, () => ({
+      positional: [Badge, undefined],
+    }))
+    expect(getValue(cache)).toBeTypeOf('object')
+    expect(getValue(cache)).not.toBeNull()
+  })
+
   it('keeps the curried component while the component and the keys stay the same', async () => {
     const state = trackedObject<{ args: object }>({ args: { label: 'a' } })
     const cache = invokeHelper(await context(), withArgs, () => ({
