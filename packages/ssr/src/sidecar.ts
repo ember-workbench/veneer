@@ -250,7 +250,9 @@ async function readJsonBody(request: IncomingMessage, limit: number): Promise<Js
   } catch (error) {
     if (error instanceof BodyTooLarge)
       return { ok: false, status: 413, error: 'the body is too large' }
-    throw error
+    // The client disconnected. No client gets the answer, but a rejection of the handler is an
+    // unhandled rejection in `createServer`, and that stops the process.
+    return { ok: false, status: 400, error: 'the body stopped before its end' }
   }
   try {
     return { ok: true, json: JSON.parse(text) }

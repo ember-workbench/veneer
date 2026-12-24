@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { connect, type AddressInfo } from 'node:net'
 import { createServer, type Server } from 'node:http'
 import {
   createSidecar,
@@ -183,5 +183,21 @@ describe('createSidecarHandler', () => {
     expect(response.status).toBe(200)
     expect((await response.json()).body).toBe('<p>/b</p>')
     expect(await (await fetch(`${base}/health`)).text()).toBe('ok')
+  })
+
+  // The listener of `createServer` drops the promise of the handler, so a rejection is an
+  // unhandled rejection: it stops the Node process, and each request of the sidecar with it.
+  it('does not reject when the client disconnects before the end of the body', async () => {
+    const handler = createSidecarHandler({ render: echo })
+    let handled: Promise<void> | undefined
+    server = createServer((request, response) => {
+      handled = handler(request, response)
+    })
+    await new Promise<void>(done => server!.listen(0, '127.0.0.1', done))
+    const socket = connect((server.address() as AddressInfo).port, '127.0.0.1')
+    socket.write('POST /render HTTP/1.1\r\nhost: sidecar\r\ncontent-length: 100\r\n\r\n{"url"')
+    await vi.waitFor(() => expect(handled).toBeDefined())
+    socket.destroy()
+    await expect(handled).resolves.toBeUndefined()
   })
 })
