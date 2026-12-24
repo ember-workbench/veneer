@@ -123,6 +123,17 @@ def test_a_page_sends_the_form_to_the_sidecar_puts_it_in_the_state_and_deletes_t
     assert response["set-cookie"] == FORM_COOKIE_DELETE
 
 
+def test_a_set_cookie_header_of_the_sidecar_stays(client, veneer, sidecar):
+    sidecar.answer_result(headers={"set-cookie": "theme=dark; Path=/"})
+    client.cookies["veneer-form"] = COOKIE.partition("=")[2]
+    response = client.get("/posts/1", HTTP_HOST="app.test")
+    assert response["set-cookie"] == "theme=dark; Path=/"
+    # Django sends one Set-Cookie header for each of `response.cookies`.
+    deleted = response.cookies["veneer-form"]
+    assert (deleted.value, deleted["max-age"], deleted["path"]) == ("", "0", "/")
+    assert deleted["httponly"] and deleted["samesite"] == "Lax"
+
+
 def test_a_page_with_no_cookie_sends_no_form_and_deletes_nothing(client, veneer, sidecar):
     sidecar.answer_result()
     response = client.get("/posts/1", HTTP_HOST="app.test")

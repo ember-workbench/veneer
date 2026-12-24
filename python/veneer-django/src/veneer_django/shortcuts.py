@@ -136,9 +136,16 @@ def _copy_headers(response: HttpResponse, headers: Mapping[str, str]) -> None:
 
 
 def _delete_form_cookie(response: HttpResponse, cookie: str | None, secure: bool) -> HttpResponse:
-    # A raw Set-Cookie header: `delete_cookie()` adds `expires` and changes the order.
-    if has_form_cookie(cookie, secure=secure):
-        response["Set-Cookie"] = form_cookie_delete(secure=secure)
+    if not has_form_cookie(cookie, secure=secure):
+        return response
+    delete = form_cookie_delete(secure=secure)
+    if response.has_header("Set-Cookie"):
+        # The render result has a Set-Cookie header, and a Django response holds one value for
+        # each header. Django sends the cookies of `response.cookies` in headers of their own.
+        response.cookies.load(delete)
+    else:
+        # A raw Set-Cookie header: `delete_cookie()` adds `expires` and changes the order.
+        response["Set-Cookie"] = delete
     return response
 
 
