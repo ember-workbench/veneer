@@ -105,6 +105,8 @@ const ID_CHAR = /[^\s!"#%&'()*+,./;<=>@[\\\]^`{|}~]/
 const VALUE_END = /[\s,[\]{}()"'=|~:`]/
 // A character that ends a path, a number or a keyword in a mustache or a sub-expression.
 const WORD_END = /[\s()[\]{}"'=|~`]/
+// The first character of a part of a sub-expression that is not a name, a number or a keyword.
+const NOT_A_NAME = /[()[{`"']/
 // After ".", "/" or "@", a "[" starts an escaped path segment (`this.[foo bar]`), not an array.
 const isSegmentPrefix = (char: string | undefined) => char === '.' || char === '/' || char === '@'
 // The first character of a block (`#`, `^`, `/`), a partial (`>`), an unescaped mustache (`&`) or
@@ -159,6 +161,27 @@ interface Pair {
   keyStart: number
   keyEnd: number
   colon: number
+}
+
+/** The items of an array or an object while the scanner reads it. */
+interface Items {
+  /** The edit of the opening bracket. */
+  readonly open: Edit
+  /** The cursor. */
+  at: number
+  count: number
+  /** The offset of the comma before the cursor, or -1. */
+  comma: number
+  /** The end of the last item: the separator before the next item starts here. */
+  previousEnd: number
+  /** The end of the last item or comma: the spaces before the closing bracket start here. */
+  last: number
+}
+
+/** The pairs of an object, with the keys that it has. */
+interface Pairs extends Items {
+  readonly keys: Set<string>
+  previousKey: string
 }
 
 /** The text parts of a template string, in the order of the source. */
@@ -378,44 +401,40 @@ export class Scanner {
 
   /** Reads the body of a mustache and gives the offset after the mustache. */
   private body(mustache: Mustache, end: number): number {
-    const { open, start, triple } = mustache
-    const s = this.source
-    let at = start
-    let parts = 0
-    let sole: Call | undefined
-    // The "#" of a private name that is the first part of the mustache, or -1.
-    let head = -1
     const key = this.bodyHash(mustache, end)
+    let at = this.skipSpace(mustache.start, end)
+    let parts = 0
+    // The part before `at`. Its head is the "#" of a private name that is the first part, or -1.
+    let part = plain(at)
     while (at < end) {
-      const close = this.closeAt(at, triple)
+      const close = this.closeAt(at, mustache.triple)
       if (close > 0) {
+        this.bodyEnd(mustache, key, at + close)
         // A literal that is the whole mustache is the helper call itself: `{{array 1 2}}`.
         if (parts === 1) {
-          unwrap(sole)
-        }
-        if (key !== -1) {
-          this.leave('hash', open, at + close)
+          unwrap(part.call)
         }
         return at + close
       }
-      if (isSpace(s[at])) {
-        at += 1
-        continue
+      // A private name with arguments after it is the name of a helper or a component.
+      if (part.head !== -1) {
+        this.fail(part.head, CALLEE)
       }
       parts += 1
-      // A private name with arguments after it is the name of a helper or a component.
-      if (head !== -1) {
-        this.fail(head, CALLEE)
-      }
-      const part = this.bodyPart(at, end, parts === 1)
-      sole = part.call
-      head = part.head
-      at = part.end
+      part = this.bodyPart(at, end, parts === 1)
+      at = this.skipSpace(part.end, end)
     }
     if (key !== -1) {
       this.depth -= 1
     }
     return end
+  }
+
+  /** Ends the hash literal of a mustache, when `key` is not -1. */
+  private bodyEnd({ open }: Mustache, key: number, end: number): void {
+    if (key !== -1) {
+      this.leave('hash', open, end)
+    }
   }
 
   /**
@@ -438,18 +457,25 @@ export class Scanner {
       return plain(this.bodyString(at, end))
     }
     if (char === '[' && isSegmentPrefix(s[at - 1])) {
-      const after = this.segmentEnd(at, end)
-      return plain(after === -1 ? at + 1 : after)
+      return plain(this.bodySegment(at, end))
     }
     if (isLiteralStart(char)) {
       return { ...this.literal(char, at, end), head: -1 }
     }
-    if (char === '(') {
-      return plain(this.subExpression(at, end))
-    }
+    return char === '(' ? plain(this.subExpression(at, end)) : this.bodyWord(at, end, first)
+  }
+
+  /** Reads the path, the number or the keyword at `at` in a mustache. */
+  private bodyWord(at: number, end: number, first: boolean): Part {
     const after = this.word(at, end)
     const name = this.privatePath(at, after)
     return { end: after, call: undefined, head: first ? name : -1 }
+  }
+
+  /** The end of the path segment in brackets at `at` in a mustache, or `at + 1` with no "]". */
+  private bodySegment(at: number, end: number): number {
+    const after = this.segmentEnd(at, end)
+    return after === -1 ? at + 1 : after
   }
 
   /** The end of the string at `at` in a mustache. A string with no end is an error for Glimmer. */
@@ -722,9 +748,33 @@ export class Scanner {
     return at
   }
 
-  /** Changes the closing "]" or "}" at `at` to ")". The spaces before it go, with no newline. */
-  private close(kind: LiteralKind, open: Edit, spaces: { last: number; at: number }): Literal {
-    const { last, at } = spaces
+  /** Starts the array or the object at `start`: its bracket becomes `(array` or `(hash`. */
+  private open(kind: 'array' | 'hash', start: number): Items {
+    this.need(kind)
+    this.enter(kind, start)
+    const open = this.edit(start, start + 1, `(${kind}`)
+    const at = start + 1
+    return { open, at, count: 0, comma: -1, previousEnd: at, last: at }
+  }
+
+  /** Reads the comma at the cursor of `items`. */
+  private skipComma(items: Items): void {
+    items.comma = this.comma(items.at, items.count, items.comma)
+    items.at += 1
+    items.last = items.at
+  }
+
+  /** Moves the cursor of `items` after an item that ends at `end`. */
+  private itemEnds(items: Items, end: number): void {
+    items.at = end
+    items.count += 1
+    items.comma = -1
+    items.previousEnd = end
+    items.last = end
+  }
+
+  /** Changes the closing "]" or "}" at the cursor to ")". The spaces before it go, with no newline. */
+  private close(kind: LiteralKind, { open, last, at }: Items): Literal {
     const start = this.source.slice(last, at).includes('\n') ? at : last
     const close = this.edit(start, at + 1, ')')
     this.leave(kind, open.start, at + 1)
@@ -738,86 +788,78 @@ export class Scanner {
   }
 
   private array(start: number, end: number): Literal {
+    const items = this.open('array', start)
+    // The value is read here: a helper between would add a stack frame to each level.
+    while (this.nextItem(start, items, end)) this.itemEnds(items, this.value(items.at, end))
+    return this.close('array', items)
+  }
+
+  /** Moves the cursor to the next item of the array at `start`, or to its "]": then it is false. */
+  private nextItem(start: number, items: Items, end: number): boolean {
     const s = this.source
-    this.need('array')
-    this.enter('array', start)
-    const open = this.edit(start, start + 1, '(array')
-    let at = start + 1
-    let items = 0
-    let comma = -1
-    // The end of the last item: the separator before the next item starts here.
-    let previousEnd = at
-    // The end of the last item or comma: the spaces before "]" start here.
-    let last = at
     for (;;) {
-      at = this.skipSpace(at, end)
-      const char = s[at]
-      if (this.endsEarly(at, end, '}')) {
+      items.at = this.skipSpace(items.at, end)
+      if (this.endsEarly(items.at, end, '}')) {
         this.fail(start, 'This array has no "]".')
       }
-      if (char === ']') {
-        return this.close('array', open, { last, at })
+      if (s[items.at] === ']') {
+        return false
       }
-      if (char === ',') {
-        comma = this.comma(at, items, comma)
-        at += 1
-        last = at
-        continue
+      if (s[items.at] !== ',') {
+        break
       }
-      if (s.startsWith('...', at)) {
-        this.fail(at, 'A spread ("...") is not supported in a literal.')
-      }
-      if (ARRAY_STRAY.test(s.charAt(at))) {
-        this.fail(at, strayMessage(char!))
-      }
-      this.separate(previousEnd, at)
-      at = this.value(at, end)
-      items += 1
-      comma = -1
-      previousEnd = at
-      last = at
+      this.skipComma(items)
+    }
+    this.checkItem(items.at)
+    this.separate(items.previousEnd, items.at)
+    return true
+  }
+
+  /** Fails for a spread, and for a character that cannot start an item of an array. */
+  private checkItem(at: number): void {
+    const s = this.source
+    if (s.startsWith('...', at)) {
+      this.fail(at, 'A spread ("...") is not supported in a literal.')
+    }
+    if (ARRAY_STRAY.test(s.charAt(at))) {
+      this.fail(at, strayMessage(s.charAt(at)))
     }
   }
 
   private object(start: number, end: number): Literal {
+    const items: Pairs = { ...this.open('hash', start), keys: new Set(), previousKey: '' }
+    // The value is read here: a helper between would add a stack frame to each level.
+    while (this.nextPair(start, items, end)) this.itemEnds(items, this.value(items.at, end))
+    return this.close('hash', items)
+  }
+
+  /**
+   * Reads the key of the next pair of the object at `start`, and moves the cursor to its value. It
+   * is false at the "}" of the object.
+   */
+  private nextPair(start: number, items: Pairs, end: number): boolean {
     const s = this.source
-    this.need('hash')
-    this.enter('hash', start)
-    const open = this.edit(start, start + 1, '(hash')
-    const keys = new Set<string>()
-    let at = start + 1
-    let pairs = 0
-    let comma = -1
-    let previousEnd = at
-    let last = at
-    let previousKey = ''
     for (;;) {
-      at = this.skipSpace(at, end)
-      const char = s[at]
-      if (this.endsEarly(at, end, ']')) {
+      items.at = this.skipSpace(items.at, end)
+      if (this.endsEarly(items.at, end, ']')) {
         this.fail(start, 'This object has no "}".')
       }
-      if (char === '}') {
-        return this.close('hash', open, { last, at })
+      if (s[items.at] === '}') {
+        return false
       }
-      if (char === ',') {
-        comma = this.comma(at, pairs, comma)
-        at += 1
-        last = at
-        continue
+      if (s[items.at] !== ',') {
+        break
       }
-      const pair = this.pairKey(at, end, pairs > 0 && comma === -1 ? previousKey : undefined)
-      this.addKey(keys, pair)
-      this.separate(previousEnd, pair.keyStart)
-      const valueStart = this.pairValueStart(start, pair, end)
-      this.pairEdits(pair, valueStart)
-      at = this.value(valueStart, end)
-      pairs += 1
-      comma = -1
-      previousEnd = at
-      last = at
-      previousKey = pair.key
+      this.skipComma(items)
     }
+    const noComma = items.count > 0 && items.comma === -1
+    const pair = this.pairKey(items.at, end, noComma ? items.previousKey : undefined)
+    this.addKey(items.keys, pair)
+    this.separate(items.previousEnd, pair.keyStart)
+    items.at = this.pairValueStart(start, pair, end)
+    this.pairEdits(pair, items.at)
+    items.previousKey = pair.key
+    return true
   }
 
   /** Adds the key of `pair` to the keys of the object. A key that is already there is an error. */
@@ -842,16 +884,7 @@ export class Scanner {
    */
   private pairKey(at: number, end: number, after: string | undefined): Pair {
     const s = this.source
-    const char = s[at]
-    if (isQuote(char)) {
-      this.quotedKey(at, end, after)
-    }
-    if (s.startsWith('...', at)) {
-      this.fail(at, 'A spread ("...") is not supported in a literal.')
-    }
-    if (char === '[') {
-      this.fail(at, 'A computed key is not supported. A key must be a name.')
-    }
+    this.checkKeyStart(at, end, after)
     let keyEnd = at
     while (keyEnd < end && KEY_CHAR.test(s[keyEnd]!)) keyEnd += 1
     if (keyEnd === at) {
@@ -863,6 +896,20 @@ export class Scanner {
       this.missingColon(pair, after)
     }
     return pair
+  }
+
+  /** Fails for a key in quotes, a spread and a computed key. */
+  private checkKeyStart(at: number, end: number, after: string | undefined): void {
+    const s = this.source
+    if (isQuote(s[at])) {
+      this.quotedKey(at, end, after)
+    }
+    if (s.startsWith('...', at)) {
+      this.fail(at, 'A spread ("...") is not supported in a literal.')
+    }
+    if (s[at] === '[') {
+      this.fail(at, 'A computed key is not supported. A key must be a name.')
+    }
   }
 
   /** Fails: a key in quotes, or a helper call after a value. */
@@ -1009,28 +1056,47 @@ export class Scanner {
    * hash literal, `(key=value)` (rule 32 of the grammar), becomes `(hash key=value)`.
    */
   private subExpression(start: number, end: number): number {
-    const s = this.source
+    const key = this.subStart(start, end)
+    let at = this.subHelper(start, end)
+    while (this.source[at] !== ')') {
+      // A nested call is direct: a helper between would add a stack frame to each level.
+      at = this.source[at] === '(' ? this.subExpression(at, end) : this.subPart(at, end)
+      at = this.nextSubPart(start, at, end)
+    }
+    return this.subEnd(key, start, at)
+  }
+
+  /**
+   * Reads the helper of the sub-expression at `start` when it is a name, and gives the offset of
+   * the next part. A private name cannot be the helper.
+   */
+  private subHelper(start: number, end: number): number {
+    const at = this.nextSubPart(start, start + 1, end)
+    if (NOT_A_NAME.test(this.source[at]!)) {
+      return at
+    }
+    const after = this.word(at, end)
+    const name = this.privatePath(at, after)
+    if (name !== -1) {
+      this.fail(name, CALLEE)
+    }
+    return this.nextSubPart(start, after, end)
+  }
+
+  /** Starts the hash literal of a sub-expression, and gives the offset of its key, or -1. */
+  private subStart(start: number, end: number): number {
     const key = this.hashLiteralKey(start + 1, end, false)
     if (key !== -1) {
       this.hashLiteral(start, key)
     }
-    let at = start + 1
-    // True before the first part: the helper of the sub-expression.
-    let first = true
-    for (;;) {
-      const char = s[at]
-      this.checkSubOpen(start, at, end)
-      if (char === ')') {
-        return this.subEnd(key, start, at)
-      }
-      if (isSpace(char)) {
-        at += 1
-        continue
-      }
-      // A nested call is direct: a helper between would add a stack frame to each level.
-      at = char === '(' ? this.subExpression(at, end) : this.subPart(at, end, first)
-      first = false
-    }
+    return key
+  }
+
+  /** The offset of the next part of the sub-expression at `start`, or of its ")". */
+  private nextSubPart(start: number, from: number, end: number): number {
+    const at = this.skipSpace(from, end)
+    this.checkSubOpen(start, at, end)
+    return at
   }
 
   /** Fails when the text ends, or a "]" or a "}" comes, before the ")" of a sub-expression. */
@@ -1049,8 +1115,8 @@ export class Scanner {
     return at + 1
   }
 
-  /** Reads the part of a sub-expression at `at`. `helper` is true for the first part. */
-  private subPart(at: number, end: number, helper: boolean): number {
+  /** Reads the part of a sub-expression at `at`. */
+  private subPart(at: number, end: number): number {
     const s = this.source
     const char = s[at]!
     if (isQuote(char)) {
@@ -1063,10 +1129,7 @@ export class Scanner {
       return this.literal(char, at, end).end
     }
     const after = this.word(at, end)
-    const name = this.privatePath(at, after)
-    if (helper && name !== -1) {
-      this.fail(name, CALLEE)
-    }
+    this.privatePath(at, after)
     return after
   }
 
@@ -1095,48 +1158,37 @@ export class Scanner {
 
   /** Reads the text and the values of the template string at `start`, and gives the offset of its "`". */
   private templateText(start: number, end: number, parts: TemplateParts): number {
+    let at = this.textPart(start, start + 1, end, parts)
+    while (this.source[at] !== '`') {
+      parts.after.push(this.edit(at, at + 2, ''))
+      // The value is read here: a helper between would add a stack frame to each level.
+      at = this.templateValueEnd(at, this.value(this.templateValueStart(at, end), end), end)
+      parts.before.push(this.edit(at, at + 1, ''))
+      at = this.textPart(start, at + 1, end, parts)
+    }
+    parts.after.push(this.edit(at, at + 1, ''))
+    return at
+  }
+
+  /** Reads the text part at `from`, and gives the offset of the "`" or the "${" after it. */
+  private textPart(start: number, from: number, end: number, parts: TemplateParts): number {
     const s = this.source
-    let hasText = false
     // The offset of the last escape, when the text part ends in a backslash from "\\".
     let backslash = -1
-    let at = start + 1
-    for (;;) {
-      this.checkTemplateOpen(start, at, end)
-      const char = s[at]!
-      if (char === '\\') {
-        const next = this.templateEscape(start, at, end)
-        hasText = true
-        backslash = next === '\\' ? at : -1
-        at += 2
-        continue
-      }
-      if (isTemplateDelimiter(s, at)) {
-        this.noTrailingBackslash(backslash)
-        parts.filled.push(hasText)
-        hasText = false
-        if (char === '`') {
-          parts.after.push(this.edit(at, at + 1, ''))
-          return at
-        }
-        parts.after.push(this.edit(at, at + 2, ''))
-        const dollar = at
-        // The value is read here: a helper between would add a stack frame to each level.
-        at = this.templateValueEnd(
-          dollar,
-          this.value(this.templateValueStart(dollar, end), end),
-          end,
-        )
-        parts.before.push(this.edit(at, at + 1, ''))
-        at += 1
-        continue
-      }
-      if (char === '"') {
+    let at = from
+    this.checkTemplateOpen(start, at, end)
+    while (!isTemplateDelimiter(s, at)) {
+      const escape = s[at] === '\\' ? this.templateEscape(start, at, end) : ''
+      backslash = escape === '\\' ? at : -1
+      if (s[at] === '"') {
         this.edit(at, at + 1, '\\"')
       }
-      hasText = true
-      backslash = -1
-      at += 1
+      at += escape === '' ? 1 : 2
+      this.checkTemplateOpen(start, at, end)
     }
+    this.noTrailingBackslash(backslash)
+    parts.filled.push(at > from)
+    return at
   }
 
   /** Fails when the text of the template string that starts at `start` ends at `at`. */

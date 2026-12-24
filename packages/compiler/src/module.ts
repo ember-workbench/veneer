@@ -426,11 +426,7 @@ function declaredNames(code: string, open: number): string[] {
     if (depth < 0) {
       break
     }
-    if (char !== '#' || depth !== 0) {
-      continue
-    }
-    PRIVATE_NAME.lastIndex = i
-    const name = PRIVATE_NAME.exec(code)
+    const name = char === '#' && depth === 0 ? privateNameAt(code, i) : null
     if (!name) {
       continue
     }
@@ -440,6 +436,12 @@ function declaredNames(code: string, open: number): string[] {
     i += name[0].length - 1
   }
   return names
+}
+
+/** The match of the "#name" at `at`, or null. */
+function privateNameAt(code: string, at: number): RegExpExecArray | null {
+  PRIVATE_NAME.lastIndex = at
+  return PRIVATE_NAME.exec(code)
 }
 
 /** The change of the brace depth that `char` makes. */

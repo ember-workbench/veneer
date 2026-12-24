@@ -160,19 +160,24 @@ class CodeReader {
     if (char === '}') {
       this.depth -= 1
     }
-    if (/[\w$]/.test(char)) {
-      this.word = this.inWord ? this.word + char : char
-      this.inWord = true
-    } else {
-      this.inWord = false
-      if (!space) {
-        this.word = ''
-      }
-    }
+    this.readWord(char, space)
     if (!space) {
       this.previous = char
     }
     this.at += 1
+  }
+
+  /** Adds a character of a word to the last word. A space ends the word, and keeps it. */
+  private readWord(char: string, space: boolean): void {
+    if (/[\w$]/.test(char)) {
+      this.word = this.inWord ? this.word + char : char
+      this.inWord = true
+      return
+    }
+    this.inWord = false
+    if (!space) {
+      this.word = ''
+    }
   }
 
   /** Blanks the text of a template literal from `from`, and gives the offset after its end. */
@@ -226,11 +231,7 @@ function regexEnd(source: string, start: number): number {
     if (char === '/' && !inClass) {
       return flagsEnd(source, i + 1)
     }
-    if (char === '[') {
-      inClass = true
-    } else if (char === ']') {
-      inClass = false
-    }
+    inClass = char === '[' || (inClass && char !== ']')
     i += 1
   }
   return -1
