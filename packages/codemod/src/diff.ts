@@ -60,6 +60,9 @@ function search(a: Line[], b: Line[]): Search {
 
 /** The shortest list of operations that changes `a` to `b` (Myers 1986). */
 function operations(a: Line[], b: Line[]): Op[] {
+  // The search keeps a copy of its points for each step: too much memory for a long new file.
+  if (a.length === 0) return b.map((line, index) => ({ kind: '+', line, old: 0, new: index }))
+  if (b.length === 0) return a.map((line, index) => ({ kind: '-', line, old: index, new: 0 }))
   const { trace, offset } = search(a, b)
   const ops: Op[] = []
   let x = a.length
