@@ -37,6 +37,11 @@ const GJS = [
   '}',
   '',
 ].join('\n')
+const GJS_CONCAT = [
+  "import { array, concat } from '@ember/helper';",
+  'export default <template>{{foo (array 1) (concat "a" @b)}}</template>',
+  '',
+].join('\n')
 const HBS = '{{foo (array 1 2)}} {{bar (hash a=1)}}\n'
 const GTS_PRIVATE = [
   "import Component from '@glimmer/component';",
@@ -332,6 +337,40 @@ describe('planAdopt and planEject', () => {
     expect(readdirSync(root)).toContain('tests')
     writePlan(planEject({ root }))
     expect(readdirSync(root)).not.toContain('tests')
+  })
+
+  it('keep a folder that has a file of the app', () => {
+    const files = { 'package.json': EMBER('^7.4.2'), 'vite.config.mjs': VITE, 'tests/a.js': '//\n' }
+    const root = build('own-test', { files })
+    writePlan(planAdopt({ root }))
+    writePlan(planEject({ root }))
+    expect(readdirSync(join(root, 'tests'))).toEqual(['a.js'])
+  })
+
+  it('tell that the imports of array and hash stay only for a module with a literal', () => {
+    const old = { 'package.json': EMBER('~6.8.0'), 'vite.config.mjs': VITE }
+    const kept = (root: string, features: Feature[]) =>
+      planAdopt({ root, features }).messages.filter(({ text }) =>
+        text.includes("'@ember/helper' stay"),
+      )
+    const module = build('kept-module', { files: { ...old, 'app/a.gjs': GJS_CONCAT } })
+    expect(kept(module, ['vite', 'literals'])).toHaveLength(1)
+    expect(kept(module, ['vite', 'strings'])).toHaveLength(0)
+    const template = build('kept-template', { files: { ...old, 'app/t.hbs': HBS } })
+    expect(kept(template, ['vite', 'literals'])).toHaveLength(0)
+  })
+
+  it('add the test:veneer script when only a template changes', () => {
+    const devDependencies = { '@veneer-ts/compiler': '^0.0.0', '@veneer-ts/ember': '^0.0.0' }
+    const root = build('only-script', {
+      files: {
+        'package.json': pkg({ devDependencies }),
+        'vite.config.mjs': VITE_DONE,
+        'app/t.hbs': HBS,
+      },
+    })
+    const change = planAdopt({ root }).changes.find(({ path }) => path === 'package.json')
+    expect(JSON.parse(change?.after ?? '{}').scripts).toHaveProperty('test:veneer')
   })
 
   it('stop with a UsageError for a folder with no package.json or a bad one', () => {

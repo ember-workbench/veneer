@@ -164,6 +164,15 @@ describe('removeVeneerLiterals', () => {
     )
   })
 
+  it('stops for an import with two names on one of its lines', () => {
+    const source =
+      "import {\n  other, veneerLiterals,\n} from '@veneer-ts/compiler/vite'\nexport default { plugins: [veneerLiterals()] }\n"
+    expect(() => removeVeneerLiterals(source, 'vite.config.mjs')).toThrow(ViteConfigError)
+    expect(() => removeVeneerLiterals(source, 'vite.config.mjs')).toThrow(
+      'vite.config.mjs: remove the import of veneerLiterals by hand.',
+    )
+  })
+
   it('changes nothing in a config with no plugin', () => {
     expect(removeVeneerLiterals(blueprint, 'vite.config.mjs')).toBe(blueprint)
   })
