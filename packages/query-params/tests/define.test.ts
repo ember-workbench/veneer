@@ -95,6 +95,7 @@ describe('defineQueryParams: parse', () => {
     expect(search.parse({ tags: ['a', 'b,c'] }).tags).toEqual(['a', 'b,c'])
     // An array for a param that is not a list is a bad value.
     expect(search.parse({ page: ['1', '2'] }).page).toBe(1)
+    expect(search.parse({ q: ['a', 'b'] }).q).toBeUndefined()
     // A controller with a default of the same name gives a number or a boolean.
     expect(search.parse({ page: 4, open: true })).toMatchObject({ page: 4, open: true })
     // An array with an item that is not a string is a bad value, for a list too.
