@@ -86,7 +86,7 @@ def render(
     page = _render_page(request, _Target(url, props, csrf, form))
     if page.location is not None:
         response = HttpResponseRedirect(page.location)
-        _copy_headers(response, page.headers)
+        _copy_headers(response, veneer.response_headers(page))
         return response
     layout = _Layout(
         template_name=template_name or config["TEMPLATE"],
@@ -97,7 +97,7 @@ def render(
         status=page.status if status is None else status,
     )
     response = _page(request, layout)
-    _copy_headers(response, page.headers)
+    _copy_headers(response, veneer.response_headers(page))
     # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
     patch_vary_headers(response, ("Accept",))
     return _delete_form_cookie(response, cookie, secure)
