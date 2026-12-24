@@ -172,6 +172,11 @@ export function removeVeneerLiterals(source: string, filename: string): string {
   if (statement) {
     const removed =
       statement.specifiers.length === 1
+    if (!isWholeItem(code, start, end)) {
+      throw new ViteConfigError(
+        `${filename}: the call of ${PLUGIN} is a part of an item. Remove ${PLUGIN} from ${filename} by hand.`,
+      )
+    }
         ? [wholeLines(source, statement.start, statement.end)]
         : removeSpecifiers(source, statement, new Set([PLUGIN]))
     if (!removed) {
@@ -206,6 +211,11 @@ function removeItem(source: string, code: string, item: { start: number; end: nu
   const lineStart = source.lastIndexOf('\n', start - 1) + 1
   const newline = source.indexOf('\n', end)
   const lineEnd = newline === -1 ? source.length : newline + 1
+/** `true` when [start, end) is a full item of a list, not a part of an expression. */
+function isWholeItem(code: string, start: number, end: number): boolean {
+  return /[[,]\s*$/.test(code.slice(0, start)) && /^\s*[\],]/.test(code.slice(end))
+}
+
   if (
     /^[ \t]*$/.test(source.slice(lineStart, start)) &&
     /^[ \t]*,?\s*$/.test(code.slice(end, lineEnd))

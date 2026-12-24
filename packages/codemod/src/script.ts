@@ -193,12 +193,13 @@ function regexEnd(source: string, start: number): number {
   return -1
 }
 
-/** The offsets of each use of a name in code: not a property (`a.name`) and not a part of a name. */
+/** The offsets of each use of a name in code: not a property (`a.name`) and not a part of a name.
+ * A name after a spread (`...name`) is a use. */
 export function occurrences(code: string, name: string): number[] {
   const found: number[] = []
   const pattern = new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g')
   for (let match = pattern.exec(code); match; match = pattern.exec(code)) {
-    if (/\.\s*$/.test(code.slice(Math.max(0, match.index - 20), match.index))) continue
+    if (/(?<!\.\.)\.\s*$/.test(code.slice(Math.max(0, match.index - 20), match.index))) continue
     found.push(match.index)
   }
   return found
