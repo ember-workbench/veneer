@@ -108,7 +108,13 @@ export function addVeneerLiterals(source: string, filename: string): string {
   checkEditable(code, filename, state)
   const bracket = pluginsBracket(code, filename)
   const edits: Edit[] = [pluginEdit(source, code, bracket), importEdit(source, code)]
-  return checkParses(applyEdits(source, edits), filename, byHand(filename))
+  const result = checkParses(applyEdits(source, edits), filename, byHand(filename))
+  if (!hasVeneerLiterals(result)) {
+    throw new ViteConfigError(
+      `${filename}: the codemod found no place for the import of ${PLUGIN}. ${byHand(filename)}`,
+    )
+  }
+  return result
 }
 
 /** The edit for a list with its items on lines of its own: a new line before the first item. */
@@ -151,7 +157,7 @@ function importEdit(source: string, code: string): Edit {
   const text = `import { ${PLUGIN} } from ${quote}${PLUGIN_MODULE}${quote}${semicolon ? ';' : ''}`
   if (end === -1) {
     const start = source.startsWith('#!') ? source.indexOf('\n') + 1 : 0
-    return { start, end: start, text: `${text}\n` }
+    return { start, end: start, text: `${text}${source.includes('\r\n') ? '\r\n' : '\n'}` }
   }
   const newline = source.indexOf('\n', end)
   const at = newline === -1 ? source.length : newline + 1
@@ -166,17 +172,17 @@ export function removeVeneerLiterals(source: string, filename: string): string {
   for (const start of pluginCalls(code)) {
     const end = closingParen(code, code.indexOf('(', start))
     if (end === -1) throw new ViteConfigError(`${filename}: the call of ${PLUGIN} has no ")".`)
+    if (!isWholeItem(code, start, end)) {
+      throw new ViteConfigError(
+        `${filename}: the call of ${PLUGIN} is a part of an item. Remove ${PLUGIN} from ${filename} by hand.`,
+      )
+    }
     edits.push(removeItem(source, code, { start, end }))
   }
   const statement = pluginImport(source, code)
   if (statement) {
     const removed =
       statement.specifiers.length === 1
-    if (!isWholeItem(code, start, end)) {
-      throw new ViteConfigError(
-        `${filename}: the call of ${PLUGIN} is a part of an item. Remove ${PLUGIN} from ${filename} by hand.`,
-      )
-    }
         ? [wholeLines(source, statement.start, statement.end)]
         : removeSpecifiers(source, statement, new Set([PLUGIN]))
     if (!removed) {
@@ -205,17 +211,17 @@ function closingParen(code: string, open: number): number {
   return -1
 }
 
+/** `true` when [start, end) is a full item of a list, not a part of an expression. */
+function isWholeItem(code: string, start: number, end: number): boolean {
+  return /[[,]\s*$/.test(code.slice(0, start)) && /^\s*[\],]/.test(code.slice(end))
+}
+
 /** The edit that removes the list item at [start, end) with its comma. */
 function removeItem(source: string, code: string, item: { start: number; end: number }): Edit {
   const { start, end } = item
   const lineStart = source.lastIndexOf('\n', start - 1) + 1
   const newline = source.indexOf('\n', end)
   const lineEnd = newline === -1 ? source.length : newline + 1
-/** `true` when [start, end) is a full item of a list, not a part of an expression. */
-function isWholeItem(code: string, start: number, end: number): boolean {
-  return /[[,]\s*$/.test(code.slice(0, start)) && /^\s*[\],]/.test(code.slice(end))
-}
-
   if (
     /^[ \t]*$/.test(source.slice(lineStart, start)) &&
     /^[ \t]*,?\s*$/.test(code.slice(end, lineEnd))

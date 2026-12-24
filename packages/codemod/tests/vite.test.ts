@@ -84,6 +84,19 @@ export default defineConfig({
     expect(hasVeneerLiterals(blueprint)).toBe(false)
   })
 
+  it('stops when the import goes in a comment', () => {
+    const source = "import x from 'x' /* the plugin\n of x */\nexport default { plugins: [x()] }\n"
+    expect(() => addVeneerLiterals(source, 'vite.config.mjs')).toThrow(ViteConfigError)
+    expect(() => addVeneerLiterals(source, 'vite.config.mjs')).toThrow('Add it by hand')
+  })
+
+  it('follows the line ends of a config with no import', () => {
+    const source = 'export default {\r\n  plugins: [],\r\n}\r\n'
+    expect(addVeneerLiterals(source, 'vite.config.mjs')).toBe(
+      "import { veneerLiterals } from '@veneer-ts/compiler/vite'\r\nexport default {\r\n  plugins: [veneerLiterals()],\r\n}\r\n",
+    )
+  })
+
   // Each case is [name, config, a part of the message].
   const errors: [string, string, string][] = [
     [
@@ -137,10 +150,6 @@ describe('removeVeneerLiterals', () => {
     )
   })
 
-  it('changes nothing in a config with no plugin', () => {
-    expect(removeVeneerLiterals(blueprint, 'vite.config.mjs')).toBe(blueprint)
-  })
-})
   // Each case is the plugins list of a config with the import of veneerLiterals.
   it.each([
     '[a(), mode && veneerLiterals(), b()]',
@@ -155,3 +164,7 @@ describe('removeVeneerLiterals', () => {
     )
   })
 
+  it('changes nothing in a config with no plugin', () => {
+    expect(removeVeneerLiterals(blueprint, 'vite.config.mjs')).toBe(blueprint)
+  })
+})
