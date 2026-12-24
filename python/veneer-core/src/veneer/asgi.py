@@ -25,6 +25,7 @@ from urllib.parse import quote
 from .config import Config, forwarded_headers
 from .functions.form import form_cookie_delete, has_form_cookie, is_form, read_form_cookie
 from .pages import (
+    Page,
     PropsAnswer,
     _props,
     is_path,
@@ -117,6 +118,18 @@ async def _answer_html(
     await _send(send, status, content + headers, html)
 
 
+async def _answer_page(
+    send: Send,
+    page: Page,
+    status: int | None,
+    config: Config,
+    delete: list[tuple[str, str]],
+) -> None:
+    html = config.document(page).encode("utf-8")
+    headers = [*vary_accept(response_headers(page)).items(), *delete]
+    await _answer_html(send, page.status if status is None else status, html, headers)
+
+
 async def render(
     scope: Scope,
     send: Send,
@@ -151,9 +164,7 @@ async def render(
     if page.location is not None:
         await _answer_redirect(send, page.location, list(response_headers(page).items()))
         return
-    html = config.document(page).encode("utf-8")
-    headers = [*vary_accept(response_headers(page)).items(), *delete]
-    await _answer_html(send, page.status if status is None else status, html, headers)
+    await _answer_page(send, page, status, config, delete)
 
 
 async def island(
