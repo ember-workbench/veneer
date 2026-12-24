@@ -50,12 +50,7 @@ module Veneer
         return FAILED
       end
 
-      body = Schema.json({ "name" => name, "args" => args, "context" => value })
-      status, text = Client.new(timeout: Veneer.config.function_timeout).function(body)
-      return [status, text] if contract_answer?(status, text)
-
-      log.call("veneer: the sidecar answered #{status} for the server function #{name}")
-      FAILED
+      send_call({ "name" => name, "args" => args, "context" => value }, log)
     rescue Unavailable => e
       log.call("veneer: the sidecar call of the server function #{name} failed: #{e.message}")
       FAILED
@@ -63,6 +58,17 @@ module Veneer
       log.call("veneer: the server function #{name} failed: #{e.class}: #{e.message}")
       FAILED
     end
+
+    # Sends the call to the sidecar. The answer goes to the client when it is the contract.
+    def self.send_call(call, log)
+      body = Schema.json(call)
+      status, text = Client.new(timeout: Veneer.config.function_timeout).function(body)
+      return [status, text] if contract_answer?(status, text)
+
+      log.call("veneer: the sidecar answered #{status} for the server function #{call["name"]}")
+      FAILED
+    end
+    private_class_method :send_call
 
     # True when text is the body of the contract for status: 200 {"ok": true, "value", "refresh"},
     # 404 not-found, 422 invalid with the fields, 500 failed (isContractAnswer of the fixture).
@@ -87,8 +93,11 @@ module Veneer
       kinds = { 404 => "not-found", 500 => "failed" }
       return error.keys == ["kind"] && error["kind"] == kinds[status] if kinds.key?(status)
 
-      status == 422 && error.keys.sort == %w[fields kind] && error["kind"] == "invalid" &&
-        error["fields"].is_a?(Hash) && error["fields"].values.all? { |list| list.is_a?(Array) && list.all?(String) }
+      status == 422 && error.keys.sort == %w[fields kind] && error["kind"] == "invalid" && messages?(error["fields"])
+    end
+
+    def self.messages?(fields)
+      fields.is_a?(Hash) && fields.values.all? { |list| list.is_a?(Array) && list.all?(String) }
     end
 
     def self.parse(text)
@@ -150,16 +159,31 @@ module Veneer
       refuse.call("a schema must be an object") unless value.is_a?(Hash)
       return enum(value, refuse) if value.key?("enum")
 
+      name = type_name(value, refuse)
+      bounds(value, refuse)
+      case name
+      when "array"
+        refuse.call("an array schema must have items") unless value.key?("items")
+        value.merge("items" => schema(value["items"], "#{path}.items"))
+      when "object" then object(value, path, refuse)
+      else value
+      end
+    end
+
+    # The type of a schema with no enum, with the check of its keys.
+    def self.type_name(value, refuse)
       refuse.call(value.empty? ? "a schema must have a type or an enum" : "a schema has no key \"#{value.keys.first}\"") unless value.key?("type")
       type = value["type"]
-      name = type.is_a?(Array) && type.size == 2 && type[1] == "null" && type[0] != "null" ? type[0] : type
+      name = nullable?(type) ? type[0] : type
       refuse.call("type must be one of #{TYPES.join(", ")}, or [<type>, \"null\"]") unless TYPES.include?(name)
-      value.each_key { |key| refuse.call("a schema of type #{name} has no key \"#{key}\"") unless key == "type" || KEYS[name].include?(key) }
-      bounds(value, refuse)
-      return value.merge("items" => schema(value["items"], "#{path}.items")) if name == "array" && items?(value, refuse)
-      return object(value, path, refuse) if name == "object"
+      unknown = value.keys.find { |key| key != "type" && !KEYS[name].include?(key) }
+      refuse.call("a schema of type #{name} has no key \"#{unknown}\"") if unknown
+      name
+    end
 
-      value
+    # True for [<type>, "null"].
+    def self.nullable?(type)
+      type.is_a?(Array) && type.size == 2 && type[1] == "null" && type[0] != "null"
     end
 
     def self.enum(value, refuse)
@@ -172,35 +196,37 @@ module Veneer
     end
 
     def self.bounds(value, refuse)
-      COUNTS.each do |key|
-        refuse.call("#{key} must be an integer of 0 or more") if value.key?(key) && !(safe_integer?(value[key]) && value[key] >= 0)
-      end
-      %w[minimum maximum].each do |key|
-        refuse.call("#{key} must be a number") if value.key?(key) && !(value[key].is_a?(Numeric) && value[key].finite?)
-      end
+      value.slice(*COUNTS).each_pair { |key, count| refuse.call("#{key} must be an integer of 0 or more") unless count?(count) }
+      value.slice("minimum", "maximum").each_pair { |key, bound| refuse.call("#{key} must be a number") unless number?(bound) }
       PAIRS.each do |low, high|
         refuse.call("#{low} must not be more than #{high}") if value.key?(low) && value.key?(high) && value[low] > value[high]
       end
     end
 
-    def self.items?(value, refuse)
-      refuse.call("an array schema must have items") unless value.key?("items")
-      true
+    def self.count?(value)
+      safe_integer?(value) && value >= 0
+    end
+
+    def self.number?(value)
+      value.is_a?(Numeric) && value.finite?
     end
 
     def self.object(value, path, refuse)
       refuse.call("additionalProperties must be false") unless value["additionalProperties"] == false
       properties = value["properties"]
       refuse.call("properties must be an object") unless properties.is_a?(Hash)
-      required = value["required"]
-      refuse.call("required must be a list") unless required.is_a?(Array)
+      refuse.call("required must be a list") unless value["required"].is_a?(Array)
       read = properties.to_h do |key, child|
         refuse.call("property \"#{key}\" must be in kebab case") unless Veneer.function_name?(key)
         [key, schema(child, "#{path}.properties.#{key}")]
       end
-      required.each { |key| refuse.call("required has \"#{key}\", not a property") unless key.is_a?(String) && read.key?(key) }
-      refuse.call("required has a key two times") unless required.uniq.size == required.size
+      check_required(value["required"], read, refuse)
       value.merge("properties" => read)
+    end
+
+    def self.check_required(required, properties, refuse)
+      required.each { |key| refuse.call("required has \"#{key}\", not a property") unless key.is_a?(String) && properties.key?(key) }
+      refuse.call("required has a key two times") unless required.uniq.size == required.size
     end
 
     # Number.isSafeInteger: an Integer, or a Float with no fraction, of 2**53 - 1 or less.
@@ -209,7 +235,8 @@ module Veneer
         value.abs <= Schema::MAX_SAFE_INTEGER
     end
 
-    private_class_method :parse, :read, :manifest, :function, :schema, :enum, :bounds, :items?, :object, :safe_integer?
+    private_class_method :parse, :read, :manifest, :function, :schema, :type_name, :nullable?, :enum, :bounds,
+                         :count?, :number?, :object, :check_required, :messages?, :safe_integer?
   end
 
   # The functions of config.js_functions_manifest (see Veneer::JsFunctions.table).
