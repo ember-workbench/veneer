@@ -71,11 +71,19 @@ module Veneer
       return false unless body.is_a?(Hash)
 
       keys = body.keys.sort
-      return keys == %w[ok refresh value] && body["ok"] == true && [true, false].include?(body["refresh"]) if status == 200
+      return ok_answer?(keys, body) if status == 200
 
       error = body["error"]
       return false unless keys == %w[error ok] && body["ok"] == false && error.is_a?(Hash)
 
+      error_answer?(status, error)
+    end
+
+    def self.ok_answer?(keys, body)
+      keys == %w[ok refresh value] && body["ok"] == true && [true, false].include?(body["refresh"])
+    end
+
+    def self.error_answer?(status, error)
       kinds = { 404 => "not-found", 500 => "failed" }
       return error.keys == ["kind"] && error["kind"] == kinds[status] if kinds.key?(status)
 

@@ -41,74 +41,128 @@ def _number(value: Any) -> Any:
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
-def _kebab(key: str, fail: Any) -> str:
+def _kebab(key: str, path: str) -> str:
     try:
         return snake_to_kebab(key)
     except ValueError as error:
-        raise fail(f"{error}: a key of the subset is in snake case") from error
+        raise _fail(path, f"{error}: a key of the subset is in snake case") from error
+
+
+def _fail(path: str, message: str) -> SchemaError:
+    return SchemaError(f"{path}: {message}")
+
+
+def _without_notes(schema: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in schema.items() if key not in NOTES}
+
+
+def _follow_ref(
+    schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple
+) -> tuple[dict[str, Any], tuple]:
+    """The schema that a reference names, and the names that were followed."""
+    name = schema.pop("$ref").removeprefix("#/$defs/")
+    if schema:
+        raise _fail(path, f'a reference has no key "{next(iter(schema))}"')
+    if name in seen or name not in defs:
+        raise _fail(path, f"the model {name} refers to itself, and the subset has no recursion")
+    return _without_notes(defs[name]), (*seen, name)
+
+
+def _union_option(schema: dict[str, Any], path: str) -> dict[str, Any]:
+    """The option of `<type> | None` that is not None."""
+    options = schema.pop("anyOf")
+    if schema or len(options) != 2 or NULL not in options or options[0] == options[1]:
+        raise _fail(path, "a union is in the subset only as <type> | None")
+    return next(o for o in options if o != NULL)
+
+
+def _nullable_union(other: dict[str, Any], path: str) -> dict:
+    if "type" not in other or isinstance(other["type"], list):
+        raise _fail(path, "an enum or a type that can be null cannot also be None")
+    return {**other, "type": [other["type"], "null"]}
+
+
+def _convert_enum(schema: dict[str, Any], path: str) -> dict:
+    schema.pop("type", None)
+    if len(schema) != 1:
+        raise _fail(path, f'an enum has no key "{next(k for k in schema if k != "enum")}"')
+    for item in schema["enum"]:
+        if isinstance(item, bool) or not isinstance(item, (str, int)):
+            raise _fail(path, "each enum value must be a string or an integer")
+    return {"enum": list(schema["enum"])}
+
+
+_EXCLUSIVE = (("exclusiveMinimum", 1, "minimum"), ("exclusiveMaximum", -1, "maximum"))
+
+
+def _inclusive_bounds(schema: dict[str, Any], path: str) -> None:
+    """Replaces the exclusive bounds of an integer schema with inclusive bounds."""
+    for key, step, bound in _EXCLUSIVE:
+        if key in schema:
+            value = schema.pop(key)
+            if not float(value).is_integer():
+                raise _fail(path, f"{key} of an integer must be an integer")
+            schema[bound] = int(value) + step
+
+
+def _object_properties(schema: dict[str, Any], path: str) -> dict[str, Any]:
+    if schema.get("additionalProperties", False) is not False:
+        raise _fail(path, "an object with free keys, such as a dict, is not in the subset")
+    return schema.get("properties", {})
+
+
+def _object_required(schema: dict[str, Any], path: str) -> list[str]:
+    return [_kebab(key, path) for key in schema.get("required", [])]
 
 
 def convert(schema: dict[str, Any], defs: dict[str, Any], path: str, seen: tuple = ()) -> dict:
-    """Converts one Pydantic schema to the subset. `defs` is the `$defs` of the top schema."""
-
-    def fail(message: str) -> SchemaError:
-        return SchemaError(f"{path}: {message}")
-
-    schema = {key: value for key, value in schema.items() if key not in NOTES}
-    if "$ref" in schema:
-        name = schema.pop("$ref").removeprefix("#/$defs/")
-        if schema:
-            raise fail(f'a reference has no key "{next(iter(schema))}"')
-        if name in seen or name not in defs:
-            raise fail(f"the model {name} refers to itself, and the subset has no recursion")
-        return convert(defs[name], defs, path, (*seen, name))
+    """Converts one Pydantic schema to the subset. `defs` is the `$defs` of the top schema.
+    The recursion is direct: a helper between would use more stack frames for each level.
+    """
+    schema = _without_notes(schema)
+    while "$ref" in schema:
+        schema, seen = _follow_ref(schema, defs, path, seen)
     if "anyOf" in schema:
-        options = schema.pop("anyOf")
-        if schema or len(options) != 2 or NULL not in options or options[0] == options[1]:
-            raise fail("a union is in the subset only as <type> | None")
-        other = convert(next(o for o in options if o != NULL), defs, path, seen)
-        if "type" not in other or isinstance(other["type"], list):
-            raise fail("an enum or a type that can be null cannot also be None")
-        return {**other, "type": [other["type"], "null"]}
+        return _nullable_union(convert(_union_option(schema, path), defs, path, seen), path)
     if "const" in schema:
         schema["enum"] = [schema.pop("const")]
     if "enum" in schema:
-        schema.pop("type", None)
-        if len(schema) != 1:
-            raise fail(f'an enum has no key "{next(k for k in schema if k != "enum")}"')
-        for item in schema["enum"]:
-            if isinstance(item, bool) or not isinstance(item, (str, int)):
-                raise fail("each enum value must be a string or an integer")
-        return {"enum": list(schema["enum"])}
-    kind = schema.get("type")
-    if kind not in KEYS:
-        raise fail("the type must be a str, int, float, bool, None, list, a model or a Literal")
-    if kind == "integer":
-        for key, step, bound in (
-            ("exclusiveMinimum", 1, "minimum"),
-            ("exclusiveMaximum", -1, "maximum"),
-        ):
-            if key in schema:
-                value = schema.pop(key)
-                if not float(value).is_integer():
-                    raise fail(f"{key} of an integer must be an integer")
-                schema[bound] = int(value) + step
-    for key in schema:
-        if key != "type" and key not in KEYS[kind]:
-            raise fail(f'the subset has no key "{key}" for the type {kind}')
+        return _convert_enum(schema, path)
+    kind = _typed_kind(schema, path)
     out = {key: _number(value) for key, value in schema.items()}
     if kind == "array":
-        if "items" not in schema:
-            raise fail("a list must give the type of its items")
-        out["items"] = convert(schema["items"], defs, f"{path}.items", seen)
+        out["items"] = convert(_items_schema(schema, path), defs, f"{path}.items", seen)
     if kind == "object":
-        if schema.get("additionalProperties", False) is not False:
-            raise fail("an object with free keys, such as a dict, is not in the subset")
         properties = {}
-        for key, child in schema.get("properties", {}).items():
-            name = _kebab(key, fail)
+        for key, child in _object_properties(schema, path).items():
+            name = _kebab(key, path)
             properties[name] = convert(child, defs, f"{path}.properties.{name}", seen)
         out["properties"] = properties
-        out["required"] = [_kebab(key, fail) for key in schema.get("required", [])]
+        out["required"] = _object_required(schema, path)
         out["additionalProperties"] = False
     return out
+
+
+def _check_keys(schema: dict[str, Any], kind: str, path: str) -> None:
+    for key in schema:
+        if key != "type" and key not in KEYS[kind]:
+            raise _fail(path, f'the subset has no key "{key}" for the type {kind}')
+
+
+def _items_schema(schema: dict[str, Any], path: str) -> dict[str, Any]:
+    if "items" not in schema:
+        raise _fail(path, "a list must give the type of its items")
+    return schema["items"]
+
+
+def _typed_kind(schema: dict[str, Any], path: str) -> str:
+    """The type name of a typed schema, after the checks of its type and of its keys."""
+    kind = schema.get("type")
+    if kind not in KEYS:
+        raise _fail(
+            path, "the type must be a str, int, float, bool, None, list, a model or a Literal"
+        )
+    if kind == "integer":
+        _inclusive_bounds(schema, path)
+    _check_keys(schema, kind, path)
+    return kind

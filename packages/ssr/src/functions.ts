@@ -87,13 +87,18 @@ export function parseFunctionCall(value: unknown): FunctionCall {
     throw new FunctionCallError('name must be in kebab case, for example "create-comment"')
   if (!isPlainObject(args)) throw new FunctionCallError('args must be an object')
   if (!isPlainObject(headers)) throw new FunctionCallError('headers must be an object')
+  return { name, args, headers: lowerHeaders(headers) }
+}
+
+/** The headers of a call with the names in lower case. Each value must be a string. */
+function lowerHeaders(headers: Record<string, unknown>): Record<string, string> {
   const lower: Record<string, string> = {}
   for (const [header, text] of Object.entries(headers)) {
     if (typeof text !== 'string')
       throw new FunctionCallError(`headers: the value of "${header}" must be a string`)
     lower[header.toLowerCase()] = text
   }
-  return { name, args, headers: lower }
+  return lower
 }
 
 /** The count of levels of a JSON value. It uses a stack, not recursion. */
@@ -181,70 +186,111 @@ function typeOf(schema: FunctionSchema): { name: TypeName; nullable: boolean } |
 
 const isCount = (value: unknown): boolean => Number.isSafeInteger(value) && (value as number) >= 0
 
-/** Checks that `value` is a schema of the subset. It throws a `ManifestError` with the path. */
-function readSchema(value: unknown, path: string): FunctionSchema {
-  const fail = (message: string): never => {
-    throw new ManifestError(`${path}: ${message}`)
-  }
-  if (!isPlainObject(value)) return fail('a schema must be an object')
-  if ('enum' in value) {
-    for (const key of Object.keys(value)) if (key !== 'enum') fail(`an enum has no key "${key}"`)
-    const values = value['enum']
-    if (!Array.isArray(values) || values.length === 0) return fail('enum must be a list of values')
-    for (const item of values)
-      if (typeof item !== 'string' && !Number.isSafeInteger(item))
-        fail('each enum value must be a string or an integer')
-    if (new Set(values).size !== values.length) fail('enum has a value two times')
-    return { enum: values as (string | number)[] }
-  }
-  if (!('type' in value)) {
-    const key = Object.keys(value)[0]
-    return fail(
-      key === undefined ? 'a schema must have a type or an enum' : `a schema has no key "${key}"`,
-    )
-  }
+function schemaFail(path: string, message: string): never {
+  throw new ManifestError(`${path}: ${message}`)
+}
+
+function readEnum(value: Record<string, unknown>, path: string): FunctionSchema {
+  for (const key of Object.keys(value))
+    if (key !== 'enum') schemaFail(path, `an enum has no key "${key}"`)
+  const values = value['enum']
+  if (!Array.isArray(values) || values.length === 0)
+    return schemaFail(path, 'enum must be a list of values')
+  for (const item of values)
+    if (typeof item !== 'string' && !Number.isSafeInteger(item))
+      schemaFail(path, 'each enum value must be a string or an integer')
+  if (new Set(values).size !== values.length) schemaFail(path, 'enum has a value two times')
+  return { enum: values as (string | number)[] }
+}
+
+/** The type name of a schema that has a `type`: a name, or `[<name>, "null"]`. */
+function readTypeName(value: Record<string, unknown>, path: string): TypeName {
   const type = value['type']
   const pair = Array.isArray(type) && type.length === 2 && type[1] === 'null' && type[0] !== 'null'
   const name = pair ? type[0] : type
   if (!TYPE_NAMES.includes(name as TypeName))
-    return fail(`type must be one of ${TYPE_NAMES.join(', ')}, or [<type>, "null"]`)
-  if (Array.isArray(type) && !pair) fail('type can be a list only as [<type>, "null"]')
-  const typeName = name as TypeName
+    return schemaFail(path, `type must be one of ${TYPE_NAMES.join(', ')}, or [<type>, "null"]`)
+  return name as TypeName
+}
+
+const BOUNDS = ['minimum', 'maximum']
+const ORDERS = [
+  ['minLength', 'maxLength'],
+  ['minimum', 'maximum'],
+  ['minItems', 'maxItems'],
+] as const
+
+/** Checks the keys of a typed schema, the counts and bounds, and the order of each pair. */
+function checkLimitKeys(value: Record<string, unknown>, typeName: TypeName, path: string): void {
   for (const key of Object.keys(value))
     if (key !== 'type' && !KEYS[typeName].includes(key))
-      fail(`a schema of type ${typeName} has no key "${key}"`)
-  for (const key of COUNTS)
-    if (key in value && !isCount(value[key])) fail(`${key} must be an integer of 0 or more`)
-  for (const key of ['minimum', 'maximum'])
-    if (key in value && !(typeof value[key] === 'number' && Number.isFinite(value[key])))
-      fail(`${key} must be a number`)
-  for (const [low, high] of [
-    ['minLength', 'maxLength'],
-    ['minimum', 'maximum'],
-    ['minItems', 'maxItems'],
-  ] as const)
+      schemaFail(path, `a schema of type ${typeName} has no key "${key}"`)
+  checkLimitValues(value, path)
+  for (const [low, high] of ORDERS)
     if (low in value && high in value && (value[low] as number) > (value[high] as number))
-      fail(`${low} must not be more than ${high}`)
+      schemaFail(path, `${low} must not be more than ${high}`)
+}
+
+/** Checks that each count is a whole number of 0 or more, and each bound is a number. */
+function checkLimitValues(value: Record<string, unknown>, path: string): void {
+  for (const key of COUNTS)
+    if (key in value && !isCount(value[key]))
+      schemaFail(path, `${key} must be an integer of 0 or more`)
+  for (const key of BOUNDS)
+    if (key in value && !(typeof value[key] === 'number' && Number.isFinite(value[key])))
+      schemaFail(path, `${key} must be a number`)
+}
+
+function readProperties(
+  properties: Record<string, unknown>,
+  path: string,
+): Record<string, FunctionSchema> {
+  const read: Record<string, FunctionSchema> = {}
+  for (const [key, child] of Object.entries(properties)) {
+    if (!isFunctionName(key)) schemaFail(path, `property "${key}" must be in kebab case`)
+    read[key] = readSchema(child, `${path}.properties.${key}`)
+  }
+  return read
+}
+
+function readObjectSchema(value: Record<string, unknown>, path: string): FunctionSchema {
+  if (value['additionalProperties'] !== false)
+    schemaFail(path, 'additionalProperties must be false')
+  const properties = value['properties']
+  if (!isPlainObject(properties)) return schemaFail(path, 'properties must be an object')
+  const required = value['required']
+  if (!Array.isArray(required)) return schemaFail(path, 'required must be a list')
+  const read = readProperties(properties, path)
+  checkRequired(required, read, path)
+  return { ...value, properties: read, required } as FunctionSchema
+}
+
+/** Checks that each name of `required` is a property, and that no name is there two times. */
+function checkRequired(required: unknown[], read: Record<string, unknown>, path: string): void {
+  for (const key of required)
+    if (typeof key !== 'string' || !(key in read))
+      schemaFail(path, `required has "${key}", not a property`)
+  if (new Set(required).size !== required.length) schemaFail(path, 'required has a key two times')
+}
+
+/** Checks that `value` is a schema of the subset. It throws a `ManifestError` with the path. */
+function readSchema(value: unknown, path: string): FunctionSchema {
+  if (!isPlainObject(value)) return schemaFail(path, 'a schema must be an object')
+  if ('enum' in value) return readEnum(value, path)
+  if (!('type' in value)) {
+    const key = Object.keys(value)[0]
+    return schemaFail(
+      path,
+      key === undefined ? 'a schema must have a type or an enum' : `a schema has no key "${key}"`,
+    )
+  }
+  const typeName = readTypeName(value, path)
+  checkLimitKeys(value, typeName, path)
   if (typeName === 'array') {
-    if (!('items' in value)) fail('an array schema must have items')
+    if (!('items' in value)) schemaFail(path, 'an array schema must have items')
     return { ...value, items: readSchema(value['items'], `${path}.items`) } as FunctionSchema
   }
-  if (typeName === 'object') {
-    if (value['additionalProperties'] !== false) fail('additionalProperties must be false')
-    const properties = value['properties']
-    if (!isPlainObject(properties)) return fail('properties must be an object')
-    const required = value['required']
-    if (!Array.isArray(required)) return fail('required must be a list')
-    const read: Record<string, FunctionSchema> = {}
-    for (const [key, child] of Object.entries(properties)) {
-      if (!isFunctionName(key)) fail(`property "${key}" must be in kebab case`)
-      read[key] = readSchema(child, `${path}.properties.${key}`)
-    }
-    for (const key of required)
-      if (typeof key !== 'string' || !(key in read)) fail(`required has "${key}", not a property`)
-    if (new Set(required).size !== required.length) fail('required has a key two times')
-    return { ...value, properties: read, required } as FunctionSchema
-  }
+  if (typeName === 'object') return readObjectSchema(value, path)
   return { ...value } as FunctionSchema
 }
 
@@ -261,25 +307,33 @@ export function parseManifest(value: unknown): FunctionManifest {
   const list = value['functions']
   if (!Array.isArray(list)) throw new ManifestError('functions must be a list')
   const seen = new Set<string>()
-  const functions = list.map((entry: unknown, index): ManifestFunction => {
-    if (!isPlainObject(entry)) throw new ManifestError(`functions.${index} must be an object`)
-    const { name, runtime } = entry
-    if (!isFunctionName(name))
-      throw new ManifestError(`functions.${index}: name must be in kebab case`)
-    for (const key of Object.keys(entry))
-      if (!['name', 'runtime', 'args', 'result'].includes(key))
-        throw new ManifestError(`${name}: a function has no key "${key}"`)
-    if (seen.has(name)) throw new ManifestError(`two functions have the name ${name}`)
-    seen.add(name)
-    if (runtime !== 'host' && runtime !== 'js')
-      throw new ManifestError(`${name}: runtime must be "host" or "js"`)
-    const args = readSchema(entry['args'], `${name}.args`)
-    if (!('type' in args) || args.type !== 'object')
-      throw new ManifestError(`${name}.args: args must be an object schema that cannot be null`)
-    const result = readSchema(entry['result'], `${name}.result`)
-    return { name, runtime, args: args as ManifestFunction['args'], result }
-  })
+  const functions = list.map((entry: unknown, index) => readManifestEntry(entry, index, seen))
   return { version: 1, functions }
+}
+
+/** Reads one function of a manifest. `seen` has the names that were read before. */
+function readManifestEntry(entry: unknown, index: number, seen: Set<string>): ManifestFunction {
+  if (!isPlainObject(entry)) throw new ManifestError(`functions.${index} must be an object`)
+  const { name, runtime } = entry
+  if (!isFunctionName(name))
+    throw new ManifestError(`functions.${index}: name must be in kebab case`)
+  for (const key of Object.keys(entry))
+    if (!['name', 'runtime', 'args', 'result'].includes(key))
+      throw new ManifestError(`${name}: a function has no key "${key}"`)
+  if (seen.has(name)) throw new ManifestError(`two functions have the name ${name}`)
+  seen.add(name)
+  if (runtime !== 'host' && runtime !== 'js')
+    throw new ManifestError(`${name}: runtime must be "host" or "js"`)
+  const args = readArgsSchema(entry['args'], name)
+  return { name, runtime, args, result: readSchema(entry['result'], `${name}.result`) }
+}
+
+/** The args schema of a function: an object schema that cannot be null. */
+function readArgsSchema(value: unknown, name: string): ManifestFunction['args'] {
+  const args = readSchema(value, `${name}.args`)
+  if (!('type' in args) || args.type !== 'object')
+    throw new ManifestError(`${name}.args: args must be an object schema that cannot be null`)
+  return args as ManifestFunction['args']
 }
 
 /** A copy of a schema with the keys of each object in sorted order, and `required` sorted. */
@@ -342,41 +396,51 @@ function limit(schema: FunctionSchema, key: string): number | undefined {
   return typeof value === 'number' ? value : undefined
 }
 
+const SIZED = {
+  string: { noun: 'character', low: 'minLength', high: 'maxLength' },
+  array: { noun: 'item', low: 'minItems', high: 'maxItems' },
+}
+
+/** The message of an enum value that is not in the list, or undefined. */
+function enumError(schema: FunctionSchema, value: unknown): string | undefined {
+  const values = (schema as { enum: (string | number)[] }).enum
+  return values.includes(value as string | number)
+    ? undefined
+    : `must be one of ${values.map(item => JSON.stringify(item)).join(', ')}`
+}
+
+/** The message of a string or a list that is too short or too long, or undefined. */
+function sizeError(schema: FunctionSchema, name: TypeName, value: unknown): string | undefined {
+  if (name !== 'string' && name !== 'array') return undefined
+  const { noun, low, high } = SIZED[name]
+  const size = name === 'string' ? [...(value as string)].length : (value as unknown[]).length
+  const min = limit(schema, low)
+  const max = limit(schema, high)
+  if (min !== undefined && size < min) return `must have ${count(min, noun)} or more`
+  if (max !== undefined && size > max) return `must have ${count(max, noun)} or fewer`
+  return undefined
+}
+
+/** The message of a number that is under its minimum or over its maximum, or undefined. */
+function rangeError(schema: FunctionSchema, name: TypeName, value: unknown): string | undefined {
+  if (name !== 'integer' && name !== 'number') return undefined
+  const minimum = limit(schema, 'minimum')
+  const maximum = limit(schema, 'maximum')
+  if (minimum !== undefined && (value as number) < minimum)
+    return `must be ${JSON.stringify(minimum)} or more`
+  if (maximum !== undefined && (value as number) > maximum)
+    return `must be ${JSON.stringify(maximum)} or less`
+  return undefined
+}
+
 /** The first message for a value, or undefined. It does not look into the children. */
 function ownError(schema: FunctionSchema, value: unknown): string | undefined {
   const type = typeOf(schema)
-  if (type === undefined) {
-    const values = (schema as { enum: (string | number)[] }).enum
-    return values.includes(value as string | number)
-      ? undefined
-      : `must be one of ${values.map(item => JSON.stringify(item)).join(', ')}`
-  }
+  if (type === undefined) return enumError(schema, value)
   if (type.nullable && value === null) return undefined
   if (!hasType(type.name, value))
     return `must be ${NOUNS[type.name]}${type.nullable ? ' or null' : ''}`
-  const size =
-    type.name === 'string'
-      ? [...(value as string)].length
-      : type.name === 'array'
-        ? (value as unknown[]).length
-        : undefined
-  const noun = type.name === 'string' ? 'character' : 'item'
-  const [low, high] = type.name === 'string' ? ['minLength', 'maxLength'] : ['minItems', 'maxItems']
-  if (size !== undefined) {
-    const min = limit(schema, low!)
-    const max = limit(schema, high!)
-    if (min !== undefined && size < min) return `must have ${count(min, noun)} or more`
-    if (max !== undefined && size > max) return `must have ${count(max, noun)} or fewer`
-  }
-  if (type.name === 'integer' || type.name === 'number') {
-    const minimum = limit(schema, 'minimum')
-    const maximum = limit(schema, 'maximum')
-    if (minimum !== undefined && (value as number) < minimum)
-      return `must be ${JSON.stringify(minimum)} or more`
-    if (maximum !== undefined && (value as number) > maximum)
-      return `must be ${JSON.stringify(maximum)} or less`
-  }
-  return undefined
+  return sizeError(schema, type.name, value) ?? rangeError(schema, type.name, value)
 }
 
 const join = (path: string, key: string | number): string => (path ? `${path}.${key}` : `${key}`)
@@ -387,33 +451,48 @@ const join = (path: string, key: string | number): string => (path ? `${path}.${
  * first), then the keys that the schema does not declare, in the order of the value. A value
  * that fails its own check gets one message, and its children are not checked.
  */
-function check(
-  schema: FunctionSchema,
-  value: unknown,
-  path: string,
-  fields: Map<string, string[]>,
-): unknown {
+function check(schema: FunctionSchema, value: unknown, at: Place): unknown {
   const message = ownError(schema, value)
   if (message !== undefined) {
-    fields.set(path, [message])
+    at.fields.set(at.path, [message])
     return undefined
   }
   if (value === null || !('type' in schema)) return value
   if (Array.isArray(value) && 'items' in schema)
-    return value.map((item, index) => check(schema.items, item, join(path, index), fields))
-  if ('properties' in schema) {
-    const object = value as Record<string, unknown>
-    const out: Record<string, unknown> = {}
-    for (const key of Object.keys(schema.properties).sort()) {
-      if (Object.hasOwn(object, key))
-        out[key] = check(schema.properties[key]!, object[key], join(path, key), fields)
-      else if (schema.required.includes(key)) fields.set(join(path, key), ['is required'])
-    }
-    for (const key of Object.keys(object))
-      if (!Object.hasOwn(schema.properties, key)) fields.set(join(path, key), ['is not allowed'])
-    return out
-  }
+    return value.map((item, index) => check(schema.items, item, at.child(index)))
+  if ('properties' in schema) return checkProperties(schema, value as Record<string, unknown>, at)
   return value
+}
+
+/** Where a value is: its path, the messages of the check, and the place of a child. */
+interface Place {
+  path: string
+  fields: Map<string, string[]>
+  child(key: string | number): Place
+}
+
+const placeAt = (path: string, fields: Map<string, string[]>): Place => ({
+  path,
+  fields,
+  child: key => placeAt(join(path, key), fields),
+})
+
+/** The checked copy of an object: the declared properties in sorted order, then the rest. */
+function checkProperties(
+  schema: FunctionObjectSchema,
+  object: Record<string, unknown>,
+  at: Place,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(schema.properties).sort()) {
+    if (Object.hasOwn(object, key))
+      out[key] = check(schema.properties[key]!, object[key], at.child(key))
+    else if (schema.required.includes(key)) at.fields.set(join(at.path, key), ['is required'])
+  }
+  for (const key of Object.keys(object))
+    if (!Object.hasOwn(schema.properties, key))
+      at.fields.set(join(at.path, key), ['is not allowed'])
+  return out
 }
 
 /**
@@ -427,7 +506,7 @@ export function checkFunctionArgs(
   // A Map, then `Object.fromEntries`: a key such as `__proto__` becomes a key of the object, and
   // does not set its prototype.
   const fields = new Map<string, string[]>()
-  const value = check(schema, args, '', fields)
+  const value = check(schema, args, placeAt('', fields))
   return fields.size > 0
     ? { ok: false, fields: Object.fromEntries(fields) }
     : { ok: true, value: value as Record<string, unknown> }
@@ -442,26 +521,28 @@ function hasKey(object: object, key: string): boolean {
   return key in object && !(key in Object.prototype)
 }
 
+/** The name of a key in the value (`read`) and its name in the copy (`write`). */
+interface KeyNames {
+  read: (key: string) => string
+  write: (key: string) => string
+}
+
 /**
  * Copies a value and gives each declared key of each object a new name. `read` gives the name
  * of a key in `value`, and `write` the name in the copy. A key that the schema does not declare
  * is not copied. A value that does not have the form of the schema is copied as it is.
  */
-function walk(
-  schema: FunctionSchema,
-  value: unknown,
-  read: (key: string) => string,
-  write: (key: string) => string,
-): unknown {
+function walk(schema: FunctionSchema, value: unknown, names: KeyNames): unknown {
+  const { read, write } = names
   if (Array.isArray(value))
-    return 'items' in schema ? value.map(item => walk(schema.items, item, read, write)) : value
+    return 'items' in schema ? value.map(item => walk(schema.items, item, names)) : value
   if (typeof value !== 'object' || value === null || !('properties' in schema)) return value
   const object = value as Record<string, unknown>
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(schema.properties)) {
     const from = read(key)
     if (hasKey(object, from) && object[from] !== undefined)
-      out[write(key)] = walk(schema.properties[key]!, object[from], read, write)
+      out[write(key)] = walk(schema.properties[key]!, object[from], names)
   }
   return out
 }
@@ -472,7 +553,7 @@ export function renameKeys(
   value: unknown,
   hostName: (kebab: string) => string,
 ): unknown {
-  return walk(schema, value, key => key, hostName)
+  return walk(schema, value, { read: key => key, write: hostName })
 }
 
 /**
@@ -488,9 +569,8 @@ export function shapeResult(
   const fields = new Map<string, string[]>()
   const shaped = check(
     schema,
-    walk(schema, value ?? null, hostName, key => key),
-    '',
-    fields,
+    walk(schema, value ?? null, { read: hostName, write: key => key }),
+    placeAt('', fields),
   )
   if (fields.size > 0)
     throw new FunctionResultError(
@@ -602,18 +682,19 @@ const INTEGER = /^-?(0|[1-9][0-9]*)$/
 const MAX_INTEGER_TEXT = 17
 const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/
 
+const TEXT_VALUES: Partial<Record<TypeName, (text: string) => unknown>> = {
+  integer: text => (text.length <= MAX_INTEGER_TEXT && INTEGER.test(text) ? Number(text) : text),
+  number: text => (NUMBER.test(text) ? Number(text) : text),
+  boolean: text => (text === 'true' || text === 'on' ? true : text === 'false' ? false : text),
+}
+
 /** The value of the text of one field for its schema. A text that does not convert stays text. */
 function fromText(schema: FunctionSchema, text: string): unknown {
   if ('enum' in schema)
     return schema.enum.find(item => typeof item === 'number' && String(item) === text) ?? text
   const type = typeOf(schema)!
   if (text === '' && (type.nullable || type.name === 'null')) return null
-  if (type.name === 'integer')
-    return text.length <= MAX_INTEGER_TEXT && INTEGER.test(text) ? Number(text) : text
-  if (type.name === 'number') return NUMBER.test(text) ? Number(text) : text
-  if (type.name === 'boolean')
-    return text === 'true' || text === 'on' ? true : text === 'false' ? false : text
-  return text
+  return TEXT_VALUES[type.name]?.(text) ?? text
 }
 
 /** Gives `false` to each boolean key that is not there, in each object of the form. */
@@ -659,6 +740,14 @@ export function formArgs(
   fields: FormFields,
   csrfField?: string,
 ): Record<string, unknown> {
+  const args: Record<string, unknown> = {}
+  for (const entry of groupTexts(fields, csrfField)) setField(schema, args, entry)
+  uncheckedBoxes(schema, args)
+  return args
+}
+
+/** The texts of each field name, in order, with no dropped field. */
+function groupTexts(fields: FormFields, csrfField: string | undefined): Map<string, string[]> {
   const texts = new Map<string, string[]>()
   for (const [name, text] of fields) {
     if (dropped(name, csrfField)) continue
@@ -666,33 +755,42 @@ export function formArgs(
     if (list) list.push(text)
     else texts.set(name, [text])
   }
-  const args: Record<string, unknown> = {}
-  for (const [name, all] of texts) {
-    const found = fieldSchema(schema, name)
-    const unknown = () => define(args, name, all.at(-1))
-    if (found === undefined) {
-      unknown()
-      continue
-    }
-    const { keys, leaf, optional } = found
-    const object = parentOf(args, keys)
-    const key = keys.at(-1)!
-    // A path through a text (`author=x&author.name=y`), or a key that an earlier field set.
-    if (object === undefined || Object.hasOwn(object, key)) {
-      unknown()
-      continue
-    }
-    if ('items' in leaf) {
-      object[key] = all.map(text => fromText(leaf.items, text))
-      continue
-    }
-    const text = all.at(-1)!
-    const value = fromText(leaf, text)
-    if (text === '' && value !== null && optional) continue
-    object[key] = value
+  return texts
+}
+
+/** Sets the value of one field name in `args`, from its texts and its place in the schema. */
+function setField(
+  schema: FunctionObjectSchema,
+  args: Record<string, unknown>,
+  [name, all]: [string, string[]],
+): void {
+  const found = fieldSchema(schema, name)
+  const object = found && parentOf(args, found.keys)
+  const key = found?.keys.at(-1)
+  // An unknown name, a path through a text (`author=x&author.name=y`), or a key that an earlier
+  // field set.
+  if (!found || object === undefined || Object.hasOwn(object, key!)) {
+    define(args, name, all.at(-1))
+    return
   }
-  uncheckedBoxes(schema, args)
-  return args
+  assignField({ object, key: key! }, found, all)
+}
+
+/** Sets the value of a known field: a list for a list of the schema, else the last text. */
+function assignField(
+  slot: { object: Record<string, unknown>; key: string },
+  { leaf, optional }: { leaf: FunctionSchema; optional: boolean },
+  all: string[],
+): void {
+  const { object, key } = slot
+  if ('items' in leaf) {
+    object[key] = all.map(text => fromText(leaf.items, text))
+    return
+  }
+  const text = all.at(-1)!
+  const value = fromText(leaf, text)
+  if (text === '' && value !== null && optional) return
+  object[key] = value
 }
 
 /** A password field: the last dot-separated part of its name matches `(^|-)password(-|$)`. */
@@ -711,17 +809,26 @@ export function formValues(
   csrfField?: string,
 ): Record<string, string | string[]> {
   const values: Record<string, string | string[]> = {}
-  for (const [name, text] of fields) {
-    if (dropped(name, csrfField) || isPassword(name)) continue
-    const leaf = fieldSchema(schema, name)?.leaf
-    if (leaf === undefined || !('items' in leaf)) define(values, name, text)
-    else {
-      const list = values[name]
-      if (Array.isArray(list)) list.push(text)
-      else values[name] = [text]
-    }
+  for (const field of fields) {
+    if (dropped(field[0], csrfField) || isPassword(field[0])) continue
+    addValue(values, field, fieldSchema(schema, field[0])?.leaf)
   }
   return values
+}
+
+/** Adds one text to the values: a list for a list of the schema, else the last text. */
+function addValue(
+  values: Record<string, string | string[]>,
+  [name, text]: [string, string],
+  leaf: FunctionSchema | undefined,
+): void {
+  if (leaf === undefined || !('items' in leaf)) {
+    define(values, name, text)
+    return
+  }
+  const list = values[name]
+  if (Array.isArray(list)) list.push(text)
+  else values[name] = [text]
 }
 
 /** A path on this site in printable ASCII: one `/`, not `//` or `/\`. */
@@ -745,36 +852,46 @@ const isTexts = (value: unknown): value is string[] =>
  * texts). It throws a `FunctionCallError` otherwise. The render request and the cookie use it.
  */
 export function parseFormState(value: unknown): FormState {
-  const fail = (message: string): never => {
-    throw new FunctionCallError(message)
-  }
-  if (!isPlainObject(value)) return fail('a form state must be an object')
+  if (!isPlainObject(value)) return stateFail('a form state must be an object')
   for (const key of Object.keys(value))
-    if (!['name', 'error', 'values'].includes(key)) fail(`a form state has no key "${key}"`)
+    if (!['name', 'error', 'values'].includes(key)) stateFail(`a form state has no key "${key}"`)
   const { name, error, values } = value
-  if (!isFunctionName(name)) fail('name must be in kebab case')
-  if (!isPlainObject(error) || !KINDS.includes(error['kind'] as FunctionErrorKind))
-    return fail(`error must have a kind: ${KINDS.join(', ')}`)
-  for (const key of Object.keys(error))
-    if (key !== 'kind' && key !== 'fields') fail(`an error has no key "${key}"`)
-  const kind = error['kind'] as FunctionErrorKind
-  const fields = error['fields']
-  if (
-    'fields' in error &&
-    (kind !== 'invalid' || !isPlainObject(fields) || !Object.values(fields).every(isTexts))
-  )
-    fail('error.fields must be lists of texts, for the kind invalid only')
-  if (
-    'values' in value &&
-    (!isPlainObject(values) ||
-      !Object.values(values).every(item => typeof item === 'string' || isTexts(item)))
-  )
-    fail('values must be texts or lists of texts')
+  if (!isFunctionName(name)) stateFail('name must be in kebab case')
+  const read = readFormError(error)
+  if ('values' in value && !isFormValues(values))
+    stateFail('values must be texts or lists of texts')
   return {
     name: name as string,
-    error: 'fields' in error ? { kind, fields: fields as Record<string, string[]> } : { kind },
+    error: read,
     ...('values' in value ? { values: values as Record<string, string | string[]> } : {}),
   }
+}
+
+function stateFail(message: string): never {
+  throw new FunctionCallError(message)
+}
+
+const isFormValues = (values: unknown): boolean =>
+  isPlainObject(values) &&
+  Object.values(values).every(item => typeof item === 'string' || isTexts(item))
+
+/** The `error` of a form state: the kind and, for `invalid` only, the lists of texts. */
+function readFormError(error: unknown): FormState['error'] {
+  if (!isPlainObject(error) || !KINDS.includes(error['kind'] as FunctionErrorKind))
+    return stateFail(`error must have a kind: ${KINDS.join(', ')}`)
+  for (const key of Object.keys(error))
+    if (key !== 'kind' && key !== 'fields') stateFail(`an error has no key "${key}"`)
+  const kind = error['kind'] as FunctionErrorKind
+  if (!('fields' in error)) return { kind }
+  const fields = error['fields']
+  return { kind, fields: errorFields(kind, fields) }
+}
+
+/** The `fields` of an error: lists of texts, for the kind `invalid` only. */
+function errorFields(kind: FunctionErrorKind, fields: unknown): Record<string, string[]> {
+  if (kind !== 'invalid' || !isPlainObject(fields) || !Object.values(fields).every(isTexts))
+    return stateFail('error.fields must be lists of texts, for the kind invalid only')
+  return fields as Record<string, string[]>
 }
 
 /** The bytes in base64url with no padding (RFC 4648, section 5). `btoa`: no Node built-in. */

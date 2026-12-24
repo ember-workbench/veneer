@@ -176,6 +176,21 @@ def _text(value: Any, what: str) -> str:
     return value
 
 
+def _head_parts(page: Page, assets: Assets) -> list[str]:
+    """The parts of `<head>` after the two meta lines: the head of the page, the tags of the
+    styles and the scripts, and `assets.head`.
+    """
+    return [
+        page.head,
+        *(f'<link rel="stylesheet" href="{url.translate(_ATTRIBUTE)}">' for url in assets.styles),
+        *(
+            f'<script type="module" src="{url.translate(_ATTRIBUTE)}"></script>'
+            for url in assets.scripts
+        ),
+        assets.head,
+    ]
+
+
 def document(
     page: Page,
     *,
@@ -213,15 +228,7 @@ def document(
     - The document ends with a newline.
     """
     assets = as_assets(assets)
-    head = [
-        page.head,
-        *(f'<link rel="stylesheet" href="{url.translate(_ATTRIBUTE)}">' for url in assets.styles),
-        *(
-            f'<script type="module" src="{url.translate(_ATTRIBUTE)}"></script>'
-            for url in assets.scripts
-        ),
-        assets.head,
-    ]
+    head = _head_parts(page, assets)
     body = page.body
     if root_id is not None:
         body = f'<div id="{_text(root_id, "root_id").translate(_ATTRIBUTE)}">{body}</div>'
@@ -291,6 +298,7 @@ def _fallback_page(
     return Page(200, "", "", {"url": url, "props": props})
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 def render_page(
     client: Client,
     url: str,
@@ -326,6 +334,7 @@ def render_page(
     return _with_state(_page(result), csrf, form)
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 async def render_page_async(
     client: AsyncClient,
     url: str,
@@ -359,6 +368,7 @@ def _fallback_island(
     return island_markup(name, props, "", encoder)
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 def render_island(
     client: Client,
     name: str,
@@ -390,6 +400,7 @@ def render_island(
         return _fallback_island(error, name, props, client.encoder, logger)
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 async def render_island_async(
     client: AsyncClient,
     name: str,

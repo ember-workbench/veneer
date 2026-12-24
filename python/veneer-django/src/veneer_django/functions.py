@@ -110,18 +110,25 @@ def _form_post(request: HttpRequest, name: str) -> fn.Answer:
     fields = fn.form_fields(fn.read_limited(request.read))
     if isinstance(fields, fn.Answer):
         return fields
-    token = request.META.get("HTTP_X_CSRF_TOKEN") or last_text(fields, CSRF_FIELD) or ""
-    if not _csrf_passes(request, token):
+    if not _csrf_passes(request, _form_token(request, fields)):
         return fn.FORBIDDEN
     entry = fn.form_entry(registry, name)
     if isinstance(entry, fn.Answer):
         return entry
-    args = fn.read_form_args(entry, fields, CSRF_FIELD)
-    answer = args if isinstance(args, fn.Answer) else _run(entry, args, request)
+    answer = _form_run(entry, fields, request)
     js = request.META.get("HTTP_VENEER_FUNCTION") == "1"
     return fn.form_answer(
         entry, fields, answer, js=js, secure=request.is_secure(), csrf_field=CSRF_FIELD
     )
+
+
+def _form_token(request: HttpRequest, fields: Any) -> str:
+    return request.META.get("HTTP_X_CSRF_TOKEN") or last_text(fields, CSRF_FIELD) or ""
+
+
+def _form_run(entry: fn.Entry, fields: Any, request: HttpRequest) -> fn.Answer:
+    args = fn.read_form_args(entry, fields, CSRF_FIELD)
+    return args if isinstance(args, fn.Answer) else _run(entry, args, request)
 
 
 def _forward(entry: fn.Entry, args: Any, request: HttpRequest) -> fn.Answer:

@@ -25,6 +25,7 @@ from urllib.parse import quote
 from .config import Config, forwarded_headers
 from .functions.form import form_cookie_delete, has_form_cookie, is_form, read_form_cookie
 from .pages import (
+    PropsAnswer,
     _props,
     is_path,
     page_state,
@@ -99,6 +100,23 @@ async def _send(send: Send, status: int, headers: list[tuple[str, str]], body: b
     await send({"type": "http.response.body", "body": body})
 
 
+async def _answer_props(send: Send, answer: PropsAnswer, delete: list[tuple[str, str]]) -> None:
+    length = ("content-length", str(len(answer.body)))
+    await _send(send, answer.status, [*answer.headers.items(), length, *delete], answer.body)
+
+
+async def _answer_redirect(send: Send, location: str, headers: list[tuple[str, str]]) -> None:
+    redirect = [("location", location), ("content-type", "text/html; charset=utf-8")]
+    await _send(send, 302, [*redirect, ("content-length", "0"), *headers], b"")
+
+
+async def _answer_html(
+    send: Send, status: int, html: bytes, headers: list[tuple[str, str]]
+) -> None:
+    content = [("content-type", "text/html; charset=utf-8"), ("content-length", str(len(html)))]
+    await _send(send, status, content + headers, html)
+
+
 async def render(
     scope: Scope,
     send: Send,
@@ -119,9 +137,7 @@ async def render(
     form, delete = form_state(scope)
     if wants_props(request_headers(scope).get("accept")):
         state = page_state({"url": url, "props": _props(props)}, form=form)
-        answer = props_answer(state, status, config.encoder)
-        length = ("content-length", str(len(answer.body)))
-        await _send(send, answer.status, [*answer.headers.items(), length, *delete], answer.body)
+        await _answer_props(send, props_answer(state, status, config.encoder), delete)
         return
     page = await render_page_async(
         config.async_client(),
@@ -132,15 +148,12 @@ async def render(
         logger=logger,
         form=form,
     )
-    headers = list(response_headers(page).items())
     if page.location is not None:
-        redirect = [("location", page.location), ("content-type", "text/html; charset=utf-8")]
-        await _send(send, 302, [*redirect, ("content-length", "0"), *headers], b"")
+        await _answer_redirect(send, page.location, list(response_headers(page).items()))
         return
     html = config.document(page).encode("utf-8")
-    content = [("content-type", "text/html; charset=utf-8"), ("content-length", str(len(html)))]
-    headers = list(vary_accept(response_headers(page)).items())
-    await _send(send, page.status if status is None else status, content + headers + delete, html)
+    headers = [*vary_accept(response_headers(page)).items(), *delete]
+    await _answer_html(send, page.status if status is None else status, html, headers)
 
 
 async def island(

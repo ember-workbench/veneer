@@ -13,7 +13,9 @@ export function veneerLiterals(options: TransformOptions = {}): Plugin {
     enforce: 'pre',
     transform(code, id) {
       const path = id.split('?')[0] ?? id
-      if (!templates.test(path)) return null
+      if (!templates.test(path)) {
+        return null
+      }
       const result = transformModule(code, path, options)
       return result.changed ? { code: result.code, map: result.map } : null
     },
