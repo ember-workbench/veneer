@@ -10,9 +10,9 @@ export interface Version {
   text: string
 }
 
-const VERSION = /^v?(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?$/
+const VERSION = /^v?(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
 
-/** Reads a version. A missing or "x" part is 0: `7.x` is 7.0.0. */
+/** Reads a version, with no build metadata. A missing or "x" part is 0: `7.x` is 7.0.0. */
 export function parseVersion(text: string): Version | null {
   const match = VERSION.exec(text.trim())
   if (!match) return null

@@ -17,6 +17,9 @@ describe('lowerBound', () => {
     ['npm:@veneer-ts/ember-source@7.4.2-veneer.1', '7.4.2'],
     ['npm:@veneer-ts/ember-source@7.5.0-beta.4.veneer.1', '7.5.0-beta.4'],
     ['npm:ember-source@~7.2.0', '7.2.0'],
+    // The version of a canary build of ember-source has the commit after "+".
+    ['7.5.0-alpha.3+0a1b2c3d', '7.5.0-alpha.3'],
+    ['^7.4.2+build.5', '7.4.2'],
     ['*', null],
     ['latest', null],
     ['<7.0.0', null],
