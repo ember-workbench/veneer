@@ -308,20 +308,27 @@ def _join(path: str, key: str | int) -> str:
     return f"{path}.{key}" if path else f"{key}"
 
 
-def _check_object(
-    schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, list[str]]
-) -> dict[str, Any]:
-    properties = schema["properties"]
-    out = {}
-    for key in sorted(properties):
-        if key in value:
-            out[key] = _check(properties[key], value[key], _join(path, key), fields)
-        elif key in schema["required"]:
-            fields[_join(path, key)] = ["is required"]
+def _is_leaf(schema: Mapping[str, Any], value: Any) -> bool:
+    return value is None or "type" not in schema
+
+
+def _is_list_of(schema: Mapping[str, Any], value: Any) -> bool:
+    return isinstance(value, list) and "items" in schema
+
+
+def _flag_missing(
+    schema: Mapping[str, Any], key: str, path: str, fields: dict[str, list[str]]
+) -> None:
+    if key in schema["required"]:
+        fields[_join(path, key)] = ["is required"]
+
+
+def _flag_extra_keys(
+    properties: Mapping[str, Any], value: Any, path: str, fields: dict[str, list[str]]
+) -> None:
     for key in value:
         if key not in properties:
             fields[_join(path, key)] = ["is not allowed"]
-    return out
 
 
 def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, list[str]]) -> Any:
@@ -333,14 +340,23 @@ def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, l
     if message is not None:
         fields[path] = [message]
         return None
-    if value is None or "type" not in schema:
+    if _is_leaf(schema, value):
         return value
-    if isinstance(value, list) and "items" in schema:
+    if _is_list_of(schema, value):
         return [
             _check(schema["items"], item, _join(path, i), fields) for i, item in enumerate(value)
         ]
     if "properties" in schema:
-        return _check_object(schema, value, path, fields)
+        # The recursion is direct: a helper between would use more stack frames for each level.
+        properties = schema["properties"]
+        out = {}
+        for key in sorted(properties):
+            if key in value:
+                out[key] = _check(properties[key], value[key], _join(path, key), fields)
+            else:
+                _flag_missing(schema, key, path, fields)
+        _flag_extra_keys(properties, value, path, fields)
+        return out
     return value
 
 
@@ -375,20 +391,18 @@ def _read_attribute(value: Any, name: str) -> Any:
     return getattr(value, name, _MISSING)
 
 
-def _walk_object(
-    schema: Mapping[str, Any], value: Any, read: Callable[[str], str], write: Callable[[str], str]
-) -> dict[str, Any]:
-    out = {}
-    for key, child in schema["properties"].items():
-        item = _read_attribute(value, read(key))
-        if item is _MISSING:
-            continue
-        # Python has no `undefined`: None for an optional key that cannot be null is no key,
-        # for example a Pydantic field `count: int = None` that the call did not send.
-        if item is None and key not in schema.get("required", ()) and not _nullable(child):
-            continue
-        out[write(key)] = _walk(child, item, read, write)
-    return out
+def _declared_item(
+    schema: Mapping[str, Any], key: str, child: Mapping[str, Any], value: Any, name: str
+) -> Any:
+    """The item of a declared key that `_walk` copies, or `_MISSING` for a key that it skips."""
+    item = _read_attribute(value, name)
+    if item is _MISSING:
+        return _MISSING
+    # Python has no `undefined`: None for an optional key that cannot be null is no key,
+    # for example a Pydantic field `count: int = None` that the call did not send.
+    if item is None and key not in schema.get("required", ()) and not _nullable(child):
+        return _MISSING
+    return item
 
 
 def _walk(
@@ -405,7 +419,13 @@ def _walk(
         return [_walk(schema["items"], item, read, write) for item in value]
     if value is None or isinstance(value, (str, int, float)) or "properties" not in schema:
         return value
-    return _walk_object(schema, value, read, write)
+    # The recursion is direct: a helper between would use more stack frames for each level.
+    out = {}
+    for key, child in schema["properties"].items():
+        item = _declared_item(schema, key, child, value, read(key))
+        if item is not _MISSING:
+            out[write(key)] = _walk(child, item, read, write)
+    return out
 
 
 def _nullable(schema: Mapping[str, Any]) -> bool:
