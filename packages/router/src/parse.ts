@@ -171,11 +171,14 @@ const isRouterValue = (
   (init.type === 'ClassExpression' && extendsBase(init.superClass)) ||
   isExtendCall(init, extendsBase)
 
-/** The names of the router classes in the file: each class that extends the Ember router. */
+/**
+ * The names of the router classes in the file: each class that extends the Ember router, or that
+ * extends a router class above it.
+ */
 function routerNames(program: Statement[]): Set<string> {
   const bases = routerBases(program)
   const extendsBase = (node: Callee | null | undefined): boolean =>
-    node?.type === 'Identifier' && bases.has(node.name)
+    node?.type === 'Identifier' && (bases.has(node.name) || routers.has(node.name))
   const routers = new Set<string>()
   const classes = new Set<string>()
   for (const statement of program) {

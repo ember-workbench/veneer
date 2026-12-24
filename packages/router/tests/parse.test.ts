@@ -380,6 +380,19 @@ Router.map(function () {
     expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
   })
 
+  it('reads a router with a base class in the same file', () => {
+    const source = `import EmberRouter from '@ember/routing/router'
+class BaseRouter extends EmberRouter {}
+export default class Router extends BaseRouter {}
+Router.map(function () {
+  this.route('about')
+})
+`
+    const map = parseRouter(source)
+    expect(map.warnings).toEqual([])
+    expect(names(map)).toEqual(['about', 'application', 'index'])
+  })
+
   it('does not read a .map call on a value that is not a router', () => {
     const source = `import EmberRouter from '@ember/routing/router'
 export default class Router extends EmberRouter {}
