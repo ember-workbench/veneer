@@ -7,6 +7,7 @@ import {
 } from '@babel/parser'
 import {
   buildRouteMap,
+  isReadablePath,
   type RouteDsl,
   type RouteEntry,
   type RouteNode,
@@ -272,6 +273,18 @@ class Reader {
 
     const { options, callback } = this.routeArgs(name, args)
     if (!options) return
+    // A route with a callback, and each route with substates, also has an error route: its path
+    // has the name.
+    const hasError = callback !== undefined || dsl.enableLoadingSubstates
+    const paths = [options.path ?? `/${name}`, ...(hasError ? [`/${name}_error`] : [])]
+    const bad = paths.find(path => !isReadablePath(path))
+    if (bad !== undefined) {
+      this.warn(
+        call,
+        `The path '${bad}' of route '${name}' has a bad percent escape. Ember cannot read it. veneer-routes skips this route.`,
+      )
+      return
+    }
 
     if (!callback) {
       dsl.route(name, options, undefined, { loc: where(call) })

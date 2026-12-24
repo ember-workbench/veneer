@@ -102,7 +102,7 @@ export class RouteDsl {
 
   constructor(
     readonly parent: string | null,
-    private readonly enableLoadingSubstates: boolean,
+    readonly enableLoadingSubstates: boolean,
   ) {}
 
   /** `this.route(name, options, callback)`. `callback` gets the DSL of the child routes. */
@@ -222,6 +222,16 @@ const normalize = (segment: string): string =>
   segment.length < 3 || !segment.includes('%')
     ? segment
     : decodeURIComponent(segment).replace(RESERVED, encodeURIComponent)
+
+/** False for a path that Ember cannot read: `normalizeSegment` throws for a bad percent escape. */
+export function isReadablePath(path: string): boolean {
+  try {
+    for (const segment of path.split('/')) normalize(segment.replace(/^[:*]/, ''))
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** `parse` of route-recognizer, without the empty segments. */
 function parts(path: string): Part[] {

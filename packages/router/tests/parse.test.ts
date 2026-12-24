@@ -521,6 +521,30 @@ describe('parseRouter: forms that it does not read', () => {
     ])
   })
 
+  it('warns for a path with a bad percent escape, and skips the route', () => {
+    const map = parseBody(`  this.route('sale', { path: '/100%' })\n  this.route('ok')`)
+    expect(names(map)).toEqual(['application', 'index', 'ok'])
+    expect(map.warnings).toEqual([
+      {
+        message:
+          "The path '/100%' of route 'sale' has a bad percent escape. Ember cannot read it. veneer-routes skips this route.",
+        line: BODY_LINE,
+        column: 3,
+      },
+    ])
+    // With no path option, the path is the name.
+    expect(warningsOf(`  this.route('100%')`)[0]?.message).toContain("The path '/100%'")
+    // The error route that Ember adds has the name in its path.
+    const named = `  this.route('100%', { path: '/sale' })`
+    expect(parseBody(named).warnings).toEqual([])
+    expect(parseBody(named, true).warnings[0]?.message).toContain("The path '/100%_error'")
+    expect(warningsOf(`  this.route('100%', { path: '/sale' }, function () {})`)).toHaveLength(1)
+    // Ember decodes the name of a dynamic segment too.
+    expect(warningsOf(`  this.route('a', { path: '/:id%zz' })`)).toHaveLength(1)
+    // A good escape, and a short segment that Ember does not decode.
+    expect(entry(parseBody(`  this.route('a', { path: '/a%20b/%' })`), 'a').url).toBe('/a b/%')
+  })
+
   it('warns for an option that Ember does not use, and keeps the route', () => {
     const map = parseBody(`  this.route('post', { paht: '/p' })`)
     expect(names(map)).toEqual(['application', 'index', 'post'])
