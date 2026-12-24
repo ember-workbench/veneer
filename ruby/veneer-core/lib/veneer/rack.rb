@@ -23,6 +23,11 @@ module Veneer
     # The content type of a page.
     HTML = "text/html; charset=utf-8"
 
+    # The headers of a result that the adapter writes itself: they describe the body or the
+    # redirect. The adapter does not copy them.
+    OWN_HEADERS = %w[location content-length content-type].freeze
+    private_constant :OWN_HEADERS
+
     # Renders the page of the Ember app for the request of env. Returns a Rack response.
     #
     # - env: the Rack env of the request.
@@ -77,12 +82,12 @@ module Veneer
         warn_log(env, "veneer: the sidecar is not available (#{error.message}). " \
                       "The page renders in the browser only.")
       end
-      headers = delete_form_cookie(env, result.headers.except("location"))
+      headers = delete_form_cookie(env, result.headers.except(*OWN_HEADERS))
       return redirect(result, headers) if result.redirect?
 
       headers["content-type"] = HTML
       # The same URL gives the props-only answer for another Accept header.
-      headers["vary"] = [headers["vary"], "Accept"].compact.join(", ")
+      headers["vary"] = vary_accept(headers["vary"].to_s)
       result = result.with(state: result.state.merge("form" => form)) if form
       [status || result.status, headers, body(env) { Veneer.page_html(result, assets:, lang:, root_id:) }]
     end
@@ -92,6 +97,15 @@ module Veneer
       env["rack.url_scheme"] == "https"
     end
     private_class_method :secure?
+
+    # The Vary header with Accept, one time. "*" stays "*", as in vary_accept() of the Python core.
+    def self.vary_accept(vary)
+      names = vary.split(",").map { |name| name.strip.downcase }
+      return vary if names.intersect?(%w[accept *])
+
+      vary.strip.empty? ? "Accept" : "#{vary}, Accept"
+    end
+    private_class_method :vary_accept
 
     # The headers with the Set-Cookie value that deletes the veneer-form cookie of the scheme, when
     # the request has that cookie (also with a bad value).

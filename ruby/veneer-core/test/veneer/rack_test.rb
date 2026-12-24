@@ -132,6 +132,32 @@ class RackPageTest < Minitest::Test
     assert_equal "text/html; charset=utf-8", get("/posts/1").headers["content-type"]
   end
 
+  def test_the_headers_of_the_body_of_the_sidecar_do_not_go_into_the_response
+    body_headers = { "content-length" => "5", "content-type" => "text/plain", "x-reason" => "moved" }
+    @sidecar.answer_json(200, PAGE.merge("headers" => body_headers))
+    env = Rack::MockRequest.env_for("/posts/1")
+
+    _status, headers, _body = Veneer::Rack.page(env)
+
+    assert_equal({ "x-reason" => "moved", "content-type" => "text/html; charset=utf-8", "vary" => "Accept" }, headers)
+
+    page = redirect_page("/posts/2")
+    @sidecar.answer_json(200, page.merge("headers" => page["headers"].merge(body_headers)))
+    status, headers, _body = Veneer::Rack.page(env)
+
+    assert_equal [302, "/posts/2", "moved"], [status, *headers.values_at("location", "x-reason")]
+    assert_empty headers.keys & %w[content-length content-type]
+  end
+
+  def test_adds_accept_to_the_vary_header_one_time
+    { nil => "Accept", "" => "Accept", "Accept-Language" => "Accept-Language, Accept", "accept" => "accept",
+      "Cookie, Accept" => "Cookie, Accept", "*" => "*" }.each do |sent, expected|
+      @sidecar.answer_json(200, PAGE.merge("headers" => { "vary" => sent }.compact))
+
+      assert_equal expected, Veneer::Rack.page(Rack::MockRequest.env_for("/posts/1"))[1]["vary"]
+    end
+  end
+
   def test_keeps_the_status_of_the_sidecar
     state = { "url" => "/nothing", "props" => {} }
     @sidecar.answer_json(200, PAGE.merge("status" => 404, "head" => "", "body" => "", "state" => state))
