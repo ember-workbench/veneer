@@ -226,6 +226,53 @@ describe('createVeneerHost: page', () => {
     expect(await host.page({ url: '/p/9', headers: {}, status: 422 })).toEqual(expected)
   })
 
+  it('gives a page for a status that is not a 3xx, and for a 3xx with no location', async () => {
+    const results: Partial<RenderResult>[] = [
+      { status: 201, headers: { location: '/a' } },
+      { status: 404, headers: { location: '/a' } },
+      { status: 302, headers: {} },
+    ]
+    for (const parts of results) {
+      const host = createVeneerHost({ render: async () => result(parts) })
+      const answer = await host.page({ url: '/', headers: {} })
+      expect(answer).toMatchObject({ redirect: false, status: parts.status })
+      expect(answer.headers).not.toHaveProperty('location')
+    }
+  })
+
+  it('deletes the form cookie in a redirect too', async () => {
+    const host = createVeneerHost({
+      render: async () => result({ status: 302, headers: { location: '/a' } }),
+    })
+    const answer = await host.page({ url: '/', headers: { cookie: 'veneer-form=bad' } })
+    expect(answer.headers).toEqual({ 'set-cookie': FORM_COOKIE_DELETE })
+  })
+
+  it('does not copy the headers of a different body', async () => {
+    const body = { 'content-length': '5', 'content-type': 'text/plain', 'x-a': 'b' }
+    const page = createVeneerHost({ render: async () => result({ headers: body }) })
+    expect((await page.page({ url: '/', headers: {} })).headers).toEqual({
+      'x-a': 'b',
+      'content-type': 'text/html; charset=utf-8',
+      vary: 'Accept',
+    })
+    const moved = createVeneerHost({
+      render: async () => result({ status: 302, headers: { ...body, location: '/a' } }),
+    })
+    expect((await moved.page({ url: '/', headers: {} })).headers).toEqual({ 'x-a': 'b' })
+  })
+
+  it('adds Accept to the vary header of the result, one time', async () => {
+    for (const [sent, expected] of [
+      ['Accept-Language', 'Accept-Language, Accept'],
+      ['Cookie, accept', 'Cookie, accept'],
+      ['*', '*'],
+    ]) {
+      const host = createVeneerHost({ render: async () => result({ headers: { vary: sent! } }) })
+      expect((await host.page({ url: '/', headers: {} })).headers['vary']).toBe(expected)
+    }
+  })
+
   it('refuses a redirect to a location that is not a path on this site', async () => {
     for (const location of ['https://evil.example/x', '//evil.example/x', '/\\evil.example', '']) {
       const host = createVeneerHost({

@@ -134,6 +134,18 @@ describe('veneer-sidecar', () => {
     expect(response.status).toBe(404)
   }, 20_000)
 
+  it('stops with a message for a port that is not a port', async () => {
+    for (const port of ['abc', '-1', '65536', '1.5', '']) {
+      const error = await stopped([app, `--port=${port}`])
+      expect(error.message).toContain(
+        `exit 2: veneer-sidecar: the port must be a whole number from 0 to 65535, not "${port}"`,
+      )
+    }
+    // An empty env var is no env var, as for the token.
+    expect((await stopped([app, '--port=x'], { VENEER_PORT: '' })).message).toContain('not "x"')
+    expect((await stopped([app], { VENEER_PORT: 'x' })).message).toContain('not "x"')
+  })
+
   it('stops with a message when the module has no render export', async () => {
     await expect(
       startCli([fileURLToPath(new URL('./fixtures/no-render.mjs', import.meta.url))]),

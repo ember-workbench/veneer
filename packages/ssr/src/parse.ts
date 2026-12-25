@@ -38,6 +38,12 @@ function readHeaders(headers: unknown): Record<string, string> {
   return names
 }
 
+function readUrl(url: unknown): string {
+  if (typeof url !== 'string' || !isPath(url))
+    throw new RenderRequestError('url must be a path on this site, for example "/posts/1"')
+  return url
+}
+
 function readProps(props: unknown): Record<string, unknown> {
   if (!isPlainObject(props)) throw new RenderRequestError('props must be an object')
   return props
@@ -53,10 +59,8 @@ export function parseRenderRequest(value: unknown): RenderRequest {
   onlyKeys(value, KEYS, 'a render request')
 
   const { url, headers = {}, props = {}, csrf, form } = value
-  if (typeof url !== 'string' || !isPath(url))
-    throw new RenderRequestError('url must be a path on this site, for example "/posts/1"')
   return {
-    url,
+    url: readUrl(url),
     headers: readHeaders(headers),
     props: readProps(props),
     ...(csrf === undefined ? {} : { csrf: readCsrf(csrf) }),
@@ -64,15 +68,15 @@ export function parseRenderRequest(value: unknown): RenderRequest {
   }
 }
 
+const isFilledText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
 /** The CSRF field of the host: an object with only `field` and `token`, two texts that are not empty. */
 function readCsrf(csrf: unknown): { field: string; token: string } {
   if (
     !isPlainObject(csrf) ||
     Object.keys(csrf).sort().join() !== 'field,token' ||
-    typeof csrf['field'] !== 'string' ||
-    typeof csrf['token'] !== 'string' ||
-    csrf['field'] === '' ||
-    csrf['token'] === ''
+    !isFilledText(csrf['field']) ||
+    !isFilledText(csrf['token'])
   )
     throw new RenderRequestError('csrf must be {"field": "<name>", "token": "<token>"}')
   return { field: csrf['field'], token: csrf['token'] }

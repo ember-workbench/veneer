@@ -47,7 +47,7 @@ try {
     args,
     allowPositionals: true,
     options: {
-      port: { type: 'string', default: process.env['VENEER_PORT'] ?? '4300' },
+      port: { type: 'string', default: process.env['VENEER_PORT'] || '4300' },
       host: { type: 'string', default: process.env['VENEER_HOST'] ?? '127.0.0.1' },
       'token-file': { type: 'string' },
       'allow-no-token': { type: 'boolean', default: false },
@@ -66,6 +66,15 @@ if (values.help || positionals.length !== 1) {
   console.log(usage)
   process.exit(values.help ? 0 : 2)
 }
+
+/** The number of a port option. Else the CLI stops. 0 gives a free port. */
+function portOf(text: string): number {
+  const port = text.trim() === '' ? Number.NaN : Number(text)
+  if (!Number.isInteger(port) || port < 0 || port > 65_535)
+    stop(`the port must be a whole number from 0 to 65535, not ${JSON.stringify(text)}`)
+  return port
+}
+const listenPort = portOf(values.port)
 
 /** The largest delay of `setTimeout`, as in `createSidecar`. */
 const MAX_LIMIT = 2_147_483_647
@@ -96,6 +105,13 @@ function readToken(file: string | undefined): string | undefined {
     const token = process.env[TOKEN_ENV]
     return token ? check(token, TOKEN_ENV) : undefined
   }
+  const token = readTokenFile(file)
+  if (token === '') stop(`the token file ${file} is empty`)
+  return check(token, `the token file ${file}`)
+}
+
+/** The text of a token file, with no white space at the ends: a file often ends with a line break. */
+function readTokenFile(file: string): string {
   let text: string
   try {
     text = readFileSync(file, 'utf8')
@@ -103,10 +119,7 @@ function readToken(file: string | undefined): string | undefined {
     const code = error instanceof Error && 'code' in error ? String(error.code) : String(error)
     stop(`cannot read the token file ${file}: ${code}`)
   }
-  // A file often ends with a line break.
-  const token = text.trim()
-  if (token === '') stop(`the token file ${file} is empty`)
-  return check(token, `the token file ${file}`)
+  return text.trim()
 }
 
 const token = readToken(values['token-file'])
@@ -167,10 +180,10 @@ const server = createSidecar({
   ...(functions ? { functions, functionTimeoutMs, maxRunningFunctions } : {}),
   ...(token === undefined ? {} : { token }),
 })
-server.listen(Number(values.port), values.host, () => {
+server.listen(listenPort, values.host, () => {
   // With --port 0 the system gives a free port: log the port that the server got.
   const address = server.address()
-  const port = typeof address === 'object' && address ? address.port : values.port
+  const port = typeof address === 'object' && address ? address.port : listenPort
   console.log(`veneer-sidecar: listening on http://${values.host}:${port}`)
 })
 for (const signal of ['SIGINT', 'SIGTERM'] as const)

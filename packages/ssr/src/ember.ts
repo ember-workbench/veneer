@@ -140,10 +140,6 @@ function catchRenderErrors(instance: EmberInstance): { readonly error: unknown }
   return caught
 }
 
-/**
- * Renders a stock Ember app in Node. For each request, the renderer makes an app instance with a
- * SimpleDOM document, as FastBoot did, visits the URL, and serializes the head and the body.
- */
 /** Boots the app of `factory` on the first call, and gives the same app to each later call. */
 function bootOnce(factory: AppFactory): () => Promise<EmberApplication> {
   let booted: Promise<EmberApplication> | undefined
@@ -159,6 +155,10 @@ function bootOnce(factory: AppFactory): () => Promise<EmberApplication> {
     }))
 }
 
+/**
+ * Renders a stock Ember app in Node. For each request, the renderer makes an app instance with a
+ * SimpleDOM document, as FastBoot did, visits the URL, and serializes the head and the body.
+ */
 export function createEmberRenderer(options: EmberRendererOptions): Render {
   const booted = bootOnce(options.app)
   // `_renderMode` is a private boot option: ember-source 7.4.2,

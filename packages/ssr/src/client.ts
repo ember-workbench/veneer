@@ -86,24 +86,11 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
       headers: { ...authorization, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (status >= 200 && status < 300) {
-      try {
-        return JSON.parse(text)
-      } catch (error) {
-        throw new RendererUnavailableError('the sidecar sent a body that is not JSON', {
-          cause: error,
-        })
-      }
-    }
+    if (status >= 200 && status < 300) return answerJson(text)
     // The answer of the sidecar to a missing or bad token has no detail: the client knows if it
     // sent a token.
     if (status === 401) throw new RenderRefusedError(token ? BAD_TOKEN : NO_TOKEN, status)
-    const message = errorMessage(text)
-    if (status >= 400 && status < 500)
-      throw new RenderRefusedError(message ?? `the sidecar answered ${status}`, status)
-    throw new RendererUnavailableError(
-      [`the sidecar answered ${status}`, message].filter(Boolean).join(': '),
-    )
+    throw answerError(status, errorMessage(text))
   }
 
   return {
@@ -123,6 +110,25 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
     },
   }
 }
+
+/** The JSON of a 2xx answer. */
+function answerJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    throw new RendererUnavailableError('the sidecar sent a body that is not JSON', {
+      cause: error,
+    })
+  }
+}
+
+/** The error of an answer that is not a 2xx: a refusal for a 4xx, else not available. */
+const answerError = (status: number, message: string | undefined): Error =>
+  status >= 400 && status < 500
+    ? new RenderRefusedError(message ?? `the sidecar answered ${status}`, status)
+    : new RendererUnavailableError(
+        [`the sidecar answered ${status}`, message].filter(Boolean).join(': '),
+      )
 
 const NO_TOKEN =
   'the sidecar answered 401: the client has no token. Give the client the token of the sidecar.'
