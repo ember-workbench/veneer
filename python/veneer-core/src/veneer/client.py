@@ -290,11 +290,14 @@ def _is_state(value: Any) -> bool:
     )
 
 
+def _is_status(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _is_render_result(value: Any) -> bool:
     return (
         isinstance(value, dict)
-        and isinstance(value.get("status"), int)
-        and not isinstance(value.get("status"), bool)
+        and _is_status(value.get("status"))
         and isinstance(value.get("head"), str)
         and isinstance(value.get("body"), str)
         and _is_text_map(value.get("headers"))

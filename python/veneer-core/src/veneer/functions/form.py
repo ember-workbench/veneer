@@ -206,18 +206,18 @@ def _set_field(
     schema: Mapping[str, Any], args: dict[str, Any], name: str, all_texts: list[str]
 ) -> None:
     declared = _declared_target(schema, args, name)
+    text = all_texts[-1]
     if declared is None:
-        args[name] = all_texts[-1]
+        args[name] = text
         return
     keys, leaf, optional, target = declared
     if "items" in leaf:
-        target[keys[-1]] = [_from_text(leaf["items"], text) for text in all_texts]
+        target[keys[-1]] = [_from_text(leaf["items"], item) for item in all_texts]
         return
-    text = all_texts[-1]
     value = _from_text(leaf, text)
-    if text == "" and value is not None and optional:
-        return
-    target[keys[-1]] = value
+    # An empty text of an optional key gives no key.
+    if text != "" or value is None or not optional:
+        target[keys[-1]] = value
 
 
 def form_args(
@@ -267,12 +267,10 @@ def form_values(
         if _dropped(name, csrf_field) or _is_password(name):
             continue
         found = _field_schema(schema, name)
-        if found is None or "items" not in found[1]:
-            values[name] = text
-        elif isinstance(values.get(name), list):
-            values[name].append(text)
+        if found is not None and "items" in found[1]:
+            values.setdefault(name, []).append(text)
         else:
-            values[name] = [text]
+            values[name] = text
     return values
 
 
@@ -299,18 +297,17 @@ def _is_texts(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
+def _is_messages(fields: Any) -> bool:
+    return isinstance(fields, dict) and all(_is_texts(item) for item in fields.values())
+
+
 def _check_state_error(error: Any) -> None:
     if not isinstance(error, dict) or error.get("kind") not in _KINDS:
         raise FormError(f"error must have a kind: {', '.join(_KINDS)}")
-    for key in error:
-        if key not in ("kind", "fields"):
-            raise FormError(f'an error has no key "{key}"')
-    fields = error.get("fields")
-    if "fields" in error and (
-        error["kind"] != "invalid"
-        or not isinstance(fields, dict)
-        or not all(_is_texts(item) for item in fields.values())
-    ):
+    unknown = [key for key in error if key not in ("kind", "fields")]
+    if unknown:
+        raise FormError(f'an error has no key "{unknown[0]}"')
+    if "fields" in error and not (error["kind"] == "invalid" and _is_messages(error["fields"])):
         raise FormError("error.fields must be lists of texts, for the kind invalid only")
 
 

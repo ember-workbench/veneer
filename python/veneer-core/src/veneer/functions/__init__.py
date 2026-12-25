@@ -455,11 +455,10 @@ def _is_error_answer(status: int, value: dict[str, Any]) -> bool:
     error = value.get("error")
     if sorted(value) != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
         return False
-    error_keys = sorted(error)
-    for code, kind in _ERROR_KINDS:
-        if status == code:
-            return error_keys == ["kind"] and error["kind"] == kind
-    return status == 422 and _is_invalid_error(error)
+    kind = next((kind for code, kind in _ERROR_KINDS if status == code), None)
+    if kind is None:
+        return status == 422 and _is_invalid_error(error)
+    return sorted(error) == ["kind"] and error["kind"] == kind
 
 
 def _is_invalid_error(error: dict[str, Any]) -> bool:

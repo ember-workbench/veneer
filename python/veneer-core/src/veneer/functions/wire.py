@@ -83,13 +83,11 @@ def _depth_over(value: Any, limit: int) -> bool:
     stack = [(value, 1)]
     while stack:
         item, level = stack.pop()
-        children = (
-            item.values() if isinstance(item, dict) else item if isinstance(item, list) else None
-        )
-        if children is None:
+        if not isinstance(item, (dict, list)):
             continue
         if level > limit:
             return True
+        children = item.values() if isinstance(item, dict) else item
         stack.extend((child, level + 1) for child in children)
     return False
 
@@ -265,12 +263,19 @@ def _in_enum(values: list[Any], value: Any) -> bool:
     return not isinstance(value, bool) and value in values
 
 
+#: The keys of the size of a type, and the noun of one item.
+_SIZES = {
+    "string": ("minLength", "maxLength", "character"),
+    "array": ("minItems", "maxItems", "item"),
+}
+
+
 def _size_error(name: str, schema: Mapping[str, Any], value: Any) -> str | None:
-    if name not in ("string", "array"):
+    sizes = _SIZES.get(name)
+    if sizes is None:
         return None
+    low, high, noun = sizes
     size = len(value)
-    noun = "character" if name == "string" else "item"
-    low, high = ("minLength", "maxLength") if name == "string" else ("minItems", "maxItems")
     if low in schema and size < schema[low]:
         return f"must have {_count(schema[low], noun)} or more"
     if high in schema and size > schema[high]:
@@ -361,7 +366,10 @@ def _check(schema: Mapping[str, Any], value: Any, path: str, fields: dict[str, l
 
 
 def _is_index(key: str) -> bool:
-    return key.isascii() and key.isdigit() and str(int(key)) == key and int(key) < 2**32 - 1
+    # An index has 10 digits or fewer. int() raises for a text of more than 4300 digits.
+    if len(key) > 10 or not (key.isascii() and key.isdigit()):
+        return False
+    return str(int(key)) == key and int(key) < 2**32 - 1
 
 
 def _js_order(fields: dict[str, list[str]]) -> dict[str, list[str]]:

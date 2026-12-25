@@ -38,15 +38,17 @@ def _fail(path: str, message: str) -> ManifestError:
 
 
 def _read_enum(value: dict[str, Any], path: str) -> None:
-    for key in value:
-        if key != "enum":
-            raise _fail(path, f'an enum has no key "{key}"')
-    values = value["enum"]
+    unknown = [key for key in value if key != "enum"]
+    if unknown:
+        raise _fail(path, f'an enum has no key "{unknown[0]}"')
+    _read_enum_values(value["enum"], path)
+
+
+def _read_enum_values(values: Any, path: str) -> None:
     if not isinstance(values, list) or not values:
         raise _fail(path, "enum must be a list of values")
-    for item in values:
-        if not isinstance(item, str) and not _has_type("integer", item):
-            raise _fail(path, "each enum value must be a string or an integer")
+    if not all(isinstance(item, str) or _has_type("integer", item) for item in values):
+        raise _fail(path, "each enum value must be a string or an integer")
     if len(set(values)) != len(values):
         raise _fail(path, "enum has a value two times")
 
@@ -56,12 +58,16 @@ def _is_nullable_pair(kind: Any) -> bool:
     return isinstance(kind, list) and len(kind) == 2 and kind[1] == "null" and kind[0] != "null"
 
 
+def _no_type(value: dict[str, Any], path: str) -> ManifestError:
+    if not value:
+        return _fail(path, "a schema must have a type or an enum")
+    return _fail(path, f'a schema has no key "{next(iter(value))}"')
+
+
 def _read_type_name(value: dict[str, Any], path: str) -> str:
     """The name of the type of `value`. It checks the `type` key and the other keys."""
     if "type" not in value:
-        key = next(iter(value), None)
-        message = "a schema must have a type or an enum" if key is None else None
-        raise _fail(path, message or f'a schema has no key "{key}"')
+        raise _no_type(value, path)
     kind = value["type"]
     pair = _is_nullable_pair(kind)
     name = kind[0] if pair else kind
@@ -169,10 +175,8 @@ def _read_entry(entry: Any, index: int, seen: set[str]) -> None:
     _read_schema(entry.get("result"), f"{name}.result")
 
 
-def parse_manifest(value: Any) -> dict[str, Any]:
-    """Checks a manifest and each schema in it, and returns it. It raises a `ManifestError` that
-    names the path, for example `create-comment.args.properties.body: …`.
-    """
+def _read_version(value: Any) -> None:
+    """Checks the keys and the version of a manifest."""
     if not isinstance(value, dict):
         raise ManifestError("a manifest must be an object")
     for key in value:
@@ -180,6 +184,13 @@ def parse_manifest(value: Any) -> dict[str, Any]:
             raise ManifestError(f'a manifest has no key "{key}"')
     if value.get("version") != 1 or not _has_type("integer", value.get("version")):
         raise ManifestError("version must be 1")
+
+
+def parse_manifest(value: Any) -> dict[str, Any]:
+    """Checks a manifest and each schema in it, and returns it. It raises a `ManifestError` that
+    names the path, for example `create-comment.args.properties.body: …`.
+    """
+    _read_version(value)
     entries = value.get("functions")
     if not isinstance(entries, list):
         raise ManifestError("functions must be a list")
