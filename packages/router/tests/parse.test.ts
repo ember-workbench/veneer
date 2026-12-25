@@ -239,6 +239,23 @@ export default Router
   })
 })
 
+describe('parseRouter: two routes with the same path', () => {
+  it('gives the place of the first route when Ember adds the second route', () => {
+    const map = parseBody(`  this.route('a', { path: '/b_loading' })\n  this.route('b')`, true)
+    expect(map.warnings).toEqual([
+      {
+        message: `The routes 'a' and 'b_loading' have the same path '/b_loading'. Ember keeps only 'b_loading'.`,
+        line: BODY_LINE,
+        column: 3,
+      },
+    ])
+  })
+
+  it('does not warn for the same route two times', () => {
+    expect(parseBody(`  this.route('a')\n  this.route('a')`).warnings).toEqual([])
+  })
+})
+
 describe('parseRouter: the tree', () => {
   it('gives the routes as a tree, in the order of the router file', () => {
     const map = parseBody(`  this.route('about')
@@ -380,6 +397,37 @@ Router.map(function () {
     expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
   })
 
+  it('reads a router with a base class in the same file', () => {
+    const source = `import EmberRouter from '@ember/routing/router'
+class BaseRouter extends EmberRouter {}
+export default class Router extends BaseRouter {}
+Router.map(function () {
+  this.route('about')
+})
+`
+    const map = parseRouter(source)
+    expect(map.warnings).toEqual([])
+    expect(names(map)).toEqual(['about', 'application', 'index'])
+  })
+
+  it('reads only the class that extends the router, of the classes and the variables', () => {
+    const source = `import EmberRouter, { Other } from '@embroider/router'
+let later
+const Router = EmberRouter.extend({})
+class NotARouter extends Other {}
+NotARouter.map(function () {
+  this.route('nope')
+})
+Router[map](function () {
+  this.route('computed')
+})
+Router.map(function () {
+  this.route('about')
+})
+`
+    expect(names(parseRouter(source))).toEqual(['about', 'application', 'index'])
+  })
+
   it('does not read a .map call on a value that is not a router', () => {
     const source = `import EmberRouter from '@ember/routing/router'
 export default class Router extends EmberRouter {}
@@ -461,6 +509,36 @@ describe('parseRouter: forms that it does not read', () => {
     ])
   })
 
+  it('warns for this.mount with a name that it cannot read', () => {
+    const message =
+      "this.mount() mounts the engine '?'. veneer-routes does not read engines: its routes are not in the types."
+    expect(warningsOf(`  this.mount(ENGINE)`)[0]?.message).toBe(message)
+    expect(warningsOf(`  this.mount()`)[0]?.message).toBe(message)
+  })
+
+  it('warns for options that are methods, and for a call of a computed method', () => {
+    expect(warningsOf(`  this.route('post', { path() {} })`)).toEqual([
+      {
+        message:
+          "The path of route 'post' is not a string literal. veneer-routes skips this route.",
+        line: BODY_LINE,
+        column: 24,
+      },
+    ])
+    expect(warningsOf(`  this.route('post', { resetNamespace() {} })`)[0]?.message).toBe(
+      "The resetNamespace option of route 'post' is not true or false. veneer-routes skips this route.",
+    )
+    expect(warningsOf(`  this.route('post', { 1: 'x' })`)[0]?.message).toBe(
+      "Ember does not use the option '?' of route 'post'.",
+    )
+    expect(warningsOf(`  this.route('post', { overrideNameAssertion: true })`)).toEqual([])
+    expect(warningsOf(`  this['route']('post')`)).toHaveLength(1)
+  })
+
+  it('reads an option with a quoted key', () => {
+    expect(entry(parseBody(`  this.route('a', { 'path': '/b' })`), 'a').url).toBe('/b')
+  })
+
   it('warns for a spread argument, and skips the route', () => {
     expect(warningsOf(`  this.route(...args)`)).toEqual([
       {
@@ -519,6 +597,30 @@ describe('parseRouter: forms that it does not read', () => {
         column: 24,
       },
     ])
+  })
+
+  it('warns for a path with a bad percent escape, and skips the route', () => {
+    const map = parseBody(`  this.route('sale', { path: '/100%' })\n  this.route('ok')`)
+    expect(names(map)).toEqual(['application', 'index', 'ok'])
+    expect(map.warnings).toEqual([
+      {
+        message:
+          "The path '/100%' of route 'sale' has a bad percent escape. Ember cannot read it. veneer-routes skips this route.",
+        line: BODY_LINE,
+        column: 3,
+      },
+    ])
+    // With no path option, the path is the name.
+    expect(warningsOf(`  this.route('100%')`)[0]?.message).toContain("The path '/100%'")
+    // The error route that Ember adds has the name in its path.
+    const named = `  this.route('100%', { path: '/sale' })`
+    expect(parseBody(named).warnings).toEqual([])
+    expect(parseBody(named, true).warnings[0]?.message).toContain("The path '/100%_error'")
+    expect(warningsOf(`  this.route('100%', { path: '/sale' }, function () {})`)).toHaveLength(1)
+    // Ember decodes the name of a dynamic segment too.
+    expect(warningsOf(`  this.route('a', { path: '/:id%zz' })`)).toHaveLength(1)
+    // A good escape, and a short segment that Ember does not decode.
+    expect(entry(parseBody(`  this.route('a', { path: '/a%20b/%' })`), 'a').url).toBe('/a b/%')
   })
 
   it('warns for an option that Ember does not use, and keeps the route', () => {
