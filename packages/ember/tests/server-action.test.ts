@@ -98,6 +98,21 @@ describe('serverAction', () => {
     expect(post.isPending).toBe(true)
   })
 
+  it('clears the refresh flag after an error: the last call asked for no refresh', async () => {
+    const cause = new Error('boom')
+    const results = [{ ok: true, value: { id: 1, body: 'Hi' }, refresh: true }]
+    vi.stubGlobal('fetch', async () => {
+      const body = results.shift()
+      if (!body) throw cause
+      return new Response(JSON.stringify(body))
+    })
+    const post = serverAction(createComment)
+    await post.run({ postId: 1, body: 'Hi' })
+    expect(post.refresh).toBe(true)
+    await post.run({ postId: 1, body: 'Again' })
+    expect(post).toMatchObject({ refresh: false, error: { kind: 'failed' } })
+  })
+
   it('shows the last call that started: an earlier answer that comes later does not replace it', async () => {
     const answers = queuedFetch()
     const post = serverAction(createComment)

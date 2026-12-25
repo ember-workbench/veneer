@@ -180,6 +180,33 @@ describe('<Head> in the browser', () => {
     result.destroy()
   })
 
+  it('keeps the element of each tag of the server render that it still wants', async () => {
+    page = openPage()
+    page.document.head.innerHTML =
+      '<!-- a comment --> <meta name="static" content="stays">' +
+      '<meta name="robots" content="none" data-veneer-head>' +
+      '<meta property="og:title" content="Old" data-veneer-head>' +
+      '<link rel="canonical" href="/old" data-veneer-head>' +
+      '<link rel="alternate" href="/feed.xml" data-veneer-head>' +
+      // A second tag with the same key, a tag with no key, and a tag that `<Head>` cannot write.
+      '<meta name="robots" content="twice" data-veneer-head>' +
+      '<meta content="no key" data-veneer-head>' +
+      '<style data-veneer-head></style>'
+    const elements = [...page.document.head.children]
+    const result = render(
+      '<Head @canonical="/new" @link={{array (hash rel="alternate" href="/feed.xml")}} ' +
+        '@meta={{array (hash name="robots" content="none") (hash property="og:title" content="New")}} />',
+    )
+    expect([...page.document.head.children]).toEqual(elements.slice(0, 5))
+    for (const [i, element] of elements.slice(0, 5).entries())
+      expect(page.document.head.children[i]).toBe(element)
+    expect(elements[2]!.getAttribute('content')).toBe('New')
+    expect(elements[3]!.getAttribute('href')).toBe('/new')
+    result.destroy()
+    await renderSettled()
+    expect(page.document.head.querySelectorAll('*')).toHaveLength(1)
+  })
+
   it('asserts in development that each meta has a name or a property', () => {
     page = openPage()
     expect(() => render('<Head @meta={{array (hash content="no name")}} />')).toThrow(

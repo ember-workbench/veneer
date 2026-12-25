@@ -39,6 +39,26 @@ export interface VeneerRequest {
   status: number
 }
 
+/** True after a redirect, or for an answer of a different origin. */
+function isOtherPage(response: Response, location: Location): boolean {
+  if (response.redirected) return true
+  // `response.url` is empty for a `Response` that the page makes, not for an answer of fetch.
+  return response.url !== '' && new URL(response.url).origin !== location.origin
+}
+
+/** The state in a props-only answer. It throws for a 5xx status and for a body with no state. */
+async function stateOf(response: Response, url: string): Promise<VeneerState> {
+  // A 4xx answer with a valid state is a page too, for example a 404 after a function deleted
+  // the record of the page. `readState` refuses a 4xx answer that is not a state.
+  if (response.status >= 500)
+    throw new Error(`veneer: the props answer of ${url} has the status ${response.status}`)
+  // The body has the bytes of the text of the state script, so `readState` reads it.
+  const text = await response.text()
+  const state = readState({ getElementById: () => ({ textContent: text }) })
+  if (!state) throw new Error(`veneer: the props answer of ${url} is not a state`)
+  return state
+}
+
 /**
  * The props that the host loaded for the page, on the server and in the browser.
  *
@@ -158,29 +178,18 @@ export default class VeneerService extends Service {
     const { location } = globalThis
     const target = new URL(location.href)
     target.hash = ''
-    const url = `${target.pathname}${target.search}`
     const response = await globalThis.fetch(target, {
       headers: { Accept: PROPS_MEDIA_TYPE },
       credentials: 'same-origin',
       mode: 'same-origin',
     })
-    // `response.url` is empty for a `Response` that the page makes, not for an answer of fetch.
-    if (
-      response.redirected ||
-      (response.url !== '' && new URL(response.url).origin !== location.origin)
-    ) {
+    if (isOtherPage(response, location)) {
       location.reload()
       return
     }
-    // A 4xx answer with a valid state is a page too, for example a 404 after a function deleted
-    // the record of the page. `readState` refuses a 4xx answer that is not a state.
-    if (response.status >= 500)
-      throw new Error(`veneer: the props answer of ${url} has the status ${response.status}`)
-    // The body has the bytes of the text of the state script, so `readState` reads it.
-    const text = await response.text()
-    const state = readState({ getElementById: () => ({ textContent: text }) })
-    if (!state) throw new Error(`veneer: the props answer of ${url} is not a state`)
-    if (id !== this.#refreshes) return
+    const state = await stateOf(response, `${target.pathname}${target.search}`)
+    // A later refresh started, or the app is destroyed: this answer has no use.
+    if (id !== this.#refreshes || this.isDestroying) return
     this.#page.state = state
     setPageState(state)
     this.#taken.clear()
