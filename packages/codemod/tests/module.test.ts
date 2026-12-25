@@ -34,6 +34,16 @@ describe('rewriteModule', () => {
     expectSafe(source, 'a.hbs', result)
   })
 
+  it('keeps a call of a name that the module has only after a spread', () => {
+    const source = 'const f = (...hash) => <template>{{foo (hash a=1)}}</template>\n'
+    const result = rewriteModule(source, 'a.gjs')
+    expect(result).toMatchObject({ status: 'unchanged' })
+    if (result.status !== 'unchanged') return
+    expect(result.skipped.map(skip => skip.reason)).toEqual([
+      'the module binds "hash" to a different value: a literal needs the hash helper',
+    ])
+  })
+
   it('rewrites only the text of each <template> of a .gjs module', () => {
     const source = [
       "const items = ['(array 1)']",

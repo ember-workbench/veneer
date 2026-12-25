@@ -10,9 +10,10 @@ export interface Version {
   text: string
 }
 
-const VERSION = /^v?(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?$/
+const VERSION =
+  /^v?(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
 
-/** Reads a version. A missing or "x" part is 0: `7.x` is 7.0.0. */
+/** Reads a version, with no build metadata. A missing or "x" part is 0: `7.x` is 7.0.0. */
 export function parseVersion(text: string): Version | null {
   const match = VERSION.exec(text.trim())
   if (!match) return null
@@ -49,6 +50,18 @@ function compare(a: Version, b: Version): number {
   return a.prerelease < b.prerelease ? -1 : 1
 }
 
+/** The lowest version of one set of a range (the text between two "||"), or `null`. */
+function setBound(set: string): Version | null {
+  const words = set.trim().split(/\s+/)
+  const first = words[0] ?? ''
+  // ">= 7.1" has a space after the operator.
+  const spaced = /^(>=|=|\^|~)?$/.test(first)
+  const token = spaced ? (words[1] ?? '') : first
+  const version = /^(\^|~|>=|=)?(.*)$/.exec(token)
+  if (!version || /^[<>]/.test(token.replace(/^>=/, ''))) return null
+  return parseVersion(version[2]!)
+}
+
 /**
  * The lowest version that a dependency range permits, or `null` when the range has no lower
  * bound that the codemod can read (`*`, a tag, a path or a URL).
@@ -61,13 +74,7 @@ export function lowerBound(range: string): Version | null {
   if (npm) return lowerBound(npm[1]!)
   let lowest: Version | null = null
   for (const set of text.split('||')) {
-    const first = set.trim().split(/\s+/)[0] ?? ''
-    // ">= 7.1" has a space after the operator.
-    const operator = /^(>=|=|\^|~)?$/.test(first) ? first : ''
-    const token = operator ? (set.trim().split(/\s+/)[1] ?? '') : first
-    const version = /^(\^|~|>=|=)?(.*)$/.exec(token)
-    if (!version || /^[<>]/.test(token.replace(/^>=/, ''))) return null
-    const bound = parseVersion(version[2]!)
+    const bound = setBound(set)
     if (!bound) return null
     if (!lowest || compare(bound, lowest) < 0) lowest = bound
   }

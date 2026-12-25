@@ -21,6 +21,11 @@ const rewrites: [string, string, string][] = [
   ['an empty object', '{{foo (hash)}}', '{{foo {}}}'],
   ['a named param', '{{foo bar=(array 1)}}', '{{foo bar=[1]}}'],
   [
+    'the else block of a block',
+    '{{#if a}}{{b (array 1)}}{{else}}{{b (array 2)}}{{/if}}',
+    '{{#if a}}{{b [1]}}{{else}}{{b [2]}}{{/if}}',
+  ],
+  [
     'nested calls',
     '{{foo (array (hash a=1) (hash b=(array 2 3)))}}',
     '{{foo [{ a: 1 }, { b: [2, 3] }]}}',
@@ -213,6 +218,13 @@ describe('rewriteTemplate', () => {
   it('stops with a TemplateParseError for a template that Glimmer cannot parse', () => {
     expect(() => rewriteTemplate('{{foo')).toThrow(TemplateParseError)
   })
+})
+
+it('rewriteTemplate keeps the "~" of an object that is a full mustache', () => {
+  const source = '<Foo @a={{~hash a=1~}} />'
+  const result = rewriteTemplate(source)
+  expect(result.code).toBe('<Foo @a={{~ { a: 1 } ~}} />')
+  expect(rewriteLiterals(result.code)).toBe(withSpaces(source, result.padding))
 })
 
 describe('rewriteTemplate with strings', () => {

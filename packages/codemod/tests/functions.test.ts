@@ -189,6 +189,19 @@ describe('veneer functions', () => {
     expect(existsSync(join(temp, 'f.ts'))).toBe(false)
   })
 
+  it('stops for an option of adopt, and writes nothing', () => {
+    const args = ['functions', 'server-functions.json', '--out', 'app/server-functions.ts']
+    const dryRun = veneer(...args, '--dry-run')
+    expect(dryRun.status).toBe(2)
+    expect(dryRun.stderr).toMatch(/^veneer: only adopt and eject have --dry-run\n/)
+    for (const option of [['--features', 'vite'], ['--no-tests']]) {
+      const result = veneer(...args, ...option)
+      expect(result.status).toBe(2)
+      expect(result.stderr).toMatch(/^veneer: only adopt has --features and --no-tests\n/)
+    }
+    expect(existsSync(out())).toBe(false)
+  })
+
   it('needs one manifest and --out', () => {
     expect(veneer('functions', '--out', 'f.ts').stderr).toContain(
       'veneer: functions needs one manifest',
