@@ -84,6 +84,14 @@ export default defineConfig({
     expect(hasVeneerLiterals(blueprint)).toBe(false)
   })
 
+  it('finds the plugin after a spread', () => {
+    const plugins = 'export default { plugins: [...veneerLiterals(), x()] }\n'
+    const source = `import { veneerLiterals } from '@veneer-ts/compiler/vite'\n${plugins}`
+    expect(hasVeneerLiterals(source)).toBe(true)
+    expect(addVeneerLiterals(source, 'vite.config.mjs')).toBe(source)
+    expect(() => addVeneerLiterals(plugins, 'vite.config.mjs')).toThrow(ViteConfigError)
+  })
+
   it('stops when the import goes in a comment', () => {
     const source = "import x from 'x' /* the plugin\n of x */\nexport default { plugins: [x()] }\n"
     expect(() => addVeneerLiterals(source, 'vite.config.mjs')).toThrow(ViteConfigError)
