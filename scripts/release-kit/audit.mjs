@@ -123,7 +123,7 @@ export async function repoPackages(repo, source) {
     ? normalize(JSON.parse(configText))
     : normalize({ repo, npm: { packages: 'packages/*' } })
 
-  const npmDirs = await source.list(config.npm.packagesDir)
+  const npmDirs = config.npm ? await source.list(config.npm.packagesDir) : []
   const manifests = new Map()
   for (const dir of npmDirs) manifests.set(dir, await source.read(`${config.npm.packagesDir}/${dir}/package.json`))
   const npm = publicPackages(
@@ -198,6 +198,7 @@ export async function auditRepo(repo, { source, fetch, secrets = null, concurren
     npm,
     pypi,
     rubygems,
+    rubygemsOwner: found.config.rubygemsOwner ?? null,
     secrets,
   }
   Object.assign(result, judge(result))
@@ -221,7 +222,9 @@ export function judge(result) {
     ['RubyGems', result.rubygems],
   ]) {
     for (const p of list) {
-      if (!p.exists) problems.push(`${label} ${p.name}: not published`)
+      // RubyGems.org creates a new gem through OIDC only when the workflow names its owner.
+      const owner = label === 'RubyGems' && !result.rubygemsOwner ? '. A new gem needs "rubygemsOwner" in release-kit.json' : ''
+      if (!p.exists) problems.push(`${label} ${p.name}: not published${owner}`)
       else if (!p.attested) problems.push(`${label} ${p.name}: latest ${p.version} has no attestation (not OIDC)`)
       if (p.exists && p.local && compareVersions(p.local, p.version) > 0)
         warnings.push(`${label} ${p.name}: ${p.local} in the repo is newer than ${p.version} on the registry`)

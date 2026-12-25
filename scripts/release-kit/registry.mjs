@@ -19,8 +19,9 @@ export const RUBYGEMS = 'https://rubygems.org'
 export const NPM_TRUST_MIN = '11.15.0'
 
 // The settings of release-kit.json, with the default of each optional one.
-const KEYS = ['repo', 'node', 'npm', 'pages', 'prebuild', 'pypi', 'rubygems']
+const KEYS = ['repo', 'node', 'npm', 'app', 'pages', 'prebuild', 'pypi', 'rubygems', 'rubygemsOwner']
 const NPM_KEYS = ['packages', 'tag', 'build', 'legalFiles']
+const APP_KEYS = ['version', 'build', 'artifacts', 'os']
 
 /** The folder with release-kit.json, from `start` up. Null when there is none. */
 export function findRoot(start) {
@@ -41,8 +42,9 @@ export function validate(config) {
   if (config.node !== undefined && !/^\d+(\.\d+){0,2}$/.test(String(config.node)))
     problems.push('release-kit.json: "node" must be a Node version, such as "24" or "24.11.1"')
   const npm = config.npm
-  if (!npm || typeof npm !== 'object') problems.push('release-kit.json: "npm" is missing')
-  else {
+  if (npm === undefined && config.app === undefined) problems.push('release-kit.json: "npm" or "app" is missing')
+  else if (npm !== undefined && (!npm || typeof npm !== 'object')) problems.push('release-kit.json: "npm" must be an object')
+  else if (npm !== undefined) {
     for (const key of Object.keys(npm))
       if (!NPM_KEYS.includes(key)) problems.push(`release-kit.json: unknown key "npm.${key}"`)
     if (!(typeof npm.packages === 'string' && npm.packages.endsWith('/*') && isPath(npm.packages.slice(0, -2))))
@@ -53,6 +55,20 @@ export function validate(config) {
       problems.push('release-kit.json: "npm.build" must be one line of shell')
     if (npm.legalFiles !== undefined && !isNames(npm.legalFiles))
       problems.push('release-kit.json: "npm.legalFiles" must be a list of file names')
+  }
+  const app = config.app
+  if (app !== undefined && (!app || typeof app !== 'object')) problems.push('release-kit.json: "app" must be an object')
+  else if (app !== undefined) {
+    for (const key of Object.keys(app))
+      if (!APP_KEYS.includes(key)) problems.push(`release-kit.json: unknown key "app.${key}"`)
+    if (!(isPath(app.version) && /(^|\/)package\.json$/.test(app.version)))
+      problems.push('release-kit.json: "app.version" must be the path of a package.json, such as "app/package.json"')
+    if (!isCommand(app.build)) problems.push('release-kit.json: "app.build" must be one line of shell')
+    // The glob goes into YAML and a shell line, so only these characters.
+    if (!(typeof app.artifacts === 'string' && /^[\w.*-]+(\/[\w.*-]+)*$/.test(app.artifacts) && !app.artifacts.split('/').some(part => part === '.' || part === '..')))
+      problems.push('release-kit.json: "app.artifacts" must be a glob in the repo, such as "desktop/out/make/**/*"')
+    if (app.os !== undefined && !(Array.isArray(app.os) && app.os.length > 0 && app.os.every(os => typeof os === 'string' && /^[\w.-]+$/.test(os))))
+      problems.push('release-kit.json: "app.os" must be a list of runner names, such as ["macos-latest"]')
   }
   if (config.pages !== undefined && typeof config.pages !== 'boolean')
     problems.push('release-kit.json: "pages" must be true or false')
@@ -76,6 +92,18 @@ export function validate(config) {
         problems.push(`${at}: "gemspec" must be a file name that ends in .gemspec`)
     })
   }
+  // The account that owns a new gem. RubyGems.org creates a gem through a pending trusted
+  // publisher only when the workflow names its owner. Give the ID, not the handle: a handle can
+  // change and come back on another account.
+  const owner = config.rubygemsOwner
+  if (owner !== undefined) {
+    if (!/^\d+$/.test(String(owner)))
+      problems.push(
+        'release-kit.json: "rubygemsOwner" must be the ID of a RubyGems.org account (digits, on the page of its pending trusted publishers)',
+      )
+    if (!Array.isArray(config.rubygems) || config.rubygems.length === 0)
+      problems.push('release-kit.json: "rubygemsOwner" needs a gem in "rubygems"')
+  }
   return problems
 }
 
@@ -97,17 +125,21 @@ export function normalize(config) {
     repo: config.repo,
     slug: config.repo.split('/')[1],
     node: String(config.node ?? '24'),
-    npm: {
-      packages: config.npm.packages,
-      packagesDir: config.npm.packages.replace(/\/\*$/, ''),
-      tag: 'fixed',
-      build: config.npm.build ?? 'pnpm build',
-      legalFiles: config.npm.legalFiles ?? [],
-    },
+    npm: config.npm
+      ? {
+          packages: config.npm.packages,
+          packagesDir: config.npm.packages.replace(/\/\*$/, ''),
+          tag: 'fixed',
+          build: config.npm.build ?? 'pnpm build',
+          legalFiles: config.npm.legalFiles ?? [],
+        }
+      : null,
     pages: config.pages ?? false,
     prebuild: config.prebuild ?? null,
     pypi: config.pypi ?? [],
     rubygems: (config.rubygems ?? []).map(gem => ({ gemspec: `${gem.name}.gemspec`, ...gem })),
+    app: config.app ? { ...config.app, os: config.app.os ?? ['ubuntu-latest'] } : null,
+    rubygemsOwner: config.rubygemsOwner === undefined ? null : String(config.rubygemsOwner),
   }
 }
 
@@ -121,6 +153,7 @@ export const readConfig = root => normalize(JSON.parse(readFileSync(join(root, C
 export function npmWorkspace(config, { root, read, list } = {}) {
   read ??= path => readFileSync(join(root, path), 'utf8')
   list ??= path => (existsSync(join(root, path)) ? readdirSync(join(root, path)) : [])
+  if (!config.npm) return [] // an app repo has no npm package
   const base = config.npm.packagesDir
   const out = []
   for (const dir of list(base).sort()) {
