@@ -41,7 +41,6 @@ module Veneer
       return shaped if fields.empty?
 
       raise FunctionResultError, "the value does not match the result schema: #{fields.keys.join(", ")}"
-
     end
 
     # The JSON of a value, with each number as JSON.stringify writes it for the cases that the
@@ -73,16 +72,20 @@ module Veneer
       number.is_a?(Integer) && number.abs <= MAX_SAFE_INTEGER
     end
 
+    # The check of a value for each type name.
+    TYPE_CHECKS = {
+      "string" => ->(value) { value.is_a?(String) },
+      "integer" => ->(value) { safe_integer?(value) },
+      "number" => ->(value) { value.is_a?(Integer) || (value.is_a?(Float) && value.finite?) },
+      "boolean" => ->(value) { [true, false].include?(value) },
+      "null" => ->(value) { value.nil? },
+      "array" => ->(value) { value.is_a?(Array) },
+      "object" => ->(value) { value.is_a?(Hash) }
+    }.freeze
+    private_constant :TYPE_CHECKS
+
     def self.type?(name, value)
-      case name
-      when "string" then value.is_a?(String)
-      when "integer" then safe_integer?(value)
-      when "number" then value.is_a?(Integer) || (value.is_a?(Float) && value.finite?)
-      when "boolean" then [true, false].include?(value)
-      when "null" then value.nil?
-      when "array" then value.is_a?(Array)
-      when "object" then value.is_a?(Hash)
-      end
+      TYPE_CHECKS[name]&.call(value)
     end
 
     def self.count(number, noun)
@@ -91,15 +94,17 @@ module Veneer
 
     # The first message for a value, or nil. It does not look into the children.
     def self.own_error(schema, value)
-      if schema.key?("enum")
-        values = schema["enum"]
-        return values.include?(value) ? nil : "must be one of #{values.map { |item| json(item) }.join(", ")}"
-      end
+      return enum_error(schema["enum"], value) if schema.key?("enum")
+
       name, nullable = type_of(schema)
       return nil if nullable && value.nil?
       return "must be #{NOUNS[name]}#{" or null" if nullable}" unless type?(name, value)
 
       size_error(schema, name, value) || bound_error(schema, name, value)
+    end
+
+    def self.enum_error(values, value)
+      "must be one of #{values.map { |item| json(item) }.join(", ")}" unless values.include?(value)
     end
 
     def self.size_error(schema, name, value)
@@ -134,13 +139,14 @@ module Veneer
         fields[path] = [message]
         return nil
       end
-      return value if value.nil? || !schema.key?("type")
-      if value.is_a?(Array)
-        return value.each_with_index.map { |item, index| check(schema["items"], item, join(path, index), fields) }
-      end
-      return check_object(schema, value, path, fields) if value.is_a?(Hash)
+      return value unless schema.key?("type")
 
-      value.is_a?(Float) && type_of(schema).first == "integer" ? value.to_i : value
+      case value
+      when Array then value.each_with_index.map { |item, index| check(schema["items"], item, join(path, index), fields) }
+      when Hash then check_object(schema, value, path, fields)
+      when Float then type_of(schema).first == "integer" ? value.to_i : value
+      else value
+      end
     end
 
     def self.check_object(schema, value, path, fields)
@@ -173,7 +179,7 @@ module Veneer
       end
     end
 
-    private_class_method :safe_integer?, :type?, :count, :own_error, :size_error, :bound_error,
+    private_class_method :safe_integer?, :type?, :count, :own_error, :enum_error, :size_error, :bound_error,
                          :join, :check, :check_object, :walk
   end
 end
