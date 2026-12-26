@@ -9,15 +9,17 @@
       content="A live demo of Veneer: the query params of a URL as typed values, a bad value in stock Ember and with the package, the links of the typed router, and the type error of a wrong route name."
     />
     <link rel="canonical" href="https://ember-workbench.dev/veneer/demos/typed-routing/" />
-    <meta name="theme-color" content="#0b0b14" />
+    <meta name="theme-color" content="#1b1c1e" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
     />
+    <link rel="stylesheet" href="../../workbench-landing.css" />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../site.js" defer></script>
     <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
@@ -26,32 +28,48 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to the content</a>
-    <nav class="site-nav" aria-label="Site">
-      <div class="container">
-        <a href="../../index.html" class="brand-link"
-          ><img src="../../logo.svg" alt="" width="28" height="28" />Veneer</a
-        >
-        <ul>
-          <li><a href="../../index.html">Home</a></li>
-          <li><a href="../index.html">Demos</a></li>
-          <li><a href="../../docs/index.html">Plan</a></li>
-          <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
-          <li>
-            <div
-              data-scribe-palette
-              data-index="../../search-index.json"
-              data-label="Search the guide"
-            ></div>
-          </li>
-        </ul>
-      </div>
-    </nav>
+    <!-- workbench-header: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <header class="wb-header">
+<div class="wb-bar">
+<a class="wb-home" href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="26" height="26"><span>Ember Workbench</span></a>
+<a class="wb-tool" href="../../index.html"><img src="../../logo.svg" alt="" width="26" height="26">Veneer</a>
+<nav class="wb-nav" aria-label="Site">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+<a class="wb-search" data-workbench-search="header" href="https://ember-workbench.dev/?q=" aria-label="Search this site and the Workbench"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+<details class="wb-menu">
+<summary>Menu</summary>
+<nav aria-label="Site menu">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+</details>
+</div>
+</header>
+    <!-- /workbench-header -->
 
-    <main id="main" class="section">
-      <div class="container demo">
-        <p class="eyebrow">Demo 3 of 5</p>
+    <!-- The Scribe palette of this site. On ember-workbench.dev the palette of the Workbench takes its place. -->
+    <div
+      data-scribe-palette
+      data-index="../../search-index.json"
+      data-label="Search the guide"
+      hidden
+    ></div>
+
+    <main id="main" class="wb-page demo-page" style="--a: #d23b32; --at: #e6938e">
+      <div class="px demo">
         <h1>Typed query params and a typed router</h1>
-        <p class="lead">
+        <p class="sub">
           Stock Ember reads a query param as the type of its default, and takes any string as a
           route name. Veneer gives each param a codec, and gives the router the route types of the
           app, so TypeScript finds a wrong route name. The sidecar renders a real Ember app for each
@@ -126,32 +144,32 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { defineQueryParams, integer, list, routeQueryParams, string } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/query-params'</span></span>
+                  ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { defineQueryParams, integer, list, routeQueryParams, string } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/query-params'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> catalogParams</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({</span></span>
-<span class="line"><span style="color:#F0F3F6">  page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
-<span class="line"><span style="color:#F0F3F6">  tags: </span><span style="color:#DBB7FF">list</span><span style="color:#F0F3F6">(string).</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">([]),</span></span>
-<span class="line"><span style="color:#F0F3F6">})</span></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> const</span><span style="color:#E6B962"> catalogParams</span><span style="color:#CF9BEE"> =</span><span style="color:#8FB7F0"> defineQueryParams</span><span style="color:#EDEDEE">({</span></span>
+<span class="line"><span style="color:#EDEDEE">  page: integer.</span><span style="color:#8FB7F0">default</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">1</span><span style="color:#EDEDEE">),</span></span>
+<span class="line"><span style="color:#EDEDEE">  tags: </span><span style="color:#8FB7F0">list</span><span style="color:#EDEDEE">(string).</span><span style="color:#8FB7F0">default</span><span style="color:#EDEDEE">([]),</span></span>
+<span class="line"><span style="color:#EDEDEE">})</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> CatalogRoute </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Route</span><span style="color:#FFB757"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#DBB7FF"> routeQueryParams</span><span style="color:#FFB757">(</span><span style="color:#F0F3F6">catalogParams</span><span style="color:#FFB757">)</span></span>
-<span class="line"><span style="color:#DBB7FF">  model</span><span style="color:#FFB757">(params) </span><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> catalogParams.</span><span style="color:#DBB7FF">parse</span><span style="color:#F0F3F6">(params) </span><span style="color:#BDC4CC">// { page: 2, tags: ['ember'] }</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#FFB757">}</span></span></code></pre>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> CatalogRoute </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Route</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  queryParams </span><span style="color:#CF9BEE">=</span><span style="color:#8FB7F0"> routeQueryParams</span><span style="color:#E6B962">(</span><span style="color:#EDEDEE">catalogParams</span><span style="color:#E6B962">)</span></span>
+<span class="line"><span style="color:#8FB7F0">  model</span><span style="color:#E6B962">(params) </span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#CF9BEE">    return</span><span style="color:#EDEDEE"> catalogParams.</span><span style="color:#8FB7F0">parse</span><span style="color:#EDEDEE">(params) </span><span style="color:#9DA0A6">// { page: 2, tags: ['ember'] }</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> CatalogController </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#FFB757"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#FFB757">, </span><span style="color:#ADDCFF">'tags'</span><span style="color:#FFB757">]</span></span>
-<span class="line"><span style="color:#FFB757">  page </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> 1</span><span style="color:#BDC4CC"> // ?page=abc gives NaN</span></span>
-<span class="line"><span style="color:#FFB757">  tags </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> []</span></span>
-<span class="line"><span style="color:#FFB757">}</span></span>
+                  ><code><span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> CatalogController </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Controller</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  queryParams </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> [</span><span style="color:#7BCF9D">'page'</span><span style="color:#E6B962">, </span><span style="color:#7BCF9D">'tags'</span><span style="color:#E6B962">]</span></span>
+<span class="line"><span style="color:#E6B962">  page </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> 1</span><span style="color:#9DA0A6"> // ?page=abc gives NaN</span></span>
+<span class="line"><span style="color:#E6B962">  tags </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> []</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> CatalogRoute </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Route</span><span style="color:#FFB757"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">page: { refreshModel: </span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6"> }</span><span style="color:#FFB757">, </span><span style="color:#F0F3F6">tags: { refreshModel: </span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6"> } </span><span style="color:#FFB757">}</span></span>
-<span class="line"><span style="color:#FFB757">}</span></span></code></pre>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> CatalogRoute </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Route</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  queryParams </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> { </span><span style="color:#EDEDEE">page: { refreshModel: </span><span style="color:#E6B962">true</span><span style="color:#EDEDEE"> }</span><span style="color:#E6B962">, </span><span style="color:#EDEDEE">tags: { refreshModel: </span><span style="color:#E6B962">true</span><span style="color:#EDEDEE"> } </span><span style="color:#E6B962">}</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -177,23 +195,23 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the controller declares the param.</span></span>
-<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> StockController</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#F0F3F6"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#F0F3F6">]</span></span>
-<span class="line"><span style="color:#FFB757">  page</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> 1</span><span style="color:#BDC4CC"> // ?page=abc gives NaN</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span>
+                  ><code><span class="line"><span style="color:#9DA0A6">// Stock Ember: the controller declares the param.</span></span>
+<span class="line"><span style="color:#CF9BEE">class</span><span style="color:#E6B962"> StockController</span><span style="color:#CF9BEE"> extends</span><span style="color:#E6B962"> Controller</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#E6B962">  queryParams</span><span style="color:#CF9BEE"> =</span><span style="color:#EDEDEE"> [</span><span style="color:#7BCF9D">'page'</span><span style="color:#EDEDEE">]</span></span>
+<span class="line"><span style="color:#E6B962">  page</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> 1</span><span style="color:#9DA0A6"> // ?page=abc gives NaN</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#BDC4CC">// With the package: the codec parses the value.</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> catalogParams</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({ page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">) })</span></span>
-<span class="line"><span style="color:#F0F3F6">catalogParams.</span><span style="color:#DBB7FF">parse</span><span style="color:#F0F3F6">({ page: </span><span style="color:#ADDCFF">'abc'</span><span style="color:#F0F3F6"> }) </span><span style="color:#BDC4CC">// { page: 1 }</span></span></code></pre>
+<span class="line"><span style="color:#9DA0A6">// With the package: the codec parses the value.</span></span>
+<span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> catalogParams</span><span style="color:#CF9BEE"> =</span><span style="color:#8FB7F0"> defineQueryParams</span><span style="color:#EDEDEE">({ page: integer.</span><span style="color:#8FB7F0">default</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">1</span><span style="color:#EDEDEE">) })</span></span>
+<span class="line"><span style="color:#EDEDEE">catalogParams.</span><span style="color:#8FB7F0">parse</span><span style="color:#EDEDEE">({ page: </span><span style="color:#7BCF9D">'abc'</span><span style="color:#EDEDEE"> }) </span><span style="color:#9DA0A6">// { page: 1 }</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> StockController</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#F0F3F6"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#F0F3F6">]</span></span>
-<span class="line"><span style="color:#FFB757">  page</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> 1</span><span style="color:#BDC4CC"> // ?page=abc gives NaN</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#CF9BEE">class</span><span style="color:#E6B962"> StockController</span><span style="color:#CF9BEE"> extends</span><span style="color:#E6B962"> Controller</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#E6B962">  queryParams</span><span style="color:#CF9BEE"> =</span><span style="color:#EDEDEE"> [</span><span style="color:#7BCF9D">'page'</span><span style="color:#EDEDEE">]</span></span>
+<span class="line"><span style="color:#E6B962">  page</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> 1</span><span style="color:#9DA0A6"> // ?page=abc gives NaN</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -220,20 +238,20 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// npx veneer-routes generate   writes types/veneer-routes.d.ts</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { typedRouter } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/router'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#FF9492"> type</span><span style="color:#F0F3F6"> { RouteModels } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '../types/veneer-routes'</span></span>
+                  ><code><span class="line"><span style="color:#9DA0A6">// npx veneer-routes generate   writes types/veneer-routes.d.ts</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { typedRouter } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/router'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#CF9BEE"> type</span><span style="color:#EDEDEE"> { RouteModels } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '../types/veneer-routes'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> routes</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> typedRouter</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">RouteModels</span><span style="color:#F0F3F6">>(</span><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router)</span></span>
-<span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/archive/2026/12"</span></span>
-<span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.comment'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">42</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">7</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/posts/42/comments/7"</span></span></code></pre>
+<span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> routes</span><span style="color:#CF9BEE"> =</span><span style="color:#8FB7F0"> typedRouter</span><span style="color:#EDEDEE">&#x3C;</span><span style="color:#E6B962">RouteModels</span><span style="color:#EDEDEE">>(</span><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.router)</span></span>
+<span class="line"><span style="color:#EDEDEE">routes.</span><span style="color:#8FB7F0">urlFor</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'archive'</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">2026</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">12</span><span style="color:#EDEDEE">) </span><span style="color:#9DA0A6">// "/routing/archive/2026/12"</span></span>
+<span class="line"><span style="color:#EDEDEE">routes.</span><span style="color:#8FB7F0">urlFor</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post.comment'</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">42</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">7</span><span style="color:#EDEDEE">) </span><span style="color:#9DA0A6">// "/routing/posts/42/comments/7"</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the router service takes any string.</span></span>
-<span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/archive/2026/12"</span></span>
-<span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.comment'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">42</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">7</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/posts/42/comments/7"</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">// Stock Ember: the router service takes any string.</span></span>
+<span class="line"><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.router.</span><span style="color:#8FB7F0">urlFor</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'archive'</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">2026</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">12</span><span style="color:#EDEDEE">) </span><span style="color:#9DA0A6">// "/routing/archive/2026/12"</span></span>
+<span class="line"><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.router.</span><span style="color:#8FB7F0">urlFor</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post.comment'</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">42</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">7</span><span style="color:#EDEDEE">) </span><span style="color:#9DA0A6">// "/routing/posts/42/comments/7"</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -259,15 +277,15 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
-<span class="line"><span style="color:#BDC4CC">// error TS2345: Argument of type '"post.coment"' is not assignable</span></span>
-<span class="line"><span style="color:#BDC4CC">// to parameter of type '"application" | "archive" | ... | "post.comment" | ...'</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">routes.</span><span style="color:#8FB7F0">transitionTo</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post.coment'</span><span style="color:#EDEDEE">, post)</span></span>
+<span class="line"><span style="color:#9DA0A6">// error TS2345: Argument of type '"post.coment"' is not assignable</span></span>
+<span class="line"><span style="color:#9DA0A6">// to parameter of type '"application" | "archive" | ... | "post.comment" | ...'</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
-<span class="line"><span style="color:#BDC4CC">// no type error: the app throws "There is no route named post.coment" at run time</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.router.</span><span style="color:#8FB7F0">transitionTo</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post.coment'</span><span style="color:#EDEDEE">, post)</span></span>
+<span class="line"><span style="color:#9DA0A6">// no type error: the app throws "There is no route named post.coment" at run time</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -290,16 +308,16 @@
     <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="30" height="30">Veneer</a>
 <ul class="wb-links">
 <li><a href="../../index.html">Home</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
 <li><a href="../../demos/index.html">Demo</a></li>
 <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
 <li><a href="../../docs/index.html">Plan</a></li>
 </ul>
+<a class="wb-search" data-workbench-search="footer" href="https://ember-workbench.dev/?q=" aria-label="Search all the tools"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
 </div>
-<div class="wb-family">
-<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
 <div class="wb-kinds">
 <div class="wb-kind"><span>Libraries</span>
 <ul class="wb-tools" data-kind="library">
@@ -307,16 +325,20 @@
 <li><a href="https://ember-workbench.dev/formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
 <li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
 <li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
-<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ledger/"><img src="https://ember-workbench.dev/images/logos/ledger.svg" alt="" width="16" height="16">Ledger</a></li>
+<li><a href="https://ember-workbench.dev/inlay/"><img src="https://ember-workbench.dev/images/logos/inlay.svg" alt="" width="16" height="16">Inlay</a></li>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
-<li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
+<li><a href="https://ember-workbench.dev/veneer/" aria-current="page"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
 <li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
 <li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/foreman/"><img src="https://ember-workbench.dev/images/logos/foreman.svg" alt="" width="16" height="16">Foreman</a></li>
+<li><a href="https://ember-workbench.dev/biscuit/"><img src="https://ember-workbench.dev/images/logos/biscuit.svg" alt="" width="16" height="16">Biscuit</a></li>
 </ul>
 </div>
 <div class="wb-kind"><span>Apps</span>
@@ -329,10 +351,19 @@
 <div class="wb-kind"><span>Tooling</span>
 <ul class="wb-tools" data-kind="tooling">
 <li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/till/"><img src="https://ember-workbench.dev/images/logos/till.svg" alt="" width="16" height="16">Till</a></li>
+<li><a href="https://ember-workbench.dev/railyard/"><img src="https://ember-workbench.dev/images/logos/railyard.svg" alt="" width="16" height="16">Railyard</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>
 </div>
 </div>
+<div class="wb-end">
+<p class="wb-brand">MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></p>
+<p class="wb-family"><a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a></p>
+<ul class="wb-links">
+<li><a href="https://ember-workbench.dev/status/">Status</a></li>
+<li><a href="https://ember-workbench.dev/knowledge-base/">Knowledge base</a></li>
+</ul>
 </div>
 </div>
 </footer>

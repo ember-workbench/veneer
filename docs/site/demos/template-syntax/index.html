@@ -9,15 +9,17 @@
       content="A live demo of Veneer: array and object literals and template strings in an Ember template, the stock template that the compiler writes, and the codemod in both directions."
     />
     <link rel="canonical" href="https://ember-workbench.dev/veneer/demos/template-syntax/" />
-    <meta name="theme-color" content="#0b0b14" />
+    <meta name="theme-color" content="#1b1c1e" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
     />
+    <link rel="stylesheet" href="../../workbench-landing.css" />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../site.js" defer></script>
     <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
@@ -26,32 +28,48 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to the content</a>
-    <nav class="site-nav" aria-label="Site">
-      <div class="container">
-        <a href="../../index.html" class="brand-link"
-          ><img src="../../logo.svg" alt="" width="28" height="28" />Veneer</a
-        >
-        <ul>
-          <li><a href="../../index.html">Home</a></li>
-          <li><a href="../index.html">Demos</a></li>
-          <li><a href="../../docs/index.html">Plan</a></li>
-          <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
-          <li>
-            <div
-              data-scribe-palette
-              data-index="../../search-index.json"
-              data-label="Search the guide"
-            ></div>
-          </li>
-        </ul>
-      </div>
-    </nav>
+    <!-- workbench-header: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <header class="wb-header">
+<div class="wb-bar">
+<a class="wb-home" href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="26" height="26"><span>Ember Workbench</span></a>
+<a class="wb-tool" href="../../index.html"><img src="../../logo.svg" alt="" width="26" height="26">Veneer</a>
+<nav class="wb-nav" aria-label="Site">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+<a class="wb-search" data-workbench-search="header" href="https://ember-workbench.dev/?q=" aria-label="Search this site and the Workbench"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+<details class="wb-menu">
+<summary>Menu</summary>
+<nav aria-label="Site menu">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+</details>
+</div>
+</header>
+    <!-- /workbench-header -->
 
-    <main id="main" class="section">
-      <div class="container demo">
-        <p class="eyebrow">Demo 2 of 5</p>
+    <!-- The Scribe palette of this site. On ember-workbench.dev the palette of the Workbench takes its place. -->
+    <div
+      data-scribe-palette
+      data-index="../../search-index.json"
+      data-label="Search the guide"
+      hidden
+    ></div>
+
+    <main id="main" class="wb-page demo-page" style="--a: #d23b32; --at: #e6938e">
+      <div class="px demo">
         <h1>Literals and template strings</h1>
-        <p class="lead">
+        <p class="sub">
           Veneer adds array and object literals and template strings to Ember templates. The
           compiler changes them to the helpers of stock Ember before Ember sees the template, so the
           app runs on stock ember-source. Click each step: the demo on the right moves to that step.
@@ -123,16 +141,16 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#F0F3F6">, </span><span style="color:#ADDCFF">"ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"Tom"</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">lang</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"en"</span><span style="color:#F0F3F6"> } </span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${</span><span style="color:#FFB757">this.state.count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Tags</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">tags={{</span><span style="color:#EDEDEE">[</span><span style="color:#7BCF9D">"ember"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"ssr"</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Greet</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">to={{</span><span style="color:#EDEDEE"> { </span><span style="color:#E6B962">name</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"Tom"</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">lang</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"en"</span><span style="color:#EDEDEE"> } </span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Badge</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">label={{</span><span style="color:#EDEDEE">`${</span><span style="color:#E6B962">this.state.count</span><span style="color:#EDEDEE">} </span><span style="color:#E6B962">new</span><span style="color:#EDEDEE">`</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#FFB757"> this.state.count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Tags</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">tags={{</span><span style="color:#E6B962">array</span><span style="color:#7BCF9D"> "ember"</span><span style="color:#7BCF9D"> "ssr"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Greet</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">to={{</span><span style="color:#E6B962">hash</span><span style="color:#E6B962"> name</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"Tom"</span><span style="color:#E6B962"> lang</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"en"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Badge</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">label={{</span><span style="color:#E6B962">concat</span><span style="color:#E6B962"> this.state.count</span><span style="color:#7BCF9D"> " new"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -160,16 +178,16 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#F0F3F6">, </span><span style="color:#ADDCFF">"ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"Tom"</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">lang</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"en"</span><span style="color:#F0F3F6"> } </span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${</span><span style="color:#FFB757">this.state.count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Tags</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">tags={{</span><span style="color:#EDEDEE">[</span><span style="color:#7BCF9D">"ember"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"ssr"</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Greet</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">to={{</span><span style="color:#EDEDEE"> { </span><span style="color:#E6B962">name</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"Tom"</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">lang</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"en"</span><span style="color:#EDEDEE"> } </span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Badge</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">label={{</span><span style="color:#EDEDEE">`${</span><span style="color:#E6B962">this.state.count</span><span style="color:#EDEDEE">} </span><span style="color:#E6B962">new</span><span style="color:#EDEDEE">`</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#FFB757"> this.state.count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Tags</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">tags={{</span><span style="color:#E6B962">array</span><span style="color:#7BCF9D"> "ember"</span><span style="color:#7BCF9D"> "ssr"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Greet</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">to={{</span><span style="color:#E6B962">hash</span><span style="color:#E6B962"> name</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"Tom"</span><span style="color:#E6B962"> lang</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"en"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Badge</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">label={{</span><span style="color:#E6B962">concat</span><span style="color:#E6B962"> this.state.count</span><span style="color:#7BCF9D"> " new"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -194,16 +212,16 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// vite.config.mjs</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { veneerLiterals } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/compiler/vite'</span></span>
+                  ><code><span class="line"><span style="color:#9DA0A6">// vite.config.mjs</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { veneerLiterals } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/compiler/vite'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">plugins: [</span><span style="color:#DBB7FF">veneerLiterals</span><span style="color:#F0F3F6">()] </span><span style="color:#FFB757">}</span></span></code></pre>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#E6B962"> { </span><span style="color:#EDEDEE">plugins: [</span><span style="color:#8FB7F0">veneerLiterals</span><span style="color:#EDEDEE">()] </span><span style="color:#E6B962">}</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// vite.config.mjs: stock Ember needs no plugin for its templates.</span></span>
-<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">plugins: [] </span><span style="color:#FFB757">}</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">// vite.config.mjs: stock Ember needs no plugin for its templates.</span></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#E6B962"> { </span><span style="color:#EDEDEE">plugins: [] </span><span style="color:#E6B962">}</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -231,16 +249,16 @@
                   <p class="code-variant-note">No change on Veneer.</p>
                   <pre
                     data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # show the diff</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # write the literals</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # back to stock Ember</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#E6B962"> --dry-run</span><span style="color:#9DA0A6">  # show the diff</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#9DA0A6">            # write the literals</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> eject</span><span style="color:#9DA0A6">            # back to stock Ember</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # show the diff</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # write the literals</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # back to stock Ember</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#E6B962"> --dry-run</span><span style="color:#9DA0A6">  # show the diff</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#9DA0A6">            # write the literals</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> eject</span><span style="color:#9DA0A6">            # back to stock Ember</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -263,16 +281,16 @@
     <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="30" height="30">Veneer</a>
 <ul class="wb-links">
 <li><a href="../../index.html">Home</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
 <li><a href="../../demos/index.html">Demo</a></li>
 <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
 <li><a href="../../docs/index.html">Plan</a></li>
 </ul>
+<a class="wb-search" data-workbench-search="footer" href="https://ember-workbench.dev/?q=" aria-label="Search all the tools"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
 </div>
-<div class="wb-family">
-<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
 <div class="wb-kinds">
 <div class="wb-kind"><span>Libraries</span>
 <ul class="wb-tools" data-kind="library">
@@ -280,16 +298,20 @@
 <li><a href="https://ember-workbench.dev/formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
 <li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
 <li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
-<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ledger/"><img src="https://ember-workbench.dev/images/logos/ledger.svg" alt="" width="16" height="16">Ledger</a></li>
+<li><a href="https://ember-workbench.dev/inlay/"><img src="https://ember-workbench.dev/images/logos/inlay.svg" alt="" width="16" height="16">Inlay</a></li>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
-<li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
+<li><a href="https://ember-workbench.dev/veneer/" aria-current="page"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
 <li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
 <li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/foreman/"><img src="https://ember-workbench.dev/images/logos/foreman.svg" alt="" width="16" height="16">Foreman</a></li>
+<li><a href="https://ember-workbench.dev/biscuit/"><img src="https://ember-workbench.dev/images/logos/biscuit.svg" alt="" width="16" height="16">Biscuit</a></li>
 </ul>
 </div>
 <div class="wb-kind"><span>Apps</span>
@@ -302,10 +324,19 @@
 <div class="wb-kind"><span>Tooling</span>
 <ul class="wb-tools" data-kind="tooling">
 <li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/till/"><img src="https://ember-workbench.dev/images/logos/till.svg" alt="" width="16" height="16">Till</a></li>
+<li><a href="https://ember-workbench.dev/railyard/"><img src="https://ember-workbench.dev/images/logos/railyard.svg" alt="" width="16" height="16">Railyard</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>
 </div>
 </div>
+<div class="wb-end">
+<p class="wb-brand">MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></p>
+<p class="wb-family"><a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a></p>
+<ul class="wb-links">
+<li><a href="https://ember-workbench.dev/status/">Status</a></li>
+<li><a href="https://ember-workbench.dev/knowledge-base/">Knowledge base</a></li>
+</ul>
 </div>
 </div>
 </footer>

@@ -13,6 +13,8 @@ scripts/release-kit/
 scripts/workbench-footer/
 .github/workflows/release.yml
 docs/site/workbench-footer.css
+docs/site/workbench-landing.css
+docs/site/workbench-guide.css
 docs/site/docs/
 
 # The local environments of the host adapters (not in git).

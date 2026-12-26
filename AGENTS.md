@@ -126,8 +126,10 @@ sidecar (`createSidecarClient`).
 `scripts/release-kit/` and `scripts/workbench-footer/` are copies of the Ember Workbench kits.
 Do not edit them. To update a kit, run `node scripts/release-kit/release-kit.mjs --from <url>` or
 `node scripts/workbench-footer/footer.mjs --from <url>`, with the folder of the kit in Ember
-Workbench or its raw URL. The footer of `docs/site/index.html` comes from `workbench-footer.json`:
-run `node scripts/workbench-footer/footer.mjs` after a change to that file.
+Workbench or its raw URL. The header and the footer of each page of `docs/site/` come from
+`workbench-footer.json`: run `node scripts/workbench-footer/footer.mjs` after a change to that
+file. Add each new page to its `pages`. The kit also writes `workbench-footer.css`,
+`workbench-landing.css` and `workbench-guide.css` in `docs/site/`.
 
 ## Plans and decisions
 
@@ -147,7 +149,8 @@ Workbench brand rules: https://ember-workbench.dev/BRAND.md. Read them before a 
 site. `pnpm site:build` copies the knowledge base into `docs/site/docs/`. After a change to the
 headline, render `docs/site/social-card.png` again from `docs/site/social-card.html`.
 
-The search in the site header is the Scribe command palette. The bundle is a copy in
+The search controls of the header and the footer open the command palette of the Workbench on
+ember-workbench.dev. On another host, `docs/site/site.js` opens the Scribe palette. The bundle is a copy in
 `docs/site/vendor/scribe-palette/` (`scripts/scribe-palette/README.md` tells how to update it).
 `pages.yml` writes the search index with `node scripts/scribe-palette/index.mjs`. Run it before
 a local preview, or the search finds nothing.

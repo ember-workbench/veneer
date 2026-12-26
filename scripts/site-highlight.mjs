@@ -43,6 +43,19 @@ const pages = [join(site, 'index.html'), ...demoPages, ...guidePages]
 // a dark background.
 const THEME = 'github-dark-high-contrast'
 
+/** The colours of the theme, and the code colours of the Workbench pages that take their place. */
+const COLORS = {
+  '#72f088': '#F49A8B',
+  '#91cbff': '#E6B962',
+  '#addcff': '#7BCF9D',
+  '#bdc4cc': '#9DA0A6',
+  '#dbb7ff': '#8FB7F0',
+  '#f0f3f6': '#EDEDEE',
+  '#ff9492': '#CF9BEE',
+  '#ffb1af': '#F49A8B',
+  '#ffb757': '#E6B962',
+}
+
 /** The text of an HTML fragment: no tags, and the entities that the page uses decoded. */
 export const text = fragment =>
   fragment
@@ -59,7 +72,11 @@ export async function highlightPage(html) {
   const blocks = /<pre\s+data-lang="([\w-]+)"\s*><code>([\s\S]*?)<\/code><\/pre>/g
   let out = html
   for (const [whole, lang, body] of html.matchAll(blocks)) {
-    const shiki = await codeToHtml(text(body), { lang, theme: THEME })
+    const shiki = await codeToHtml(text(body), {
+      lang,
+      theme: THEME,
+      colorReplacements: COLORS,
+    })
     const tokens = shiki.match(/<code>([\s\S]*)<\/code>/)[1]
     out = out.replace(whole, `<pre data-lang="${lang}"><code>${tokens}</code></pre>`)
   }
