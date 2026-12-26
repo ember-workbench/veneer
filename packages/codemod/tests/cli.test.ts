@@ -48,6 +48,24 @@ function tree(folder: string): Record<string, string> {
   return files
 }
 
+// veneer adopt writes the Veneer packages at the version of this package. The fixtures write
+// "^0.0.0", so a version bump does not change them.
+const veneerVersion = (
+  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string
+  }
+).version
+
+/** The expected files of a fixture, with the Veneer packages at the version of this package. */
+function expectedTree(name: string): Record<string, string> {
+  const files = tree(join(fixtures, name, 'expected'))
+  files['package.json'] = files['package.json']!.replace(
+    /("@veneer-ts\/[^"]+": "\^)0\.0\.0"/g,
+    `$1${veneerVersion}"`,
+  )
+  return files
+}
+
 /** Each folder under the folder (not node_modules). */
 function folders(folder: string): string[] {
   const found: string[] = []
@@ -171,14 +189,12 @@ describe('veneer add and veneer list', () => {
 })
 
 describe.each(cases)('veneer adopt: the $name app', ({ name, features, corrupt }) => {
-  const expected = join(fixtures, name, 'expected')
-
   it('gives the expected files', () => {
     const root = app(name)
     const result = run('adopt', root, ...features)
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Veneer is not released.')
-    expect(tree(root)).toEqual(tree(expected))
+    expect(tree(root)).toEqual(expectedTree(name))
   })
 
   it('writes tests that pass with node --test', () => {
@@ -210,7 +226,7 @@ describe.each(cases)('veneer adopt: the $name app', ({ name, features, corrupt }
     const result = run('adopt', root, ...features)
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('veneer adopt: changed 0 files, and wrote 0 tests.')
-    expect(tree(root)).toEqual(tree(expected))
+    expect(tree(root)).toEqual(expectedTree(name))
   })
 
   it('with --dry-run, shows the diff of each change and writes no file', () => {
@@ -219,7 +235,7 @@ describe.each(cases)('veneer adopt: the $name app', ({ name, features, corrupt }
     const result = run('adopt', root, ...features, '--dry-run')
     expect(result.status).toBe(0)
     expect(tree(root)).toEqual(before)
-    const after = tree(expected)
+    const after = expectedTree(name)
     const paths = [...new Set([...Object.keys(before), ...Object.keys(after)])]
     const diffs = paths
       .filter(path => before[path] !== after[path])
@@ -246,7 +262,7 @@ describe('veneer adopt', () => {
   it('with --no-tests, writes no test and no test:veneer script', () => {
     const root = app('modern')
     expect(run('adopt', root, '--features', ALL, '--no-tests').status).toBe(0)
-    const files = tree(join(fixtures, 'modern', 'expected'))
+    const files = expectedTree('modern')
     const want = Object.fromEntries(
       Object.entries(files).filter(([path]) => !path.startsWith('tests/veneer/')),
     )
@@ -285,7 +301,7 @@ describe('veneer adopt', () => {
     write(root, 'app/templates/a.hbs', '{{foo (array 1)}}\n')
     const result = run('adopt', root, '--features', 'service')
     expect(result.status).toBe(0)
-    expect(tree(root)['package.json']).toContain('"@veneer-ts/ember": "^0.0.0"')
+    expect(tree(root)['package.json']).toContain(`"@veneer-ts/ember": "^${veneerVersion}"`)
     expect(tree(root)['app/templates/a.hbs']).toBe('{{foo (array 1)}}\n')
   })
 
