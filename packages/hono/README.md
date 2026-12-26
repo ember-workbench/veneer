@@ -239,4 +239,4 @@ The tests use Hono 4.13.23 and `@hono/node-server` 2.1.11.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

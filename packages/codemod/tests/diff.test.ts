@@ -51,6 +51,16 @@ describe('unifiedDiff', () => {
     expect(unifiedDiff('a', 'x\n', 'x\n')).toBe('')
   })
 
+  it('gives a new file and a removed file of 20,000 lines', () => {
+    const text = 'x\n'.repeat(20_000)
+    expect(unifiedDiff('t.mjs', null, text)).toBe(
+      `--- /dev/null\n+++ b/t.mjs\n@@ -0,0 +1,20000 @@\n${'+x\n'.repeat(20_000)}`,
+    )
+    expect(unifiedDiff('t.mjs', text, null)).toBe(
+      `--- a/t.mjs\n+++ /dev/null\n@@ -1,20000 +0,0 @@\n${'-x\n'.repeat(20_000)}`,
+    )
+  })
+
   it('finds the smallest change in a list of inserts and removes', () => {
     const diff = unifiedDiff('a', 'a\nb\nc\nd\n', 'a\nc\nd\ne\n')
     expect(diff).toBe('--- a/a\n+++ b/a\n@@ -1,4 +1,4 @@\n a\n-b\n c\n d\n+e\n')

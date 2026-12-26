@@ -1,0 +1,16 @@
+{
+  "command": "veneer",
+  "config": "veneer.json",
+  "path": "app/veneer",
+  "noun": "item",
+  "sources": [
+    { "package": "packages/ember", "items": { "head": "head.ts", "islands": "islands.ts" } },
+    { "package": "packages/shims", "items": { "with-args": "with-args.ts" } },
+    { "package": "packages/query-params", "items": { "query-params": "index.ts" } }
+  ],
+  "notes": [
+    {
+      "text": "Import each copy from app/veneer, in place of its @veneer-ts package. Do not use a copy and its package for the same item: each one keeps its own state."
+    }
+  ]
+}

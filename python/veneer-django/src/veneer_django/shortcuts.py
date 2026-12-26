@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 import veneer
@@ -62,6 +63,37 @@ def render(
     keeps it).
     """
     config = veneer_settings()
+    target = _target(request, props)
+    if veneer.wants_props(request.headers.get("Accept")):
+        return _delete_form_cookie(_props_response(target, status), target)
+
+    page = _render_page(request, target)
+    if page.location is not None:
+        response = HttpResponseRedirect(page.location)
+        _copy_headers(response, veneer.response_headers(page))
+        return response
+    layout = _Layout(
+        template_name=template_name or config["TEMPLATE"],
+        context=context,
+        status=page.status if status is None else status,
+    )
+    return _delete_form_cookie(_page_response(request, page, layout), target)
+
+
+@dataclass(frozen=True)
+class _Target:
+    """What the sidecar renders: the URL, the props, the CSRF values and the form state. Also
+    the Cookie header and the scheme, from which the form state comes."""
+
+    url: str
+    props: Mapping[str, Any]
+    csrf: Mapping[str, str]
+    form: Mapping[str, Any] | None
+    cookie: str | None
+    secure: bool
+
+
+def _target(request: HttpRequest, props: Mapping[str, Any] | None) -> _Target:
     if props is None:
         props = {}
     if not isinstance(props, Mapping):
@@ -69,53 +101,57 @@ def render(
     url = request.get_full_path()
     if not veneer.is_path(url):
         raise Http404("the URL is not a path on this site")
-    template = template_name or config["TEMPLATE"]
-
     # One token for the render request and the state: each `get_token()` gives a new mask.
     csrf = {"field": CSRF_FIELD, "token": get_token(request)}
     cookie = request.META.get("HTTP_COOKIE")
     secure = request.is_secure()
     form = read_form_cookie(cookie, secure=secure)
-    if veneer.wants_props(request.headers.get("Accept")):
-        state = veneer.page_state({"url": url, "props": dict(props)}, csrf, form)
-        answer = veneer.props_answer(state, status, DjangoJSONEncoder)
-        response = HttpResponse(answer.body, status=answer.status)
-        for name, value in answer.headers.items():
-            response[name] = value
-        return _delete_form_cookie(response, cookie, secure)
+    return _Target(url, props, csrf, form, cookie, secure)
 
+
+def _props_response(target: _Target, status: int | None) -> HttpResponse:
+    """The props-only answer: the state of the page as JSON, with no render."""
+    page = {"url": target.url, "props": dict(target.props)}
+    state = veneer.page_state(page, target.csrf, target.form)
+    answer = veneer.props_answer(state, status, DjangoJSONEncoder)
+    response = HttpResponse(answer.body, status=answer.status)
+    _copy_headers(response, answer.headers)
+    return response
+
+
+def _render_page(request: HttpRequest, target: _Target) -> veneer.Page:
+    config = veneer_settings()
     try:
-        page = veneer.render_page(
+        return veneer.render_page(
             client.from_settings(),
-            url,
-            props,
+            target.url,
+            target.props,
             headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
             fallback=config["FALLBACK"],
             logger=logger,
-            csrf=csrf,
-            form=form,
+            csrf=target.csrf,
+            form=target.form,
         )
     except veneer.UnsafeRedirect as error:
         raise DisallowedRedirect(str(error)) from error
 
-    if page.location is not None:
-        response: HttpResponse = HttpResponseRedirect(page.location)
-    else:
-        page_status = page.status if status is None else status
-        response = _page(request, template, context, page.head, page.body, page.state, page_status)
-    for name, value in page.headers.items():
+
+def _copy_headers(response: HttpResponse, headers: Mapping[str, str]) -> None:
+    for name, value in headers.items():
         response[name] = value
-    if page.location is None:
-        # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
-        patch_vary_headers(response, ("Accept",))
-        _delete_form_cookie(response, cookie, secure)
-    return response
 
 
-def _delete_form_cookie(response: HttpResponse, cookie: str | None, secure: bool) -> HttpResponse:
-    # A raw Set-Cookie header: `delete_cookie()` adds `expires` and changes the order.
-    if has_form_cookie(cookie, secure=secure):
-        response["Set-Cookie"] = form_cookie_delete(secure=secure)
+def _delete_form_cookie(response: HttpResponse, target: _Target) -> HttpResponse:
+    if not has_form_cookie(target.cookie, secure=target.secure):
+        return response
+    delete = form_cookie_delete(secure=target.secure)
+    if response.has_header("Set-Cookie"):
+        # The render result has a Set-Cookie header, and a Django response holds one value for
+        # each header. Django sends the cookies of `response.cookies` in headers of their own.
+        response.cookies.load(delete)
+    else:
+        # A raw Set-Cookie header: `delete_cookie()` adds `expires` and changes the order.
+        response["Set-Cookie"] = delete
     return response
 
 
@@ -148,19 +184,24 @@ def island(
     return mark_safe(html)
 
 
-def _page(
-    request: HttpRequest,
-    template_name: str,
-    context: Mapping[str, Any] | None,
-    head: str,
-    body: str,
-    state: Mapping[str, Any],
-    status: int,
-) -> HttpResponse:
+@dataclass(frozen=True)
+class _Layout:
+    """How to write one HTML page: the template, its context and the status."""
+
+    template_name: str
+    context: Mapping[str, Any] | None
+    status: int
+
+
+def _page_response(request: HttpRequest, page: veneer.Page, layout: _Layout) -> HttpResponse:
     values = {
-        **(context or {}),
-        "veneer_head": mark_safe(head),
-        "veneer_body": mark_safe(body),
-        "veneer_state": state_script(state),
+        **(layout.context or {}),
+        "veneer_head": mark_safe(page.head),
+        "veneer_body": mark_safe(page.body),
+        "veneer_state": state_script(page.state),
     }
-    return shortcuts.render(request, template_name, values, status=status)
+    response = shortcuts.render(request, layout.template_name, values, status=layout.status)
+    _copy_headers(response, veneer.response_headers(page))
+    # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
+    patch_vary_headers(response, ("Accept",))
+    return response

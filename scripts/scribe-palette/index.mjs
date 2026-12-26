@@ -27,7 +27,11 @@ export function pagesOf(root = SITE) {
     }))
 }
 
-export const indexOf = (root = SITE) => buildIndex(pagesOf(root))
+/** The "#" link at the end of a section heading (BRAND.md section 10). It is not part of a title. */
+const SECTION_LINK = /<a\s+class="section-link"[^>]*>\s*#\s*<\/a\s*>/g
+
+export const indexOf = (root = SITE) =>
+  buildIndex(pagesOf(root).map(page => ({ ...page, html: page.html.replace(SECTION_LINK, '') })))
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const index = indexOf()

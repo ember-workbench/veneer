@@ -42,14 +42,8 @@ module Veneer
   # document ends with a newline. Raises ArgumentError when a part does not have the right type.
   def self.page_html(page, assets: config.assets, lang: config.lang, root_id: config.root_id)
     assets = page_assets(assets)
-    head = [
-      page_string(page.head, "the head of the page"),
-      *assets[:styles].map { |url| %(<link rel="stylesheet" href="#{attribute(url)}">) },
-      *assets[:scripts].map { |url| %(<script type="module" src="#{attribute(url)}"></script>) },
-      assets[:head]
-    ].reject(&:empty?)
-    body = page_string(page.body, "the body of the page")
-    body = %(<div id="#{attribute(page_string(root_id, "root_id"))}">#{body}</div>) unless root_id.nil?
+    head = page_head(page, assets)
+    body = page_body(page, root_id)
     html = lang.nil? ? "<html>" : %(<html lang="#{attribute(page_string(lang, "lang"))}">)
 
     [
@@ -65,6 +59,23 @@ module Veneer
       ""
     ].join("\n")
   end
+
+  # The parts of <head> after the two meta lines, with no empty part.
+  def self.page_head(page, assets)
+    [
+      page_string(page.head, "the head of the page"),
+      *assets[:styles].map { |url| %(<link rel="stylesheet" href="#{attribute(url)}">) },
+      *assets[:scripts].map { |url| %(<script type="module" src="#{attribute(url)}"></script>) },
+      assets[:head]
+    ].reject(&:empty?)
+  end
+  private_class_method :page_head
+
+  def self.page_body(page, root_id)
+    body = page_string(page.body, "the body of the page")
+    root_id.nil? ? body : %(<div id="#{attribute(page_string(root_id, "root_id"))}">#{body}</div>)
+  end
+  private_class_method :page_body
 
   # The page for the browser only: the document of Veneer.page_html with no head HTML, an empty
   # body and the state tag with the props. It has the same bytes as fallbackPageHtml() of
@@ -94,16 +105,18 @@ module Veneer
       raise ArgumentError, "assets has no key #{unknown.join(", ")}. The keys are #{ASSET_KEYS.join(", ")}."
     end
 
-    %i[styles scripts].each do |key|
-      value = assets.fetch(key, [])
-      unless value.is_a?(Array) && value.all?(String)
-        raise ArgumentError, "assets[:#{key}] must be an Array of Strings"
-      end
-    end
+    %i[styles scripts].each { |key| check_urls(assets.fetch(key, []), key) }
     %i[head body].each { |key| page_string(assets.fetch(key, ""), "assets[:#{key}]") }
     { styles: [], scripts: [], head: "", body: "" }.merge(assets)
   end
   private_class_method :page_assets
+
+  def self.check_urls(value, key)
+    return if value.is_a?(Array) && value.all?(String)
+
+    raise ArgumentError, "assets[:#{key}] must be an Array of Strings"
+  end
+  private_class_method :check_urls
 
   def self.page_string(value, what)
     raise ArgumentError, "#{what} must be a String" unless value.is_a?(String)

@@ -11,6 +11,7 @@ import {
   type Helper,
   type Kind,
   type Skipped,
+  type TemplateResult,
 } from './template.js'
 
 export interface ModuleOptions {
@@ -52,29 +53,26 @@ export type ModuleResult =
 
 let preprocessor: Preprocessor | undefined
 
-/** Rewrites the `(array)` and `(hash)` calls of a template file. */
-export function rewriteModule(
-  source: string,
-  filename: string,
-  options: ModuleOptions = {},
-): ModuleResult {
-  const kind = /\.(hbs|gjs|gts)$/.exec(filename)?.[1]
-  if (!kind) return { status: 'unchanged', skipped: [] }
+/** The result for a file that the Veneer build changes already, or `null`. */
+function hasVeneerSyntax(source: string, filename: string): ModuleResult | null {
   try {
     const before = transformModule(source, filename)
-    if (before.changed) {
-      const first = before.literals[0] ?? { kind: 'array', line: 1, column: 1 }
-      return { status: 'has-literals', kind: first.kind, line: first.line, column: first.column }
-    }
+    if (!before.changed) return null
+    const first = before.literals[0] ?? { kind: 'array', line: 1, column: 1 }
+    return { status: 'has-literals', kind: first.kind, line: first.line, column: first.column }
   } catch (error) {
     // A LiteralError, or a module that content-tag cannot parse.
     const message = error instanceof LiteralError ? error.message : String(error)
     return { status: 'error', message: `the Veneer compiler stops at this file: ${message}` }
   }
-  const result =
-    kind === 'hbs' ? rewriteHbs(source, options) : rewriteStrict(source, filename, options)
-  if (result.status !== 'rewritten') return result
-  // The check of the test that `veneer adopt` writes, before the file changes.
+}
+
+/** The check of the test that `veneer adopt` writes, before the file changes. */
+function checkBuild(
+  source: string,
+  filename: string,
+  result: Extract<ModuleResult, { status: 'rewritten' }>,
+): ModuleResult {
   let build: string
   try {
     build = transformModule(result.code, filename).code
@@ -85,6 +83,21 @@ export function rewriteModule(
     return { status: 'error', message: 'the Veneer build of the rewrite is not the source' }
   }
   return result
+}
+
+/** Rewrites the `(array)` and `(hash)` calls of a template file. */
+export function rewriteModule(
+  source: string,
+  filename: string,
+  options: ModuleOptions = {},
+): ModuleResult {
+  const kind = /\.(hbs|gjs|gts)$/.exec(filename)?.[1]
+  if (!kind) return { status: 'unchanged', skipped: [] }
+  const existing = hasVeneerSyntax(source, filename)
+  if (existing) return existing
+  const result =
+    kind === 'hbs' ? rewriteHbs(source, options) : rewriteStrict(source, filename, options)
+  return result.status === 'rewritten' ? checkBuild(source, filename, result) : result
 }
 
 function rewriteHbs(source: string, options: ModuleOptions): ModuleResult {
@@ -108,6 +121,183 @@ function rewriteHbs(source: string, options: ModuleOptions): ModuleResult {
   }
 }
 
+type Parsed = ReturnType<Preprocessor['parse']>
+type HelperImport = ReturnType<typeof namedImports>[number]
+
+/** The JavaScript of the module, with spaces in place of each <template>. */
+function scriptOf(source: string, parsed: Parsed): string {
+  let script = source
+  for (const { range } of parsed) {
+    const start = range.startUtf16Codepoint
+    const end = range.endUtf16Codepoint
+    script =
+      script.slice(0, start) + source.slice(start, end).replace(/[^\n]/g, ' ') + script.slice(end)
+  }
+  return script
+}
+
+/** What the JavaScript of a module says about the helpers. */
+interface HelperScope {
+  helperImports: HelperImport[]
+  /** The helpers that the module imports from '@ember/helper' with their own name. */
+  imported: Set<Kind>
+  /** The number of uses of each helper in the JavaScript, without its import. */
+  usesInScript: Map<Helper, number>
+  /** The names that the module binds to a different value, or has no import for. */
+  shadowed: Set<string>
+}
+
+/** The helpers that the module imports with their own name, and the offsets of their specifiers. */
+function importedHelpers(helperImports: readonly HelperImport[]) {
+  const imported = new Set<Kind>()
+  const starts = new Set<number>()
+  for (const specifier of helperImports.flatMap(statement => statement.specifiers)) {
+    const name = specifier.text
+    if (name === 'array' || name === 'hash' || name === 'concat') {
+      imported.add(name)
+      starts.add(specifier.start)
+    }
+  }
+  return { imported, starts }
+}
+
+function helperScope(source: string, script: string): HelperScope {
+  const code = codeOnly(script)
+  const helperImports = namedImports(source, code).filter(
+    statement => statement.from === '@ember/helper',
+  )
+  // A helper that the module imports from '@ember/helper' with its own name is the helper. Any
+  // other use of the name in the JavaScript can bind it to a different value.
+  const { imported, starts } = importedHelpers(helperImports)
+  const usesInScript = new Map<Helper, number>()
+  const shadowed = new Set<string>()
+  for (const helper of HELPERS) {
+    const uses = occurrences(code, helper).filter(offset => !starts.has(offset)).length
+    usesInScript.set(helper, uses)
+    if (!imported.has(helper) && uses > 0) shadowed.add(helper)
+  }
+  // ember-source 7.4.2 has no concat keyword in strict mode, so a template string needs the
+  // import of concat. The Veneer compiler adds the import when the module does not have it,
+  // and the Veneer build is then not the source. A concat call changes only with the import, and
+  // the import stays.
+  if (!imported.has('concat')) shadowed.add('concat')
+  return { helperImports, imported, usesInScript, shadowed }
+}
+
+/** The rewrite of the <template> tags of a module. */
+interface TagsRewrite {
+  edits: Edit[]
+  changes: Change[]
+  skipped: Skipped[]
+  /** The paths that start with a helper name and stay, in all the templates. */
+  references: Record<Helper, number>
+  rewrittenByHelper: Record<Helper, number>
+  rewritten: number
+}
+
+/** The skipped call, with its line and column in the module. */
+function skippedInModule(skip: Skipped, at: { line: number; column: number }): Skipped {
+  return {
+    ...skip,
+    line: at.line + skip.line - 1,
+    column: skip.line === 1 ? at.column + skip.column - 1 : skip.column,
+  }
+}
+
+/** Adds the result of one template to the rewrite of the module. */
+function addTemplate(
+  tags: TagsRewrite,
+  at: { start: number; end: number },
+  template: TemplateResult,
+): void {
+  for (const helper of HELPERS) tags.references[helper] += template.references[helper]
+  if (template.rewritten === 0) return
+  tags.rewritten += template.rewritten
+  for (const helper of HELPERS) tags.rewrittenByHelper[helper] += template.rewrittenBy[helper]
+  tags.edits.push({ start: at.start, end: at.end, text: template.code })
+  for (const offset of template.padding) {
+    tags.changes.push({ offset: at.start + offset, remove: '', insert: ' ' })
+  }
+}
+
+/** Rewrites each <template> tag. Gives an error result when Glimmer cannot parse a template. */
+function rewriteTags(
+  module: { source: string; parsed: Parsed },
+  options: ModuleOptions,
+  shadowed: ReadonlySet<string>,
+): TagsRewrite | ModuleResult {
+  const { source, parsed } = module
+  const position = locator(source)
+  const tags: TagsRewrite = {
+    edits: [],
+    changes: [],
+    skipped: [],
+    references: { array: 0, hash: 0 },
+    rewrittenByHelper: { array: 0, hash: 0 },
+    rewritten: 0,
+  }
+  for (const { contentRange } of parsed) {
+    const range = { start: contentRange.startUtf16Codepoint, end: contentRange.endUtf16Codepoint }
+    const at = position(range.start)
+    let template
+    try {
+      template = rewriteTemplate(source.slice(range.start, range.end), {
+        helpers: options.helpers ?? new Set(HELPERS),
+        shadowed,
+      })
+    } catch (error) {
+      if (!(error instanceof TemplateParseError)) throw error
+      return {
+        status: 'error',
+        message: `Glimmer cannot parse the template at line ${at.line}: ${error.message}`,
+      }
+    }
+    tags.skipped.push(...template.skipped.map(skip => skippedInModule(skip, at)))
+    addTemplate(tags, range, template)
+  }
+  return tags
+}
+
+/** The helpers with an import that no use needs after the rewrite. */
+function unusedHelpers(scope: HelperScope, tags: TagsRewrite): Set<Helper> {
+  return new Set<Helper>(
+    HELPERS.filter(
+      helper =>
+        scope.imported.has(helper) &&
+        tags.rewrittenByHelper[helper] > 0 &&
+        tags.references[helper] === 0 &&
+        scope.usesInScript.get(helper) === 0,
+    ),
+  )
+}
+
+/** Adds the edits of an import to the rewrite of the module. */
+function addImportEdits(source: string, tags: TagsRewrite, edits: readonly Edit[]): void {
+  for (const edit of edits) {
+    tags.edits.push(edit)
+    tags.changes.push({
+      offset: edit.start,
+      remove: source.slice(edit.start, edit.end),
+      insert: edit.text,
+    })
+  }
+}
+
+/** Removes the imports of the helpers that no use needs. Gives the helpers that went. */
+function removeHelperImports(source: string, scope: HelperScope, tags: TagsRewrite): Helper[] {
+  const remove = unusedHelpers(scope, tags)
+  const removed = new Set<Helper>()
+  for (const statement of scope.helperImports) {
+    const importEdits = removeSpecifiers(source, statement, remove)
+    if (!importEdits) continue
+    addImportEdits(source, tags, importEdits)
+    for (const { text } of statement.specifiers) {
+      if ((text === 'array' || text === 'hash') && remove.has(text)) removed.add(text)
+    }
+  }
+  return HELPERS.filter(helper => removed.has(helper))
+}
+
 function rewriteStrict(source: string, filename: string, options: ModuleOptions): ModuleResult {
   let parsed
   try {
@@ -117,125 +307,17 @@ function rewriteStrict(source: string, filename: string, options: ModuleOptions)
     return { status: 'error', message: `content-tag cannot parse the module: ${String(error)}` }
   }
   if (parsed.length === 0) return { status: 'unchanged', skipped: [] }
-  // The JavaScript of the module, with spaces in place of each <template>.
-  let script = source
-  for (const { range } of parsed) {
-    const start = range.startUtf16Codepoint
-    const end = range.endUtf16Codepoint
-    script =
-      script.slice(0, start) + source.slice(start, end).replace(/[^\n]/g, ' ') + script.slice(end)
-  }
-  const code = codeOnly(script)
-  const helperImports = namedImports(source, code).filter(
-    statement => statement.from === '@ember/helper',
-  )
-  // A helper that the module imports from '@ember/helper' with its own name is the helper. Any
-  // other use of the name in the JavaScript can bind it to a different value.
-  const imported = new Set<Kind>()
-  const specifierStarts = new Set<number>()
-  for (const statement of helperImports) {
-    for (const specifier of statement.specifiers) {
-      const name = specifier.text
-      if (name === 'array' || name === 'hash' || name === 'concat') {
-        imported.add(name)
-        specifierStarts.add(specifier.start)
-      }
-    }
-  }
-  const usesInScript = new Map<Helper, number>()
-  const shadowed = new Set<string>()
-  for (const helper of HELPERS) {
-    const uses = occurrences(code, helper).filter(offset => !specifierStarts.has(offset)).length
-    usesInScript.set(helper, uses)
-    if (!imported.has(helper) && uses > 0) shadowed.add(helper)
-  }
-  // ember-source 7.4.2 has no concat keyword in strict mode, so a template string needs the
-  // import of concat. The Veneer compiler adds the import when the module does not have it,
-  // and the Veneer build is then not the source. A concat call changes only with the import, and
-  // the import stays.
-  if (!imported.has('concat')) shadowed.add('concat')
-
-  const position = locator(source)
-  const edits: Edit[] = []
-  const changes: Change[] = []
-  const skipped: Skipped[] = []
-  const references: Record<Helper, number> = { array: 0, hash: 0 }
-  const rewrittenByHelper: Record<Helper, number> = { array: 0, hash: 0 }
-  let rewritten = 0
-  for (const { contentRange } of parsed) {
-    const start = contentRange.startUtf16Codepoint
-    const end = contentRange.endUtf16Codepoint
-    const text = source.slice(start, end)
-    const at = position(start)
-    let template
-    try {
-      template = rewriteTemplate(text, {
-        helpers: options.helpers ?? new Set(HELPERS),
-        shadowed,
-      })
-    } catch (error) {
-      if (error instanceof TemplateParseError) {
-        return {
-          status: 'error',
-          message: `Glimmer cannot parse the template at line ${at.line}: ${error.message}`,
-        }
-      }
-      throw error
-    }
-    for (const skip of template.skipped) {
-      skipped.push({
-        ...skip,
-        line: at.line + skip.line - 1,
-        column: skip.line === 1 ? at.column + skip.column - 1 : skip.column,
-      })
-    }
-    for (const helper of HELPERS) references[helper] += template.references[helper]
-    if (template.rewritten === 0) continue
-    rewritten += template.rewritten
-    for (const helper of HELPERS) rewrittenByHelper[helper] += template.rewrittenBy[helper]
-    edits.push({ start, end, text: template.code })
-    for (const offset of template.padding) {
-      changes.push({ offset: start + offset, remove: '', insert: ' ' })
-    }
-  }
-  if (rewritten === 0) return { status: 'unchanged', skipped }
-
-  const removedImports: Helper[] = []
-  if (options.removeImports) {
-    const remove = new Set<Helper>(
-      HELPERS.filter(
-        helper =>
-          imported.has(helper) &&
-          rewrittenByHelper[helper] > 0 &&
-          references[helper] === 0 &&
-          usesInScript.get(helper) === 0,
-      ),
-    )
-    for (const statement of helperImports) {
-      const importEdits = removeSpecifiers(source, statement, remove)
-      if (!importEdits) continue
-      for (const edit of importEdits) {
-        edits.push(edit)
-        changes.push({
-          offset: edit.start,
-          remove: source.slice(edit.start, edit.end),
-          insert: edit.text,
-        })
-      }
-      for (const specifier of statement.specifiers) {
-        const name = specifier.text
-        if ((name === 'array' || name === 'hash') && remove.has(name) && importEdits.length > 0) {
-          if (!removedImports.includes(name)) removedImports.push(name)
-        }
-      }
-    }
-  }
+  const scope = helperScope(source, scriptOf(source, parsed))
+  const tags = rewriteTags({ source, parsed }, options, scope.shadowed)
+  if ('status' in tags) return tags
+  if (tags.rewritten === 0) return { status: 'unchanged', skipped: tags.skipped }
+  const removedImports = options.removeImports ? removeHelperImports(source, scope, tags) : []
   return {
     status: 'rewritten',
-    code: applyEdits(source, edits),
-    rewritten,
-    changes: changes.sort((a, b) => a.offset - b.offset),
-    skipped: skipped.sort((a, b) => a.line - b.line || a.column - b.column),
-    removedImports: HELPERS.filter(helper => removedImports.includes(helper)),
+    code: applyEdits(source, tags.edits),
+    rewritten: tags.rewritten,
+    changes: tags.changes.sort((a, b) => a.offset - b.offset),
+    skipped: tags.skipped.sort((a, b) => a.line - b.line || a.column - b.column),
+    removedImports,
   }
 }

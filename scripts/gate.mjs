@@ -44,7 +44,7 @@ export function stepsFrom(from) {
   return STEPS.slice(index)
 }
 
-/** ESLint needs Node 24 (CLAUDE.md). */
+/** ESLint needs Node 24 (AGENTS.md). */
 export const NODE_MAJOR = 24
 
 function main() {

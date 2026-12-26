@@ -29,6 +29,7 @@ import veneer.wsgi
 from veneer.functions import Functions, SchemaError
 from veneer.functions.wire import (
     camel_to_kebab,
+    check_args,
     js_number,
     kebab_to_camel,
     kebab_to_snake,
@@ -332,3 +333,65 @@ async def test_an_exception_after_the_schema_check_gives_500_on_asgi(path, body,
             response = await client.post(path, content=body, headers=headers)
     assert (response.status_code, response.content) == (500, FAILED)
     assert "RuntimeError: secret: the password is hunter2" in caplog.text
+
+
+NO_ARGS = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+
+
+def test_an_unknown_key_of_many_digits_gets_a_422():
+    # int() of Python refuses a text of more than 4300 digits.
+    args = {"1" * 5000: 1, "10": 1, "9": 1, "x": 1, "4294967295": 1}
+    value, fields = check_args(NO_ARGS, args)
+    assert value is None
+    # The array index keys of JavaScript come first: 4294967295 is not an index.
+    assert list(fields) == ["9", "10", "1" * 5000, "x", "4294967295"]
+
+
+FORM = {
+    "REQUEST_METHOD": "POST",
+    "PATH_INFO": "/_veneer/fn/create-comment",
+    "HTTP_HOST": "app.test",
+    "HTTP_ORIGIN": "http://app.test",
+    "CONTENT_TYPE": "application/x-www-form-urlencoded",
+}
+
+
+def test_a_body_that_ends_early_does_not_run_the_function_on_wsgi():
+    for length, status in ((21, "303"), (30, "413")):
+        environ: dict[str, Any] = {}
+        setup_testing_defaults(environ)
+        environ.update(FORM, CONTENT_LENGTH=str(length))
+        environ["wsgi.input"] = io.BytesIO(b"post-id=1&body=A+text")
+        started: list[str] = []
+        app = veneer.wsgi.functions(functions, not_found)
+        b"".join(app(environ, lambda s, h, e=None, started=started: started.append(s)))
+        assert started[0].split()[0] == status
+
+
+@pytest.mark.anyio
+async def test_a_body_that_ends_early_does_not_run_the_function_on_asgi():
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "scheme": "http",
+        "path": FORM["PATH_INFO"],
+        "headers": [
+            (b"host", b"app.test"),
+            (b"origin", b"http://app.test"),
+            (b"content-type", FORM["CONTENT_TYPE"].encode()),
+        ],
+    }
+    chunk = {"type": "http.request", "body": b"post-id=1&body=A+text"}
+    end = {"type": "http.request", "body": b"", "more_body": False}
+    for last, status in ((end, 303), ({"type": "http.disconnect"}, 413)):
+        messages = [{**chunk, "more_body": True}, last]
+        sent: list[dict[str, Any]] = []
+
+        async def receive(messages: list[Any] = messages) -> dict[str, Any]:
+            return messages.pop(0)
+
+        async def send(message: dict[str, Any], sent: list[Any] = sent) -> None:
+            sent.append(message)
+
+        await veneer.asgi.functions(functions, not_found)(dict(scope), receive, send)
+        assert sent[0]["status"] == status

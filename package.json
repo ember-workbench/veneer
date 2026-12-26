@@ -19,7 +19,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run && node --test scripts/*.test.mjs ember-source/*.test.mjs demos/tests/*.test.mjs bench/lib/*.test.mjs",
+    "test": "vitest run && node --test scripts/*.test.mjs ember-source/*.test.mjs demos/tests/*.test.mjs bench/lib/*.test.mjs packages/codemod/tests/*.test.mjs",
     "test:browser": "node --test packages/ember/tests/browser/*.test.mjs",
     "test:demos": "pnpm --filter veneer-demos build && node --test demos/tests/*.e2e.mjs",
     "test:edge": "node --test --test-reporter=spec packages/hono/tests/runtimes/*.test.mjs packages/next/tests/runtimes/*.test.mjs",

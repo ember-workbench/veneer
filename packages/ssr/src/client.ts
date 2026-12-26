@@ -86,24 +86,11 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
       headers: { ...authorization, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (status >= 200 && status < 300) {
-      try {
-        return JSON.parse(text)
-      } catch (error) {
-        throw new RendererUnavailableError('the sidecar sent a body that is not JSON', {
-          cause: error,
-        })
-      }
-    }
+    if (status >= 200 && status < 300) return answerJson(text)
     // The answer of the sidecar to a missing or bad token has no detail: the client knows if it
     // sent a token.
     if (status === 401) throw new RenderRefusedError(token ? BAD_TOKEN : NO_TOKEN, status)
-    const message = errorMessage(text)
-    if (status >= 400 && status < 500)
-      throw new RenderRefusedError(message ?? `the sidecar answered ${status}`, status)
-    throw new RendererUnavailableError(
-      [`the sidecar answered ${status}`, message].filter(Boolean).join(': '),
-    )
+    throw answerError(status, errorMessage(text))
   }
 
   return {
@@ -123,6 +110,25 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
     },
   }
 }
+
+/** The JSON of a 2xx answer. */
+function answerJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    throw new RendererUnavailableError('the sidecar sent a body that is not JSON', {
+      cause: error,
+    })
+  }
+}
+
+/** The error of an answer that is not a 2xx: a refusal for a 4xx, else not available. */
+const answerError = (status: number, message: string | undefined): Error =>
+  status >= 400 && status < 500
+    ? new RenderRefusedError(message ?? `the sidecar answered ${status}`, status)
+    : new RendererUnavailableError(
+        [`the sidecar answered ${status}`, message].filter(Boolean).join(': '),
+      )
 
 const NO_TOKEN =
   'the sidecar answered 401: the client has no token. Give the client the token of the sidecar.'
@@ -181,20 +187,29 @@ function errorMessage(text: string): string | undefined {
 const isTextMap = (value: unknown): value is Record<string, string> =>
   isPlainObject(value) && Object.values(value).every(item => typeof item === 'string')
 
+const isRenderState = (state: unknown): state is { url: string; props: Record<string, unknown> } =>
+  isPlainObject(state) && typeof state['url'] === 'string' && isPlainObject(state['props'])
+
+const invalidResult = (field: string) =>
+  new RendererUnavailableError(
+    `the sidecar sent a result that does not keep the contract: ${field}`,
+  )
+
+/** The fields of a render result, in the order of the check, with the test of each. */
+const RESULT_FIELDS: [string, (value: unknown) => boolean][] = [
+  ['status', value => typeof value === 'number' && Number.isInteger(value)],
+  ['head', value => typeof value === 'string'],
+  ['body', value => typeof value === 'string'],
+  ['headers', isTextMap],
+  ['state', isRenderState],
+]
+
 /** Reads a render result, as `Veneer::Result.from_json` of Rails does. */
 function renderResult(value: unknown): RenderResult {
-  const invalid = (field: string) =>
-    new RendererUnavailableError(
-      `the sidecar sent a result that does not keep the contract: ${field}`,
-    )
-  if (!isPlainObject(value)) throw invalid('result')
-  const { status, head, body, headers, state } = value
-  if (typeof status !== 'number' || !Number.isInteger(status)) throw invalid('status')
-  if (typeof head !== 'string') throw invalid('head')
-  if (typeof body !== 'string') throw invalid('body')
-  if (!isTextMap(headers)) throw invalid('headers')
-  if (!isPlainObject(state) || typeof state['url'] !== 'string' || !isPlainObject(state['props']))
-    throw invalid('state')
+  if (!isPlainObject(value)) throw invalidResult('result')
+  const bad = RESULT_FIELDS.find(([field, valid]) => !valid(value[field]))
+  if (bad) throw invalidResult(bad[0])
+  const { status, head, body, headers, state } = value as unknown as RenderResult
   return {
     status,
     head,
@@ -202,7 +217,7 @@ function renderResult(value: unknown): RenderResult {
     headers: Object.fromEntries(
       Object.entries(headers).map(([name, header]) => [name.toLowerCase(), header]),
     ),
-    state: { url: state['url'], props: state['props'] },
+    state: { url: state.url, props: state.props },
   }
 }
 

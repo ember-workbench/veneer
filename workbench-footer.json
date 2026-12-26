@@ -4,7 +4,7 @@
   "indexFile": "index.html",
   "links": [
     ["Demo", "demos/"],
-    ["GitHub", "https://github.com/joegaudet/veneer"],
+    ["GitHub", "https://github.com/ember-workbench/veneer"],
     ["Plan", "docs/"]
   ],
   "targets": [

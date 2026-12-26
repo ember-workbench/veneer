@@ -65,7 +65,7 @@
           <li class="wide-only"><a href="#functions">Server functions</a></li>
           <li><a href="demos/index.html">Demos</a></li>
           <li><a href="docs/index.html">Plan</a></li>
-          <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+          <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
           <li>
             <div
               data-scribe-palette
@@ -105,12 +105,18 @@
           </p>
           <div class="hero-actions">
             <a class="button" href="docs/index.html">Read the plan</a>
-            <a class="button ghost" href="https://github.com/joegaudet/veneer">GitHub</a>
+            <a class="button ghost" href="https://github.com/ember-workbench/veneer">GitHub</a>
           </div>
-          <p class="install">
-            <span aria-hidden="true">$</span><code>pnpm add @veneer-ts/ssr</code
-            ><span class="note">Not on npm yet</span>
-          </p>
+          <div class="installs">
+            <p class="install">
+              <span aria-hidden="true">$</span><code>pnpm add @veneer-ts/ssr</code
+              ><span class="note">Not on npm yet</span>
+            </p>
+            <p class="install">
+              <span aria-hidden="true">$</span><code>npx @veneer-ts/codemod add head</code
+              ><span class="note">Or copy the source in, and own it</span>
+            </p>
+          </div>
         </div>
 
         <figure class="hero-art">
@@ -184,7 +190,14 @@
       <section class="section" id="adds" aria-labelledby="adds-title">
         <div class="container">
           <p class="eyebrow">What it adds</p>
-          <h2 id="adds-title">Eight changes to Ember</h2>
+          <h2 id="adds-title">
+            Eight changes to Ember<a
+              class="section-link"
+              href="#adds"
+              aria-label="Link to “Eight changes to Ember”"
+              >#</a
+            >
+          </h2>
           <p class="lead">
             Each change ships in its own release step, and you can use each one alone. Server
             rendering comes first.
@@ -521,13 +534,184 @@
               <a class="demo-link" href="demos/args-context/index.html">See the live demo</a>
             </li>
           </ul>
+          <h3 id="copy">Or copy the source in</h3>
+          <p>
+            As with shadcn/ui, you can own the code.
+            <code>npx @veneer-ts/codemod add islands</code> copies the source of
+            <code>bootIslands</code> into your app, so that you can change how the islands boot. It
+            also copies the shim that gives each island root its name in Ember Inspector. The copy
+            imports only Ember, and it reads the island markup that each host adapter writes.
+          </p>
+          <ul class="cards">
+            <li class="card">
+              <h3>Copy it in</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/islands.ts</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/island-names.ts</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/islands.ts</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/island-names.ts</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+            <li class="card">
+              <h3>Your copy, in your app</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+          </ul>
+          <p>
+            The <code>veneer</code> CLI has the <code>add</code> command of shadcn/ui, with its
+            options. It copies four items: <code>head</code> (<code>&lt;Head&gt;</code>),
+            <code>islands</code>, <code>with-args</code> (<code>withArgs</code>) and
+            <code>query-params</code>. Each item imports only Ember, so the CLI installs no npm
+            package. To update a copy, run <code>add</code> again. It shows what changed, and it
+            updates the copies that you did not change. It does not overwrite a change of yours
+            without a question.
+          </p>
+          <ul class="cards">
+            <li class="card">
+              <h3>Update a copy</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#BDC4CC"># Copy it in</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#BDC4CC"># Later: what changed</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --diff</span></span>
+<span class="line"><span style="color:#BDC4CC"># Take the new version</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --overwrite</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#BDC4CC"># Copy it in</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#BDC4CC"># Later: what changed</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --diff</span></span>
+<span class="line"><span style="color:#BDC4CC"># Take the new version</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --overwrite</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+            <li class="card">
+              <h3>The record of the copies</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="jsonc"
+                  ><code><span class="line"><span style="color:#BDC4CC">// veneer.json: the folder of the copies,</span></span>
+<span class="line"><span style="color:#BDC4CC">// and a hash of each file that add wrote</span></span>
+<span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "path"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"app/veneer"</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "files"</span><span style="color:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:#72F088">    "ember/islands.ts"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"52302f08…"</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="jsonc"
+                  ><code><span class="line"><span style="color:#BDC4CC">// veneer.json: the folder of the copies,</span></span>
+<span class="line"><span style="color:#BDC4CC">// and a hash of each file that add wrote</span></span>
+<span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "path"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"app/veneer"</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "files"</span><span style="color:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:#72F088">    "ember/islands.ts"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"52302f08…"</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+          </ul>
+          <p>
+            <a class="demo-link" href="guide/copy/index.html">Read the guide: copy the source</a>
+          </p>
         </div>
       </section>
 
       <section class="section soft" id="layers" aria-labelledby="layers-title">
         <div class="container">
           <p class="eyebrow">How it works</p>
-          <h2 id="layers-title">How Veneer changes Ember</h2>
+          <h2 id="layers-title">
+            How Veneer changes Ember<a
+              class="section-link"
+              href="#layers"
+              aria-label="Link to “How Veneer changes Ember”"
+              >#</a
+            >
+          </h2>
           <p class="lead">
             Veneer uses three layers. It uses a lower layer only when a higher layer cannot make the
             change.
@@ -585,7 +769,10 @@
       <section class="section" id="functions" aria-labelledby="functions-title">
         <div class="container">
           <p class="eyebrow">New</p>
-          <h2 id="functions-title">Server functions <span class="tag">Built</span></h2>
+          <h2 id="functions-title">
+            Server functions <span class="tag">Built</span
+            ><a class="section-link" href="#functions" aria-label="Link to “Server functions”">#</a>
+          </h2>
           <p class="lead">
             Write a function on your server, in Ruby, Python, PHP or TypeScript. An Ember component
             calls it with a typed import. The host checks the origin, the CSRF token, the size and
@@ -718,7 +905,14 @@
       <section class="section" id="ember-source" aria-labelledby="ember-source-title">
         <div class="container">
           <p class="eyebrow">The patched ember-source</p>
-          <h2 id="ember-source-title">How Veneer patches ember-source</h2>
+          <h2 id="ember-source-title">
+            How Veneer patches ember-source<a
+              class="section-link"
+              href="#ember-source"
+              aria-label="Link to “How Veneer patches ember-source”"
+              >#</a
+            >
+          </h2>
           <p class="lead">
             Veneer does not fork Ember. It keeps a small set of patches, and a bot applies them to
             each new ember-source release. Each patch names the upstream work that makes it
@@ -835,7 +1029,7 @@
             artifact, but it does not publish. First, the release kit of the Workbench must learn to
             publish a package that a build makes. Then this package ships with trusted publishing,
             as the other Veneer packages do.
-            <a href="https://github.com/joegaudet/veneer/tree/main/ember-source"
+            <a href="https://github.com/ember-workbench/veneer/tree/main/ember-source"
               >Read the patches and the build</a
             >.
           </p>
@@ -845,7 +1039,14 @@
       <section class="section" id="upstream" aria-labelledby="upstream-title">
         <div class="container">
           <p class="eyebrow">Upstream</p>
-          <h2 id="upstream-title">The upstream work for each change</h2>
+          <h2 id="upstream-title">
+            The upstream work for each change<a
+              class="section-link"
+              href="#upstream"
+              aria-label="Link to “The upstream work for each change”"
+              >#</a
+            >
+          </h2>
           <p class="lead">
             Each change names the upstream RFC or PR that makes it unnecessary. When that work
             merges, Veneer removes its own copy.
@@ -902,7 +1103,14 @@
       <section class="section soft" id="speed" aria-labelledby="speed-title">
         <div class="container">
           <p class="eyebrow">Compare</p>
-          <h2 id="speed-title">Veneer, FastBoot and React server rendering</h2>
+          <h2 id="speed-title">
+            Veneer, FastBoot and React server rendering<a
+              class="section-link"
+              href="#speed"
+              aria-label="Link to “Veneer, FastBoot and React server rendering”"
+              >#</a
+            >
+          </h2>
           <p class="lead">
             React renders much faster than Veneer, and Veneer renders faster than FastBoot. Veneer
             renders the Ember app that you have, from the server that you have. The tables give what
@@ -1142,7 +1350,14 @@
       <section class="section" id="status" aria-labelledby="status-title">
         <div class="container">
           <p class="eyebrow">Status</p>
-          <h2 id="status-title">The release steps</h2>
+          <h2 id="status-title">
+            The release steps<a
+              class="section-link"
+              href="#status"
+              aria-label="Link to “The release steps”"
+              >#</a
+            >
+          </h2>
           <p class="lead">
             Veneer is on the bench. Each package is built and tested: the renderers and the sidecar,
             the Ember addon, the host adapters for Ruby, Python, PHP and Node, the literals, the
@@ -1193,30 +1408,45 @@
 <p class="wb-brand"><a class="wb-name" href="index.html"><img src="logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
 <ul class="wb-links">
 <li><a href="demos/index.html">Demo</a></li>
-<li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
 <li><a href="docs/index.html">Plan</a></li>
 </ul>
 </div>
 <div class="wb-family">
 <a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
-<ul class="wb-tools">
-<li><a href="https://ember-workbench.dev/ember-joinery/"><img src="https://ember-workbench.dev/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
-<li><a href="https://ember-workbench.dev/ember-formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
-<li><a href="https://ember-workbench.dev/ember-lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
+<div class="wb-kinds">
+<div class="wb-kind"><span>Libraries</span>
+<ul class="wb-tools" data-kind="library">
+<li><a href="https://ember-workbench.dev/joinery/"><img src="https://ember-workbench.dev/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
+<li><a href="https://ember-workbench.dev/formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
+<li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
 <li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
+<li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
-<li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
-<li><a href="https://ember-workbench.dev/ember-marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
+<li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
+<li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
 <li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
-<li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
-<li><a href="https://ember-workbench.dev/kiln/"><img src="https://ember-workbench.dev/images/logos/kiln.svg" alt="" width="16" height="16">Kiln</a></li>
+</ul>
+</div>
+<div class="wb-kind"><span>Apps</span>
+<ul class="wb-tools" data-kind="app">
 <li><a href="https://ember-workbench.dev/benchdog/"><img src="https://ember-workbench.dev/images/logos/benchdog.svg" alt="" width="16" height="16">Benchdog</a></li>
+<li><a href="https://ember-workbench.dev/kiln/"><img src="https://ember-workbench.dev/images/logos/kiln.svg" alt="" width="16" height="16">Kiln</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="16" height="16">Lumberyard</a></li>
+</ul>
+</div>
+<div class="wb-kind"><span>Tooling</span>
+<ul class="wb-tools" data-kind="tooling">
+<li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>
+</div>
+</div>
 </div>
 </div>
 </footer>

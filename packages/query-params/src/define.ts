@@ -48,15 +48,20 @@ const isParam = (param: Codec<unknown> | Param<unknown>): param is Param<unknown
   'codec' in param
 
 /**
- * Reads one raw value. The Ember router gives a string, an array of strings for
+ * The text of one raw value. The Ember router gives a string, an array of strings for
  * `?key[]=a&key[]=b`, or (with a default on a controller) a number or a boolean.
  */
+function textOf(codec: Codec<unknown>, raw: unknown): string | undefined {
+  if (typeof raw === 'string') return raw
+  if (typeof raw === 'number' || typeof raw === 'boolean') return String(raw)
+  if (Array.isArray(raw) && isListCodec(codec) && raw.every(item => typeof item === 'string'))
+    return raw.map(escapeItem).join(',')
+  return undefined
+}
+
+/** Reads one raw value. Gives `undefined` for a bad value. */
 function read(codec: Codec<unknown>, raw: unknown): unknown {
-  let text: string | undefined
-  if (typeof raw === 'string') text = raw
-  else if (typeof raw === 'number' || typeof raw === 'boolean') text = String(raw)
-  else if (Array.isArray(raw) && isListCodec(codec) && raw.every(item => typeof item === 'string'))
-    text = raw.map(escapeItem).join(',')
+  const text = textOf(codec, raw)
   if (text === undefined) return undefined
   try {
     return codec.parse(text)
@@ -87,9 +92,20 @@ function equal(a: unknown, b: unknown): boolean {
   return false
 }
 
-/** A copy of a default, so that a change to one value does not change the default. */
-const copy = <T>(value: T): T =>
-  typeof value === 'object' && value !== null ? structuredClone(value) : value
+const isCloneable = (value: unknown): boolean =>
+  value instanceof Date || value instanceof Map || value instanceof Set
+
+/**
+ * A copy of a default, so that a change to one value does not change the default. It copies
+ * arrays, plain objects, dates, maps and sets. A different object, such as an instance of a
+ * class, stays the same object: a structured clone has no methods and can throw.
+ */
+function copy(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(copy)
+  if (isPlainObject(value))
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]))
+  return isCloneable(value) ? structuredClone(value) : value
+}
 
 /**
  * Defines the query params of a route. Each key is the name in the URL. Give a codec for a param

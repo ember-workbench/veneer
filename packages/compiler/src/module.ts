@@ -85,51 +85,10 @@ export function transformModule(
 ): TransformResult {
   const path = filename.split('?')[0] ?? filename
   const unchanged = { code: source, changed: false, map: null, literals: [] }
-  const scanner = new Scanner(source, path)
-  if (/\.hbs$/.test(path)) {
-    scanner.template(0, source.length)
-  } else if (/\.g[jt]s$/.test(path)) {
-    if (!source.includes('<template')) return unchanged
-    preprocessor ??= new Preprocessor()
-    const parsed = preprocessor.parse(source, { filename: path })
-    const ranges = parsed.map(template => ({
-      start: template.contentRange.startUtf16Codepoint,
-      end: template.contentRange.endUtf16Codepoint,
-    }))
-    const privates = new Accessors(
-      source,
-      parsed.map(template => ({
-        start: template.range.startUtf16Codepoint,
-        end: template.range.endUtf16Codepoint,
-      })),
-      /\.gts$/.test(path),
-    )
-    for (const [index, template] of parsed.entries()) {
-      const range = ranges[index]!
-      const scope =
-        template.type === 'class-member' ? privates.scope(template.range.startUtf16Codepoint) : null
-      scanner.template(range.start, range.end, scope)
-    }
-    let header = ''
-    if (scanner.used.size > 0) {
-      const helpers = moduleHelpers(source, ranges, scanner)
-      const missing = (['array', 'concat', 'get', 'hash'] as const).filter(
-        helper =>
-          scanner.used.has(helper) &&
-          !helpers.has(helper) &&
-          (options.importHelpers || !STRICT_KEYWORDS.has(helper)),
-      )
-      if (missing.length > 0) header = `import { ${missing.join(', ')} } from '@ember/helper';`
-    }
-    header += privates.declaration()
-    if (header !== '') {
-      scanner.edits.unshift({ start: importPoint(source), end: importPoint(source), text: header })
-    }
-    scanner.edits.push(...privates.staticBlocks())
-  } else {
+  const scanner = scanFile(source, path, options)
+  if (!scanner || scanner.edits.length === 0) {
     return unchanged
   }
-  if (scanner.edits.length === 0) return unchanged
   const edits: Edit[] = [...scanner.edits].sort((a, b) => a.start - b.start)
   const position = locator(source)
   return {
@@ -141,6 +100,69 @@ export function transformModule(
       ...position(literal.offset),
     })),
   }
+}
+
+/** Scans the templates of a file, or gives undefined for a file that has none to scan. */
+function scanFile(source: string, path: string, options: TransformOptions): Scanner | undefined {
+  if (/\.hbs$/.test(path)) {
+    const scanner = new Scanner(source, path)
+    scanner.template(0, source.length)
+    return scanner
+  }
+  return /\.g[jt]s$/.test(path) ? scanScript(source, path, options) : undefined
+}
+
+/** Scans the `<template>` tags of a .gjs or .gts module, and adds the header edit. */
+function scanScript(source: string, path: string, options: TransformOptions): Scanner | undefined {
+  if (!source.includes('<template')) {
+    return undefined
+  }
+  const scanner = new Scanner(source, path)
+  preprocessor ??= new Preprocessor()
+  const parsed = preprocessor.parse(source, { filename: path })
+  const script = withoutTemplates(
+    source,
+    parsed.map(template => ({
+      start: template.range.startUtf16Codepoint,
+      end: template.range.endUtf16Codepoint,
+    })),
+  )
+  const privates = new Accessors(source, script, /\.gts$/.test(path))
+  for (const { type, range, contentRange } of parsed) {
+    const scope = type === 'class-member' ? privates.scope(range.startUtf16Codepoint) : null
+    scanner.template(contentRange.startUtf16Codepoint, contentRange.endUtf16Codepoint, scope)
+  }
+  const header = importHeader(script, scanner, options) + privates.declaration()
+  if (header !== '') {
+    scanner.edits.unshift({ start: importPoint(source), end: importPoint(source), text: header })
+  }
+  scanner.edits.push(...privates.staticBlocks())
+  return scanner
+}
+
+/** The JavaScript of a module, with spaces in place of the templates. The newlines stay. */
+function withoutTemplates(source: string, templates: { start: number; end: number }[]): string {
+  let script = source
+  for (const { start, end } of templates) {
+    script =
+      script.slice(0, start) + source.slice(start, end).replace(/[^\n]/g, ' ') + script.slice(end)
+  }
+  return script
+}
+
+/** The import of the helpers that the templates need and the module does not have. */
+function importHeader(script: string, scanner: Scanner, options: TransformOptions): string {
+  if (scanner.used.size === 0) {
+    return ''
+  }
+  const helpers = moduleHelpers(script, scanner)
+  const missing = (['array', 'concat', 'get', 'hash'] as const).filter(
+    helper =>
+      scanner.used.has(helper) &&
+      !helpers.has(helper) &&
+      (options.importHelpers || !STRICT_KEYWORDS.has(helper)),
+  )
+  return missing.length > 0 ? `import { ${missing.join(', ')} } from '@ember/helper';` : ''
 }
 
 interface Binding {
@@ -157,23 +179,16 @@ interface Binding {
  * auto-import-builtins.js of ember-source 7.4.2,
  * https://github.com/emberjs/ember.js/blob/v7.4.2/packages/%40ember/template-compiler/lib/plugins/auto-import-builtins.ts),
  * and the template uses a local name before the import that the transform adds.
- * The check reads the imports and the declarations at the start of a line. It is not a parser.
+ * The check reads the imports and the declarations at the start of a line, and not the text of
+ * a comment or a string. It is not a parser.
  */
-function moduleHelpers(
-  source: string,
-  ranges: { start: number; end: number }[],
-  scanner: Scanner,
-): Set<HelperName> {
-  // The JavaScript of the module, with spaces in place of the template text.
-  let script = source
-  for (const { start, end } of ranges) {
-    script =
-      script.slice(0, start) + source.slice(start, end).replace(/[^\n]/g, ' ') + script.slice(end)
-  }
+function moduleHelpers(script: string, scanner: Scanner): Set<HelperName> {
   const helpers = new Set<HelperName>()
   for (const binding of bindings(script)) {
     const helper = binding.local
-    if (!isHelperName(helper) || !scanner.used.has(helper)) continue
+    if (!isHelperName(helper) || !scanner.used.has(helper)) {
+      continue
+    }
     if (binding.from === '@ember/helper' && binding.imported === helper) {
       helpers.add(helper)
       continue
@@ -187,34 +202,58 @@ function moduleHelpers(
 }
 
 function* bindings(script: string): Generator<Binding> {
-  const imports = /\bimport\s+(?!type\s)([^'";]*?)\s*\bfrom\s*(['"])([^'"]*)\2/g
-  for (let match = imports.exec(script); match; match = imports.exec(script)) {
+  const code = codeOnly(script, true)
+  yield* importBindings(script, code)
+  yield* declaredBindings(code)
+}
+
+function* importBindings(script: string, code: string): Generator<Binding> {
+  const imports = /\bimport\b(?!\s+type\s)\s+([^'";]*?)\s*\bfrom\s*(['"])( *)\2/g
+  for (let match = imports.exec(code); match; match = imports.exec(code)) {
     const clause = match[1]!
-    const from = match[3]!
     const clauseStart = match.index + match[0].indexOf(clause)
-    const braces = /\{([^}]*)\}/.exec(clause)
-    const head = /^([\w$]+)/.exec(clause)
-    if (head) yield { local: head[1]!, imported: 'default', from, offset: clauseStart }
-    const namespace = /\*\s*as\s+([\w$]+)/.exec(clause)
-    if (namespace) {
-      const offset = clauseStart + namespace.index + namespace[0].length - namespace[1]!.length
-      yield { local: namespace[1]!, imported: '*', from, offset }
-    }
-    if (!braces) continue
-    let offset = clauseStart + braces.index + 1
-    for (const part of braces[1]!.split(',')) {
-      const spec = /^(\s*)(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part)
-      if (spec && !spec[2]) {
-        const local = spec[4] ?? spec[3]!
-        const at = spec[4] ? part.lastIndexOf(spec[4]) : spec[1]!.length
-        yield { local, imported: spec[3]!, from, offset: offset + at }
-      }
-      offset += part.length + 1
-    }
+    // The code has spaces in place of the text of a string: the script has the module name.
+    const nameEnd = imports.lastIndex - 1
+    yield* clauseBindings(clause, script.slice(nameEnd - match[3]!.length, nameEnd), clauseStart)
   }
+}
+
+/** The bindings of the clause of an import: the default, the namespace and the named names. */
+function* clauseBindings(clause: string, from: string, clauseStart: number): Generator<Binding> {
+  const head = /^([\w$]+)/.exec(clause)
+  if (head) {
+    yield { local: head[1]!, imported: 'default', from, offset: clauseStart }
+  }
+  const namespace = /\*\s*as\s+([\w$]+)/.exec(clause)
+  if (namespace) {
+    const offset = clauseStart + namespace.index + namespace[0].length - namespace[1]!.length
+    yield { local: namespace[1]!, imported: '*', from, offset }
+  }
+  const braces = /\{([^}]*)\}/.exec(clause)
+  if (braces) {
+    yield* namedBindings(braces[1]!, from, clauseStart + braces.index + 1)
+  }
+}
+
+/** The bindings of the names in the braces of an import: `{ a, b as c }`. */
+function* namedBindings(names: string, from: string, start: number): Generator<Binding> {
+  let offset = start
+  for (const part of names.split(',')) {
+    const spec = /^(\s*)(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part)
+    if (spec && !spec[2]) {
+      const local = spec[4] ?? spec[3]!
+      const at = spec[4] ? part.lastIndexOf(spec[4]) : spec[1]!.length
+      yield { local, imported: spec[3]!, from, offset: offset + at }
+    }
+    offset += part.length + 1
+  }
+}
+
+/** The bindings that a declaration at the start of a line makes: `const get = ...`. */
+function* declaredBindings(code: string): Generator<Binding> {
   const declarations =
     /^(?:export\s+)?(?:(?:const|let|var|class)\s+|(?:async\s+)?function(?:\s*\*\s*|\s+))(array|hash|concat|get)(?![\w$])/gm
-  for (let match = declarations.exec(script); match; match = declarations.exec(script)) {
+  for (let match = declarations.exec(code); match; match = declarations.exec(code)) {
     const local = match[1]!
     const offset = match.index + match[0].length - local.length
     yield { local, imported: local, from: undefined, offset }
@@ -226,16 +265,25 @@ function importPoint(source: string): number {
   let at = source.startsWith('#!') ? source.indexOf('\n') + 1 || source.length : 0
   for (;;) {
     while (at < source.length && /\s/.test(source[at]!)) at += 1
-    if (source.startsWith('//', at)) {
-      const end = source.indexOf('\n', at)
-      at = end === -1 ? source.length : end
-    } else if (source.startsWith('/*', at)) {
-      const end = source.indexOf('*/', at + 2)
-      at = end === -1 ? source.length : end + 2
-    } else {
+    const after = commentEnd(source, at)
+    if (after === at) {
       return at
     }
+    at = after
   }
+}
+
+/** The offset after the comment at `at`, or `at` when no comment starts there. */
+function commentEnd(source: string, at: number): number {
+  if (source.startsWith('//', at)) {
+    const end = source.indexOf('\n', at)
+    return end === -1 ? source.length : end
+  }
+  if (source.startsWith('/*', at)) {
+    const end = source.indexOf('*/', at + 2)
+    return end === -1 ? source.length : end + 2
+  }
+  return at
 }
 
 /**
@@ -255,12 +303,12 @@ class Accessors {
   private readonly classes = new Map<number, { at: number; names: Map<string, string> }>()
   private readonly taken = new Set<string>()
   private readonly source: string
-  private readonly templates: readonly { start: number; end: number }[]
+  private readonly script: string
   private readonly typed: boolean
 
-  constructor(source: string, templates: { start: number; end: number }[], typed: boolean) {
+  constructor(source: string, script: string, typed: boolean) {
     this.source = source
-    this.templates = templates
+    this.script = script
     this.typed = typed
   }
 
@@ -269,8 +317,10 @@ class Accessors {
     let body = -1
     let names: Set<string> | undefined
     const load = (): Set<string> => {
-      if (names) return names
-      const code = this.script()
+      if (names) {
+        return names
+      }
+      const code = (this.code ??= codeOnly(this.script))
       const bodies = classBodies(code, start)
       body = bodies[0] ?? -1
       names = new Set(bodies.flatMap(open => declaredNames(code, open)))
@@ -298,7 +348,9 @@ class Accessors {
   /** The declaration of the accessors at the start of the module, or "". */
   declaration(): string {
     const bindings = [...this.classes.values()].flatMap(entry => [...entry.names.values()])
-    if (bindings.length === 0) return ''
+    if (bindings.length === 0) {
+      return ''
+    }
     // In TypeScript, a `let` with no type and no value has an implicit `any` type, which
     // `noImplicitAny` does not allow. The accessor gives the value of a private name, and no type
     // outside the class can name it.
@@ -314,20 +366,6 @@ class Accessors {
     })
   }
 
-  private script(): string {
-    if (this.code === undefined) {
-      let script = this.source
-      for (const { start, end } of this.templates) {
-        script =
-          script.slice(0, start) +
-          this.source.slice(start, end).replace(/[^\n]/g, ' ') +
-          script.slice(end)
-      }
-      this.code = codeOnly(script)
-    }
-    return this.code
-  }
-
   /** A name that the module does not use, from `base`: `base`, `base_2`, `base_3`... */
   private unique(base: string): string {
     const used = (name: string) =>
@@ -339,6 +377,9 @@ class Accessors {
     return name
   }
 }
+
+// The code before a class body: `class`, then no "{", "}", ";" or "=".
+const CLASS_HEADER = /\bclass\b[^{};=]*$/
 
 /**
  * The offsets of the "{" of the class bodies around `at` in `code`, from the inner to the outer.
@@ -353,12 +394,14 @@ function classBodies(code: string, at: number): number[] {
     const char = code[i]
     if (char === '}') {
       depth += 1
-    } else if (char === '{') {
-      if (depth > 0) {
-        depth -= 1
-      } else if (bodies.length === 0 || /\bclass\b[^{};=]*$/.test(code.slice(0, i))) {
-        bodies.push(i)
-      }
+    }
+    if (char !== '{') {
+      continue
+    }
+    if (depth > 0) {
+      depth -= 1
+    } else if (bodies.length === 0 || CLASS_HEADER.test(code.slice(0, i))) {
+      bodies.push(i)
     }
   }
   return bodies
@@ -379,20 +422,35 @@ function declaredNames(code: string, open: number): string[] {
   let depth = 0
   for (let i = open + 1; i < code.length; i += 1) {
     const char = code[i]
-    if (char === '{') depth += 1
-    else if (char === '}') {
-      if (depth === 0) break
-      depth -= 1
-    } else if (char === '#' && depth === 0) {
-      PRIVATE_NAME.lastIndex = i
-      const name = PRIVATE_NAME.exec(code)
-      if (!name) continue
-      let before = i - 1
-      while (before > open && /\s/.test(code[before]!)) before -= 1
-      IN.lastIndex = i + name[0].length
-      if (code[before] !== '.' && !IN.test(code)) names.push(name[1]!)
-      i += name[0].length - 1
+    depth += braceDelta(char)
+    if (depth < 0) {
+      break
     }
+    const name = char === '#' && depth === 0 ? privateNameAt(code, i) : null
+    if (!name) {
+      continue
+    }
+    if (declares(code, open, name)) {
+      names.push(name[1]!)
+    }
+    i += name[0].length - 1
   }
   return names
+}
+
+/** The match of the "#name" at `at`, or null. */
+function privateNameAt(code: string, at: number): RegExpExecArray | null {
+  PRIVATE_NAME.lastIndex = at
+  return PRIVATE_NAME.exec(code)
+}
+
+/** The change of the brace depth that `char` makes. */
+const braceDelta = (char: string | undefined): number => (char === '{' ? 1 : char === '}' ? -1 : 0)
+
+/** True when the "#name" at `at` declares the name: it does not come after a "." or before `in`. */
+function declares(code: string, open: number, name: RegExpExecArray): boolean {
+  let before = name.index - 1
+  while (before > open && /\s/.test(code[before]!)) before -= 1
+  IN.lastIndex = name.index + name[0].length
+  return code[before] !== '.' && !IN.test(code)
 }

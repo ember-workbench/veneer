@@ -13,21 +13,29 @@ module Veneer
     # Makes a Result from the parsed JSON of the sidecar. Raises Veneer::Unavailable with the
     # name of the first field that does not keep the contract.
     def self.from_json(value)
-      invalid = lambda do |field|
-        raise Unavailable, "the sidecar sent a result that does not keep the contract: #{field}"
-      end
-      invalid.call("result") unless value.is_a?(Hash)
+      invalid = value.is_a?(Hash) ? invalid_field(value) : "result"
+      raise Unavailable, "the sidecar sent a result that does not keep the contract: #{invalid}" if invalid
 
       status, head, body, headers, state = value.values_at("status", "head", "body", "headers", "state")
-      invalid.call("status") unless status.is_a?(Integer)
-      invalid.call("head") unless head.is_a?(String)
-      invalid.call("body") unless body.is_a?(String)
-      invalid.call("headers") unless headers.is_a?(Hash) && headers.values.all?(String)
-      invalid.call("state") unless state.is_a?(Hash) && state["url"].is_a?(String) &&
-                                   state["props"].is_a?(Hash)
-
       new(status:, head:, body:, headers: headers.transform_keys(&:downcase), state:)
     end
+
+    # The name of the first field that does not keep the contract, or nil.
+    def self.invalid_field(value)
+      return "status" unless value["status"].is_a?(Integer)
+
+      text = %w[head body].find { |field| !value[field].is_a?(String) }
+      return text if text
+      return "headers" unless value["headers"].is_a?(Hash) && value["headers"].values.all?(String)
+
+      "state" unless state?(value["state"])
+    end
+    private_class_method :invalid_field
+
+    def self.state?(state)
+      state.is_a?(Hash) && state["url"].is_a?(String) && state["props"].is_a?(Hash)
+    end
+    private_class_method :state?
 
     # The result of the fallback: the page for the browser when the sidecar is not available.
     # Status 200, no head HTML, no body HTML and no headers. The state has the URL and the

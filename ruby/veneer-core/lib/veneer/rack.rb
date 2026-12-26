@@ -23,6 +23,11 @@ module Veneer
     # The content type of a page.
     HTML = "text/html; charset=utf-8"
 
+    # The headers of a result that the adapter writes itself: they describe the body or the
+    # redirect. The adapter does not copy them.
+    OWN_HEADERS = %w[location content-length content-type].freeze
+    private_constant :OWN_HEADERS
+
     # Renders the page of the Ember app for the request of env. Returns a Rack response.
     #
     # - env: the Rack env of the request.
@@ -67,31 +72,49 @@ module Veneer
       return not_found(env) unless Veneer.site_path?(url)
 
       form = Veneer::Form.read_cookie(env["HTTP_COOKIE"], secure: secure?(env))
-      if Veneer.wants_props?(env["HTTP_ACCEPT"])
-        state = { "url" => url, "props" => props, "form" => form }.compact
-        answer_status, headers, json = Veneer.props_answer(state, status || 200)
-        return [answer_status, delete_form_cookie(env, headers), body(env) { json }]
-      end
+      state = { "url" => url, "props" => props, "form" => form }.compact
+      return props_only(env, state, status || 200) if Veneer.wants_props?(env["HTTP_ACCEPT"])
 
-      result = Veneer.render_page(url:, headers: Veneer.forwarded_headers(env), props:, form:) do |error|
-        warn_log(env, "veneer: the sidecar is not available (#{error.message}). " \
-                      "The page renders in the browser only.")
-      end
-      headers = delete_form_cookie(env, result.headers.except("location"))
+      result = render(env, url:, props:, form:)
+      headers = delete_form_cookie(env, result.headers.except(*OWN_HEADERS))
       return redirect(result, headers) if result.redirect?
 
-      headers["content-type"] = HTML
       # The same URL gives the props-only answer for another Accept header.
-      headers["vary"] = [headers["vary"], "Accept"].compact.join(", ")
+      headers = headers.merge("content-type" => HTML, "vary" => vary_accept(headers["vary"].to_s))
       result = result.with(state: result.state.merge("form" => form)) if form
       [status || result.status, headers, body(env) { Veneer.page_html(result, assets:, lang:, root_id:) }]
     end
+
+    # The props-only answer, with no request to the sidecar.
+    def self.props_only(env, state, status)
+      status, headers, json = Veneer.props_answer(state, status)
+      [status, delete_form_cookie(env, headers), body(env) { json }]
+    end
+    private_class_method :props_only
+
+    # The result of the sidecar, or the result of the fallback with a warning in the log.
+    def self.render(env, **request)
+      Veneer.render_page(headers: Veneer.forwarded_headers(env), **request) do |error|
+        warn_log(env, "veneer: the sidecar is not available (#{error.message}). " \
+                      "The page renders in the browser only.")
+      end
+    end
+    private_class_method :render
 
     # True for an HTTPS request, as Veneer::Rack::Functions tells it.
     def self.secure?(env)
       env["rack.url_scheme"] == "https"
     end
     private_class_method :secure?
+
+    # The Vary header with Accept, one time. "*" stays "*", as in vary_accept() of the Python core.
+    def self.vary_accept(vary)
+      names = vary.split(",").map { |name| name.strip.downcase }
+      return vary if names.intersect?(%w[accept *])
+
+      vary.strip.empty? ? "Accept" : "#{vary}, Accept"
+    end
+    private_class_method :vary_accept
 
     # The headers with the Set-Cookie value that deletes the veneer-form cookie of the scheme, when
     # the request has that cookie (also with a bad value).

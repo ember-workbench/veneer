@@ -1,5 +1,7 @@
 """`veneer_django.render()` with a RequestFactory request and the fake sidecar of conftest.py."""
 
+import datetime
+import json
 import logging
 import types
 
@@ -112,6 +114,27 @@ def test_the_status_argument_replaces_the_status_of_the_sidecar(veneer, sidecar,
 def test_the_headers_of_the_result_go_into_the_response(veneer, sidecar, rf):
     sidecar.answer_result(headers={"cache-control": "no-store"})
     assert veneer_django.render(rf.get("/"))["Cache-Control"] == "no-store"
+
+
+def test_the_headers_of_the_body_of_the_result_do_not_go_into_the_response(veneer, sidecar, rf):
+    sidecar.answer_result(headers={"content-length": "5", "content-type": "text/plain"})
+    response = veneer_django.render(rf.get("/"))
+    assert response["Content-Type"] == "text/html; charset=utf-8"
+    assert not response.has_header("Content-Length")
+
+
+def test_the_headers_of_the_body_of_a_redirect_do_not_go_into_the_response(veneer, sidecar, rf):
+    headers = {"location": "/posts/2", "content-length": "5", "x-reason": "moved"}
+    sidecar.answer_result(status=302, head="", body="", headers=headers)
+    response = veneer_django.render(rf.get("/posts/old"))
+    assert response["X-Reason"] == "moved"
+    assert not response.has_header("Content-Length")
+
+
+def test_the_props_answer_encodes_a_date(veneer, sidecar, rf):
+    request = rf.get("/", headers={"accept": "application/vnd.veneer.props+json"})
+    response = veneer_django.render(request, {"day": datetime.date(2026, 12, 24)})
+    assert json.loads(response.content)["props"] == {"day": "2026-12-24"}
 
 
 def test_only_the_forward_headers_go_to_the_sidecar(veneer, sidecar, rf):

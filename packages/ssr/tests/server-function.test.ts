@@ -141,7 +141,8 @@ describe('a form post on a Node host', () => {
           'content-type': 'application/x-www-form-urlencoded',
           ...extra,
         },
-        body: '_veneer_return=%2Fposts%2F1',
+        // The last return path of the form wins.
+        body: '_veneer_return=%2Fx&_veneer_return=%2Fposts%2F1',
       }),
       'fail',
     )
@@ -154,6 +155,7 @@ describe('a form post on a Node host', () => {
 
   it('gives no Secure on HTTP', async () => {
     const response = await post('http://app.test/_veneer/fn/fail')
+    expect(response.headers.get('location')).toBe('/posts/1')
     expect(response.headers.get('set-cookie')).toMatch(/^veneer-form=.*; HttpOnly$/)
   })
 

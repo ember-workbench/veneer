@@ -221,6 +221,25 @@ describe('<ServerForm> with JavaScript', () => {
     expect(view.text('.error')).toBe(null)
   })
 
+  it('posts the button of the submit, and the name of a file', async () => {
+    const sent = fakeHost(() => json(500, {}), STATE)
+    const { form } = await boot()
+    const { document, window } = page!
+    const file = document.createElement('input')
+    Object.assign(file, { type: 'file', name: 'photo' })
+    const button = document.createElement('button')
+    Object.assign(button, { type: 'submit', name: 'mode', value: 'draft' })
+    form.append(file, button)
+    const event = new window.SubmitEvent('submit', {
+      cancelable: true,
+      submitter: button,
+    } as object)
+    form.dispatchEvent(event as unknown as Event)
+    await settle()
+    // No file is chosen, so the browser sends an empty name.
+    expect(sent[0]!.body).toMatch(/&photo=&mode=draft$/)
+  })
+
   it('shows the fields of a 422 in camel case, with no refresh', async () => {
     const sent = fakeHost(
       () =>

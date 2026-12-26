@@ -140,10 +140,6 @@ function catchRenderErrors(instance: EmberInstance): { readonly error: unknown }
   return caught
 }
 
-/**
- * Renders a stock Ember app in Node. For each request, the renderer makes an app instance with a
- * SimpleDOM document, as FastBoot did, visits the URL, and serializes the head and the body.
- */
 /** Boots the app of `factory` on the first call, and gives the same app to each later call. */
 function bootOnce(factory: AppFactory): () => Promise<EmberApplication> {
   let booted: Promise<EmberApplication> | undefined
@@ -159,6 +155,10 @@ function bootOnce(factory: AppFactory): () => Promise<EmberApplication> {
     }))
 }
 
+/**
+ * Renders a stock Ember app in Node. For each request, the renderer makes an app instance with a
+ * SimpleDOM document, as FastBoot did, visits the URL, and serializes the head and the body.
+ */
 export function createEmberRenderer(options: EmberRendererOptions): Render {
   const booted = bootOnce(options.app)
   // `_renderMode` is a private boot option: ember-source 7.4.2,
@@ -169,14 +169,7 @@ export function createEmberRenderer(options: EmberRendererOptions): Render {
   return async (request: RenderRequest): Promise<RenderResult> => {
     const app = await booted()
     const document = createDocument() as SimpleDocument
-    const veneer: VeneerRequest = {
-      url: request.url,
-      headers: request.headers,
-      props: request.props,
-      ...(request.csrf ? { csrf: request.csrf } : {}),
-      ...(request.form ? { form: request.form } : {}),
-      status: 200,
-    }
+    const veneer = veneerRequest(request)
     const instance = app.buildInstance()
     try {
       instance.register('veneer:request', veneer, { instantiate: false })
@@ -194,26 +187,51 @@ export function createEmberRenderer(options: EmberRendererOptions): Render {
         if (render.error !== undefined) throw render.error
       } catch (error) {
         if (!isUnrecognizedURL(error)) throw error
-        return {
-          status: 404,
-          head: '',
-          body: '',
-          headers: {},
-          state: { url: request.url, props: request.props },
-        }
+        return notFoundResult(request)
       }
-      const url = instance.getURL()
-      const moved = url !== request.url
-      return {
-        status: moved ? 302 : veneer.status,
-        head: html(document.head),
-        body: moved ? '' : html(document.body),
-        headers: moved ? { location: url } : {},
-        state: { url, props: request.props },
-      }
+      return visitedResult({ request, veneer, document, url: instance.getURL() })
     } finally {
       instance.destroy()
     }
+  }
+}
+
+/** The request that the app reads from `veneer:request`. */
+function veneerRequest(request: RenderRequest): VeneerRequest {
+  return {
+    url: request.url,
+    headers: request.headers,
+    props: request.props,
+    ...(request.csrf ? { csrf: request.csrf } : {}),
+    ...(request.form ? { form: request.form } : {}),
+    status: 200,
+  }
+}
+
+/** The result for a URL that the router does not know. */
+const notFoundResult = (request: RenderRequest): RenderResult => ({
+  status: 404,
+  head: '',
+  body: '',
+  headers: {},
+  state: { url: request.url, props: request.props },
+})
+
+/** The result of a visit: a 302 to the URL that the app moved to, or the page. */
+function visitedResult(visit: {
+  request: RenderRequest
+  veneer: VeneerRequest
+  document: SimpleDocument
+  url: string
+}): RenderResult {
+  const { request, veneer, document, url } = visit
+  const moved = url !== request.url
+  return {
+    status: moved ? 302 : veneer.status,
+    head: html(document.head),
+    body: moved ? '' : html(document.body),
+    headers: moved ? { location: url } : {},
+    state: { url, props: request.props },
   }
 }
 

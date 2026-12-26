@@ -11,7 +11,12 @@
 // a helper again when a tracked value that it read changes. `serverAction` reads no tracked
 // value, so `(serverAction fn)` gives one object for the life of the block.
 import { trackedObject } from '@ember/reactive/collections'
-import { answerOf, ServerFunctionError, type FunctionAnswer } from './server-functions.js'
+import {
+  answerOf,
+  toServerFunctionError,
+  type FunctionAnswer,
+  type ServerFunctionError,
+} from './server-functions.js'
 
 /** The state of the calls of one server function. Each field is tracked. */
 export interface ServerAction<Args, Result> {
@@ -39,11 +44,6 @@ interface State<Result> {
   value: Result | undefined
   refresh: boolean
 }
-
-const toError = (error: unknown): ServerFunctionError =>
-  error instanceof ServerFunctionError
-    ? error
-    : new ServerFunctionError('failed', 0, {}, { cause: error })
 
 /**
  * The state of the calls of a server function, for a template:
@@ -92,7 +92,8 @@ export function serverAction<Args, Result>(
       return value
     } catch (error) {
       if (id === latest) {
-        state.error = toError(error)
+        state.error = toServerFunctionError(error)
+        state.refresh = false
         state.isPending = false
       }
       return undefined

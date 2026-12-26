@@ -2,7 +2,8 @@
 
 The `veneer` command moves an Ember app to [Veneer](https://ember-workbench.dev/veneer/), and moves it
 back. For each file that `veneer adopt` changes, it writes a test in the app. The test shows that
-the change is safe.
+the change is safe. `veneer add` copies the source of a Veneer item into the app, so that you own
+it (see [Copy the source](#copy-the-source-veneer-add)).
 
 > Veneer is not released. The `@veneer-ts` packages are not on npm yet. After `veneer adopt`,
 > the install of the app fails until Veneer is released.
@@ -14,6 +15,9 @@ veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
 veneer eject [path] [--dry-run]
 veneer manifest <module> [--runtime host|js] --out <file>
 veneer functions <manifest> --out <file> [--check]
+veneer add [items...] [options]
+veneer list
+veneer --version
 ```
 
 - `path` is the folder of the app, with its `package.json`. The default is the current folder.
@@ -191,6 +195,66 @@ export default class Card extends Component {
 `(o: any) => any`, and `eject` gives a warning: Glint does not check the value that the template
 reads. To remove the accessor, make the field public, or give the value to the template with a
 public getter.
+
+## Copy the source: veneer add
+
+`veneer add` copies the source of a Veneer item into your Ember app, as the `add` command of
+shadcn/ui does. You own the copy. Change it as necessary.
+
+```sh
+npx @veneer-ts/codemod add head
+```
+
+The command is `veneer`. Without an install, run it with `npx @veneer-ts/codemod`: the npm
+package `veneer` is a different package. This command writes the source of `<Head>` into `app/veneer/ember/head.ts`. It also writes each
+file that the item imports. `veneer list` shows the items:
+
+| Item           | What it copies                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `head`         | `<Head>` of `@veneer-ts/ember`: the title, the meta tags and the link tags of the page, on the server and in the browser.                                                            |
+| `islands`      | `bootIslands` of `@veneer-ts/ember`, and the shim that gives each island root its name in Ember Inspector (ember-source 7.4.x).                                                      |
+| `with-args`    | The `withArgs` helper of `@veneer-ts/shims`, and its check of the ember-source version (`>=7.4.0 <7.7.0`).                                                                           |
+| `query-params` | All of `@veneer-ts/query-params`: the codecs, `defineQueryParams`, `routeQueryParams` and `queryParamsFor`. One item: a `list` codec needs the `defineQueryParams` of the same copy. |
+
+The registry does not have the server code (the renderers, the sidecar and the host adapters),
+the compiler, the typed router or the server functions. The server functions of the app import
+`@veneer-ts/ember`, and a copy of the client cannot replace it.
+
+Each item imports only Ember, so `add` installs no npm package. The copies are TypeScript (`.ts`)
+with `.js` in each relative import, as the packages are. Vite and TypeScript find the `.ts` file.
+
+Import each copy from `app/veneer`, in place of its package. Do not use a copy and its package
+for the same item: each one keeps its own state. For example, two `<Head>` components write
+different tags.
+
+| Option          | Short | What it does                                                                     |
+| --------------- | ----- | -------------------------------------------------------------------------------- |
+| `--yes`         | `-y`  | Do not ask. Files that you changed stay as they are.                             |
+| `--overwrite`   | `-o`  | Overwrite the files that exist.                                                  |
+| `--cwd <cwd>`   | `-c`  | The folder of your app (default: the current folder).                            |
+| `--all`         | `-a`  | Add all the items.                                                               |
+| `--path <path>` | `-p`  | The folder of the copies (default: the path in `veneer.json`, or `app/veneer`).  |
+| `--silent`      | `-s`  | Show no output.                                                                  |
+| `--dry-run`     |       | Show the changes, and write nothing.                                             |
+| `--diff [path]` |       | Show the diffs: the first five changed files, or the named file. Writes nothing. |
+| `--view [path]` |       | Show the files of this version: the first five, or the named file.               |
+
+The first `add` writes `veneer.json`: the path of the copies, and a hash of each file that it
+wrote. Later commands read it. Commit it with the copies.
+
+To update a copy, run `add` again with the version that you want. A copy that you did not change
+gets the new version. The CLI does not overwrite a copy that you changed without a question:
+
+```sh
+npx @veneer-ts/codemod@latest add head --dry-run         # the files that change
+npx @veneer-ts/codemod@latest add head --diff head.ts    # the change to one file
+npx @veneer-ts/codemod@latest add head --overwrite       # use the new version
+```
+
+The copies of `islands` and `with-args` use private APIs of ember-source. After an upgrade of
+ember-source, run `add` again to get the version of the shim for it.
+
+The guide page [Copy the source](https://ember-workbench.dev/veneer/guide/copy/) has the details.
 
 ## Use as a library
 

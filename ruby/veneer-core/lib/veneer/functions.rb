@@ -120,19 +120,18 @@ module Veneer
       # - input: the body (an IO such as rack.input), or nil. Only MAX_BODY_BYTES + 1 bytes are
       #   read.
       def answer(table, name:, content_type:, input:, log:, context: -> { {} })
-        klass, definition = (table[name] if Veneer.function_name?(name))
+        klass, definition = entry(table, name)
         return refusal(404, "not-found") unless definition
-        return refusal(415, "invalid") unless content_type.to_s.split(";").first.to_s.strip.casecmp?("application/json")
+        return refusal(415, "invalid") unless json?(content_type)
 
-        bytes = input&.read(MAX_BODY_BYTES + 1) || +""
-        return refusal(413, "invalid") if bytes.bytesize > MAX_BODY_BYTES
+        bytes = read_limited(input)
+        return refusal(413, "invalid") unless bytes
 
         args = parse_body(bytes)
         return refusal(400, "invalid") unless args
 
         ok, value = Veneer::Schema.check_args(definition.args, args)
-        return [422, JSON.generate({ "ok" => false, "error" => { "kind" => "invalid", "fields" => value } })] unless ok
-
+        return invalid(value) unless ok
         return Veneer::JsFunctions.forward(definition, value, context, log) if klass == :js
 
         run(definition, yield(klass), value, log)
@@ -147,27 +146,22 @@ module Veneer
       # and 413 are always JSON. csrf_field is the CSRF field that the args leave out.
       def form_answer(table, name:, input:, js:, secure:, log:, csrf_field: nil, csrf_ok: ->(_fields) { true },
                       context: -> { {} }, &instance)
-        bytes = input&.read(MAX_BODY_BYTES + 1) || +""
-        return json_answer(*refusal(413, "invalid")) if bytes.bytesize > MAX_BODY_BYTES
+        fields, refused = form_fields(input, csrf_ok)
+        return json_answer(*refused) if refused
 
-        fields = Veneer::Form.parse_body(bytes)
-        return json_answer(*refusal(400, "invalid")) unless fields
-        return json_answer(*refusal(403, "forbidden")) unless csrf_ok.call(fields)
-
-        klass, definition = (table[name] if Veneer.function_name?(name))
+        klass, definition = entry(table, name)
         return json_answer(*refusal(404, "not-found")) unless definition
 
         ok, value = Veneer::Schema.check_args(definition.args, Veneer::Form.args(definition.args, fields, csrf_field))
-        error = { "kind" => "invalid", "fields" => value } unless ok
-        return json_answer(422, JSON.generate({ "ok" => false, "error" => error })) if error && js
+        status, json = if !ok then invalid(value)
+                       elsif klass == :js then Veneer::JsFunctions.forward(definition, value, context, log)
+                       else run(definition, instance.call(klass), value, log)
+                       end
+        return json_answer(status, json) if js
 
-        unless error
-          status, json = klass == :js ? Veneer::JsFunctions.forward(definition, value, context, log) : run(definition, instance.call(klass), value, log)
-          return json_answer(status, json) if js
-
-          error = { "kind" => "failed" } unless status == 200
-        end
-        form_redirect(name, definition, fields, csrf_field, error, secure)
+        error = ok ? { "kind" => "failed" } : { "kind" => "invalid", "fields" => value }
+        cookie = form_cookie(definition, error, fields, csrf_field, secure) unless status == 200
+        form_redirect(fields, cookie)
       end
 
       def refusal(status, kind)
@@ -182,18 +176,52 @@ module Veneer
 
       private
 
+      # [class, Definition] of a function of the table, or nil.
+      def entry(table, name)
+        table[name] if Veneer.function_name?(name)
+      end
+
+      def json?(content_type)
+        content_type.to_s.split(";").first.to_s.strip.casecmp?("application/json")
+      end
+
+      # The bytes of the body, or nil when it has more than MAX_BODY_BYTES bytes.
+      def read_limited(input)
+        bytes = input&.read(MAX_BODY_BYTES + 1) || +""
+        bytes unless bytes.bytesize > MAX_BODY_BYTES
+      end
+
+      # The answer to args that the schema refuses: 422 with the messages of each bad field.
+      def invalid(fields)
+        [422, JSON.generate({ "ok" => false, "error" => { "kind" => "invalid", "fields" => fields } })]
+      end
+
       def json_answer(status, json)
         [status, HEADERS.dup, json]
       end
 
+      # [fields, nil] of a form post, or [nil, refusal]: the size, the form body, the CSRF token.
+      def form_fields(input, csrf_ok)
+        bytes = read_limited(input)
+        return [nil, refusal(413, "invalid")] unless bytes
+
+        fields = Veneer::Form.parse_body(bytes)
+        return [nil, refusal(400, "invalid")] unless fields
+
+        csrf_ok.call(fields) ? [fields, nil] : [nil, refusal(403, "forbidden")]
+      end
+
+      # The veneer-form cookie of a form post that failed.
+      def form_cookie(definition, error, fields, csrf_field, secure)
+        values = Veneer::Form.values(definition.args, fields, csrf_field)
+        Veneer::Form.cookie({ "name" => definition.name, "error" => error, "values" => values }, secure:)
+      end
+
       # The 303 of a form post to the return path, with the veneer-form cookie when error is set.
-      def form_redirect(name, definition, fields, csrf_field, error, secure)
+      def form_redirect(fields, cookie)
         path = Veneer::Form.return_path(fields.reverse.find { |field, _| field == "_veneer_return" }&.last)
         headers = { "location" => path, "cache-control" => "no-store" }
-        if error
-          values = Veneer::Form.values(definition.args, fields, csrf_field)
-          headers["set-cookie"] = Veneer::Form.cookie({ "name" => name, "error" => error, "values" => values }, secure:)
-        end
+        headers["set-cookie"] = cookie if cookie
         [303, headers, ""]
       end
 
@@ -211,11 +239,13 @@ module Veneer
         # The json gem counts max_nesting in a different way in 2.x and 3.x, so the default limit
         # (100) only stops a very deep body, and depth_over? counts the levels as JS does.
         body = JSON.parse(text, allow_duplicate_key: true)
-        return nil if depth_over?(body)
-
-        body["args"] if body.is_a?(Hash) && body.keys == ["args"] && body["args"].is_a?(Hash)
+        args_of(body) unless depth_over?(body)
       rescue JSON::ParserError
         nil
+      end
+
+      def args_of(body)
+        body["args"] if body.is_a?(Hash) && body.keys == ["args"] && body["args"].is_a?(Hash)
       end
 
       # True when value has more than MAX_DEPTH levels. The body object is level 1. It uses a
@@ -413,6 +443,7 @@ module Veneer
         end
       end
 
+      # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
       def array(name = nil, min: nil, max: nil, null: false, optional: false, &items)
         add(name, optional) do |label|
           raise ArgumentError, "#{label}an array needs a block with the type of its items" unless items
@@ -431,15 +462,19 @@ module Veneer
       def add(name, optional)
         key = name.nil? ? nil : Veneer.snake_to_kebab(name)
         label = key ? "#{name}: " : ""
-        raise ArgumentError, "#{label}the key is declared two times" if key && @properties.key?(key)
-        raise ArgumentError, "a schema of keys needs a name for each key" if @bare || (key.nil? && !@properties.empty?)
-        raise ArgumentError, "optional: applies only to a key with a name" if optional && key.nil?
+        check_key(key, label, optional)
 
         schema = yield(label)
         return @bare = schema if key.nil?
 
         @properties[key] = schema
         @required << key unless optional
+      end
+
+      def check_key(key, label, optional)
+        raise ArgumentError, "#{label}the key is declared two times" if key && @properties.key?(key)
+        raise ArgumentError, "a schema of keys needs a name for each key" if @bare || (key.nil? && !@properties.empty?)
+        raise ArgumentError, "optional: applies only to a key with a name" if optional && key.nil?
       end
 
       def typed(type, null)

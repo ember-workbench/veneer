@@ -15,7 +15,19 @@
       "docs/site/site.css"
     ],
     "rules": [
-      "CLAUDE.md"
+      "AGENTS.md"
     ]
+  },
+  "quality": {
+    "gate": {
+      "min": 95,
+      "margin": 1,
+      "packages": {
+        "bench": 88,
+        "demos": 83,
+        "spikes/tooling": 79,
+        "spikes/tooling/editors": 81
+      }
+    }
   }
 }

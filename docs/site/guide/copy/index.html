@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guide: copy the source · Veneer</title>
+    <meta
+      name="description"
+      content="The Veneer guide to veneer add: copy the source of &lt;Head&gt;, the islands, withArgs or the typed query params into your Ember app, own it, and update it."
+    />
+    <link rel="canonical" href="https://ember-workbench.dev/veneer/guide/copy/" />
+    <meta name="theme-color" content="#0b0b14" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <link rel="stylesheet" href="../../site.css" />
+    <script src="../../code-variants.js"></script>
+    <link rel="stylesheet" href="../../workbench-footer.css" />
+    <link rel="stylesheet" href="../../vendor/scribe-palette/palette.css" />
+    <script type="module" src="../../vendor/scribe-palette/palette.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="../../index.html" class="brand-link"
+          ><img src="../../logo.svg" alt="" width="28" height="28" />Veneer</a
+        >
+        <ul>
+          <li><a href="../../index.html">Home</a></li>
+          <li><a href="../../demos/index.html">Demos</a></li>
+          <li><a href="../../docs/index.html">Plan</a></li>
+          <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+          <li>
+            <div
+              data-scribe-palette
+              data-index="../../search-index.json"
+              data-label="Search the guide"
+            ></div>
+          </li>
+        </ul>
+      </div>
+    </nav>
+
+    <main id="main" class="section">
+      <div class="container guide">
+        <p class="eyebrow">Guide</p>
+        <h1>Copy the source</h1>
+        <p class="lead">
+          Use the Veneer packages from npm, or copy the source of an item into your Ember app and
+          own it. The <code>veneer</code> CLI of <code>@veneer-ts/codemod</code> copies an item, as
+          the <code>add</code> command of shadcn/ui does. Then you can change the copy.
+        </p>
+        <p class="patch-note">
+          <strong>Status:</strong> built and tested. No package is released yet, so the
+          <code>npx</code> commands on this page work only after the first release. Each release of
+          <code>@veneer-ts/codemod</code> has the source of the same release.
+        </p>
+
+        <nav class="guide-toc" aria-label="On this page">
+          <ul>
+            <li><a href="#add">Copy an item</a></li>
+            <li><a href="#items">The items</a></li>
+            <li><a href="#use">Use a copy</a></li>
+            <li><a href="#what-you-get">What you get</a></li>
+            <li><a href="#update">Update a copy</a></li>
+            <li><a href="#options">The options</a></li>
+          </ul>
+        </nav>
+
+        <section id="add" aria-labelledby="add-title">
+          <h2 id="add-title">Copy an item</h2>
+          <p>
+            The command is <code>veneer</code>. Without an install, run it with
+            <code>npx @veneer-ts/codemod</code>: the npm package <code>veneer</code> is a different
+            package.
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            The CLI writes the source of <code>&lt;Head&gt;</code> into
+            <code>app/veneer/ember/head.ts</code>. It also writes each file that the item imports. A
+            relative import in a copy finds the other copies. The first <code>add</code> also writes
+            <code>veneer.json</code>.
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/head.ts</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFB757">Import</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> from</span><span style="color:#ADDCFF"> app/veneer,</span><span style="color:#ADDCFF"> in</span><span style="color:#ADDCFF"> place</span><span style="color:#ADDCFF"> of</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> @veneer-ts</span><span style="color:#ADDCFF"> package.</span><span style="color:#ADDCFF"> Do</span><span style="color:#ADDCFF"> not</span><span style="color:#ADDCFF"> use</span><span style="color:#ADDCFF"> a</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> and</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> package</span><span style="color:#ADDCFF"> for</span><span style="color:#ADDCFF"> the</span><span style="color:#ADDCFF"> same</span><span style="color:#ADDCFF"> item:</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> one</span><span style="color:#ADDCFF"> keeps</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> own</span><span style="color:#ADDCFF"> state.</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/head.ts</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFB757">Import</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> from</span><span style="color:#ADDCFF"> app/veneer,</span><span style="color:#ADDCFF"> in</span><span style="color:#ADDCFF"> place</span><span style="color:#ADDCFF"> of</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> @veneer-ts</span><span style="color:#ADDCFF"> package.</span><span style="color:#ADDCFF"> Do</span><span style="color:#ADDCFF"> not</span><span style="color:#ADDCFF"> use</span><span style="color:#ADDCFF"> a</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> and</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> package</span><span style="color:#ADDCFF"> for</span><span style="color:#ADDCFF"> the</span><span style="color:#ADDCFF"> same</span><span style="color:#ADDCFF"> item:</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> one</span><span style="color:#ADDCFF"> keeps</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> own</span><span style="color:#ADDCFF"> state.</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            <code>npx @veneer-ts/codemod list</code> shows the items. <code>--all</code> copies all
+            the items.
+          </p>
+        </section>
+
+        <section id="items" aria-labelledby="items-title">
+          <h2 id="items-title">The items</h2>
+          <p>
+            The registry has the parts of Veneer that go in your Ember app and that you can change.
+            Each item imports only Ember, so <code>add</code> installs no npm package.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">What it copies</th>
+                  <th scope="col">The files in <code>app/veneer</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>npx @veneer-ts/codemod add head</code></td>
+                  <td>
+                    <code>&lt;Head&gt;</code> of <code>@veneer-ts/ember</code>: the title, the meta
+                    tags and the link tags of the page, on the server and in the browser.
+                  </td>
+                  <td><code>ember/head.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>npx @veneer-ts/codemod add islands</code></td>
+                  <td>
+                    <code>bootIslands</code> of <code>@veneer-ts/ember</code>, and the shim that
+                    gives each island root its name in Ember Inspector (ember-source 7.4.x).
+                  </td>
+                  <td><code>ember/islands.ts</code>, <code>ember/island-names.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>npx @veneer-ts/codemod add with-args</code></td>
+                  <td>
+                    The <code>withArgs</code> helper of <code>@veneer-ts/shims</code>, and its check
+                    of the ember-source version (<code>&gt;=7.4.0 &lt;7.7.0</code>).
+                  </td>
+                  <td><code>shims/with-args.ts</code>, <code>shims/version.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>npx @veneer-ts/codemod add query-params</code></td>
+                  <td>
+                    All of <code>@veneer-ts/query-params</code>: the codecs,
+                    <code>defineQueryParams</code>, <code>routeQueryParams</code> and
+                    <code>queryParamsFor</code>. It is one item, because a <code>list</code> codec
+                    needs the <code>defineQueryParams</code> of the same copy.
+                  </td>
+                  <td>
+                    <code>query-params/index.ts</code>, <code>codecs.ts</code>,
+                    <code>define.ts</code>, <code>router.ts</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The registry does not have the server code (the renderers, the render sidecar and the
+            host adapters), the compiler, the typed router, rehydration or the server functions. The
+            module that <code>veneer functions</code> writes imports <code>@veneer-ts/ember</code>,
+            so a copy of the client of the server functions cannot replace it.
+          </p>
+        </section>
+
+        <section id="use" aria-labelledby="use-title">
+          <h2 id="use-title">Use a copy</h2>
+          <p>
+            Import each copy from <code>app/veneer</code>, in place of its package. The copy of
+            <code>&lt;Head&gt;</code> writes the same tags as the package, so the server render
+            still has them.
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#BDC4CC">// app/templates/post.gjs</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { Head } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '../veneer/ember/head'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Head</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">title</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">canonical</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.url</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h1</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h1</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#BDC4CC">// app/templates/post.gjs</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { Head } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '../veneer/ember/head'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Head</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">title</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">canonical</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.url</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h1</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h1</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            The copy of <code>bootIslands</code> reads the island markup that each host adapter
+            writes:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+        </section>
+
+        <section id="what-you-get" aria-labelledby="what-you-get-title">
+          <h2 id="what-you-get-title">What you get</h2>
+          <ul>
+            <li>
+              <strong>The source of this version.</strong> Each release of
+              <code>@veneer-ts/codemod</code> has the source of the same release of the other
+              packages.
+            </li>
+            <li>
+              <strong><code>veneer.json</code>.</strong> The first <code>add</code> writes it: the
+              folder of the copies, and a hash of each file that it wrote. Commit it with the
+              copies.
+            </li>
+            <li>
+              <strong>TypeScript.</strong> The copies are <code>.ts</code> files. A relative import
+              ends in <code>.js</code>, as in the packages. Vite and TypeScript find the
+              <code>.ts</code> file. If your app has no TypeScript, the CLI tells you.
+            </li>
+            <li>
+              <strong>One copy for each item.</strong> Do not use a copy and its package for the
+              same item: each one keeps its own state. For example, two
+              <code>&lt;Head&gt;</code> components write different tags, and the
+              <code>defineQueryParams</code> of a copy does not read
+              <code>?tags[]=a&amp;tags[]=b</code> with a <code>list</code> codec of the package.
+            </li>
+            <li>
+              <strong>The shims stay pinned.</strong> The copies of <code>islands</code> and
+              <code>with-args</code> use private APIs of ember-source. On a different version, the
+              island names stay <code>{ROOT}</code>, and <code>withArgs</code> stops with an error.
+              After an upgrade of ember-source, run <code>add</code> again.
+            </li>
+          </ul>
+        </section>
+
+        <section id="update" aria-labelledby="update-title">
+          <h2 id="update-title">Update a copy</h2>
+          <p>
+            Run <code>add</code> again with the new version. The CLI updates each copy that you did
+            not change. It does not overwrite a copy that you changed: it asks, or it keeps your
+            file and tells you.
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod@latest</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">        # the files that change</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod@latest</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --diff</span><span style="color:#ADDCFF"> head.ts</span><span style="color:#BDC4CC">   # the change to one file</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod@latest</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --overwrite</span><span style="color:#BDC4CC">      # use the new version</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod@latest</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">        # the files that change</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod@latest</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --diff</span><span style="color:#ADDCFF"> head.ts</span><span style="color:#BDC4CC">   # the change to one file</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod@latest</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --overwrite</span><span style="color:#BDC4CC">      # use the new version</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>Without <code>--overwrite</code>, a copy that you changed stays as it is:</p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --yes</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFB757">Skipped</span><span style="color:#91CBFF"> 1</span><span style="color:#ADDCFF"> changed</span><span style="color:#ADDCFF"> file</span><span style="color:#F0F3F6"> (yours </span><span style="color:#ADDCFF">are</span><span style="color:#ADDCFF"> kept</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#FFB757">  app/veneer/ember/head.ts</span></span>
+<span class="line"><span style="color:#FFB757">Compare</span><span style="color:#ADDCFF"> with</span><span style="color:#91CBFF"> --diff</span><span style="color:#FF9492"> &#x3C;</span><span style="color:#ADDCFF">fil</span><span style="color:#F0F3F6">e</span><span style="color:#FF9492">></span><span style="color:#ADDCFF">,</span><span style="color:#ADDCFF"> then</span><span style="color:#ADDCFF"> take</span><span style="color:#ADDCFF"> this</span><span style="color:#ADDCFF"> version</span><span style="color:#ADDCFF"> with</span><span style="color:#91CBFF"> --overwrite.</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFB757">Import</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> from</span><span style="color:#ADDCFF"> app/veneer,</span><span style="color:#ADDCFF"> in</span><span style="color:#ADDCFF"> place</span><span style="color:#ADDCFF"> of</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> @veneer-ts</span><span style="color:#ADDCFF"> package.</span><span style="color:#ADDCFF"> Do</span><span style="color:#ADDCFF"> not</span><span style="color:#ADDCFF"> use</span><span style="color:#ADDCFF"> a</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> and</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> package</span><span style="color:#ADDCFF"> for</span><span style="color:#ADDCFF"> the</span><span style="color:#ADDCFF"> same</span><span style="color:#ADDCFF"> item:</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> one</span><span style="color:#ADDCFF"> keeps</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> own</span><span style="color:#ADDCFF"> state.</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> head</span><span style="color:#91CBFF"> --yes</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFB757">Skipped</span><span style="color:#91CBFF"> 1</span><span style="color:#ADDCFF"> changed</span><span style="color:#ADDCFF"> file</span><span style="color:#F0F3F6"> (yours </span><span style="color:#ADDCFF">are</span><span style="color:#ADDCFF"> kept</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#FFB757">  app/veneer/ember/head.ts</span></span>
+<span class="line"><span style="color:#FFB757">Compare</span><span style="color:#ADDCFF"> with</span><span style="color:#91CBFF"> --diff</span><span style="color:#FF9492"> &#x3C;</span><span style="color:#ADDCFF">fil</span><span style="color:#F0F3F6">e</span><span style="color:#FF9492">></span><span style="color:#ADDCFF">,</span><span style="color:#ADDCFF"> then</span><span style="color:#ADDCFF"> take</span><span style="color:#ADDCFF"> this</span><span style="color:#ADDCFF"> version</span><span style="color:#ADDCFF"> with</span><span style="color:#91CBFF"> --overwrite.</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFB757">Import</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> from</span><span style="color:#ADDCFF"> app/veneer,</span><span style="color:#ADDCFF"> in</span><span style="color:#ADDCFF"> place</span><span style="color:#ADDCFF"> of</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> @veneer-ts</span><span style="color:#ADDCFF"> package.</span><span style="color:#ADDCFF"> Do</span><span style="color:#ADDCFF"> not</span><span style="color:#ADDCFF"> use</span><span style="color:#ADDCFF"> a</span><span style="color:#ADDCFF"> copy</span><span style="color:#ADDCFF"> and</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> package</span><span style="color:#ADDCFF"> for</span><span style="color:#ADDCFF"> the</span><span style="color:#ADDCFF"> same</span><span style="color:#ADDCFF"> item:</span><span style="color:#ADDCFF"> each</span><span style="color:#ADDCFF"> one</span><span style="color:#ADDCFF"> keeps</span><span style="color:#ADDCFF"> its</span><span style="color:#ADDCFF"> own</span><span style="color:#ADDCFF"> state.</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+        </section>
+
+        <section id="options" aria-labelledby="options-title">
+          <h2 id="options-title">The options</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Option</th>
+                  <th scope="col">What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>--path &lt;path&gt;</code></td>
+                  <td>The folder of the copies. The default is <code>app/veneer</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>--cwd &lt;cwd&gt;</code></td>
+                  <td>The folder of your app. The default is the current folder.</td>
+                </tr>
+                <tr>
+                  <td><code>--all</code></td>
+                  <td>Copy all the items.</td>
+                </tr>
+                <tr>
+                  <td><code>--yes</code></td>
+                  <td>Do not ask. Files that you changed stay as they are.</td>
+                </tr>
+                <tr>
+                  <td><code>--overwrite</code></td>
+                  <td>Overwrite the files that exist.</td>
+                </tr>
+                <tr>
+                  <td><code>--dry-run</code></td>
+                  <td>Show the changes, and write nothing.</td>
+                </tr>
+                <tr>
+                  <td><code>--diff [file]</code></td>
+                  <td>Show the diffs: the first five changed files, or the named file.</td>
+                </tr>
+                <tr>
+                  <td><code>--view [file]</code></td>
+                  <td>Show the files of this version: the first five, or the named file.</td>
+                </tr>
+                <tr>
+                  <td><code>--silent</code></td>
+                  <td>Show no output.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>veneer add --help</code> shows the options, and <code>veneer --version</code>
+            shows the version. The
+            <a href="https://github.com/ember-workbench/veneer/tree/main/packages/codemod"
+              >README of <code>@veneer-ts/codemod</code></a
+            >
+            has the other commands of the CLI.
+          </p>
+        </section>
+      </div>
+    </main>
+    <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <footer class="wb-footer">
+<div class="wb-inner">
+<div class="wb-row">
+<p class="wb-brand"><a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<ul class="wb-links">
+<li><a href="../../index.html">Home</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+<li><a href="../../docs/index.html">Plan</a></li>
+</ul>
+</div>
+<div class="wb-family">
+<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
+<ul class="wb-tools">
+<li><a href="https://ember-workbench.dev/ember-joinery/"><img src="https://ember-workbench.dev/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
+<li><a href="https://ember-workbench.dev/ember-formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
+<li><a href="https://ember-workbench.dev/ember-lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
+<li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
+<li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
+<li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
+<li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ember-marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
+<li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
+<li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
+<li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
+<li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/kiln/"><img src="https://ember-workbench.dev/images/logos/kiln.svg" alt="" width="16" height="16">Kiln</a></li>
+<li><a href="https://ember-workbench.dev/benchdog/"><img src="https://ember-workbench.dev/images/logos/benchdog.svg" alt="" width="16" height="16">Benchdog</a></li>
+<li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
+</ul>
+</div>
+</div>
+</footer>
+    <!-- /workbench-footer -->
+  </body>
+</html>

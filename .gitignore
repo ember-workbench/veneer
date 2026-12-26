@@ -32,3 +32,7 @@ demos/.vercel/
 
 # The search index of the Scribe palette (scripts/scribe-palette/index.mjs).
 docs/site/search-index.json
+
+# The registry of `veneer add`: packages/codemod/lib/build-registry.mjs writes it (the build and
+# prepack scripts of @veneer-ts/codemod).
+packages/codemod/registry/

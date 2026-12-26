@@ -334,6 +334,13 @@ pre {
   color: #94a3b8;
 }
 
+/* The install command, and under it the command that copies the source of an item in. */
+.installs {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+
 /* ---- the hero picture: the render contract ------------------------------------------------ */
 
 .hero-art {
@@ -701,6 +708,27 @@ th {
   font-weight: 700;
 }
 
+/* The "#" link of a section heading, to share it. It shows on hover or focus. */
+.section-link {
+  margin-inline-start: 0.4rem;
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+h2:hover > .section-link,
+.section-link:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .section-link {
+    opacity: 0.6;
+  }
+}
+
 /* The bar is dark in both themes, so it is one piece with the hero. It is the bar of the
    skillsaw site: the same colour, line, height and type on each Workbench site. */
 body .site-nav {
@@ -925,6 +953,11 @@ body .site-nav :focus-visible {
 .demo-list h2 {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
+}
+
+/* The sub-heading after the cards of "What it adds": copy the source in. */
+#adds .container > h3 {
+  margin: 2.5rem 0 0.75rem;
 }
 
 /* The section about the patched ember-source. */

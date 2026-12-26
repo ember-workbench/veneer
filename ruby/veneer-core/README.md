@@ -42,7 +42,7 @@ The render contract is in `packages/ssr/src/contract.ts` of the monorepo.
 The gem is not on RubyGems.org yet. Add it from the monorepo to the `Gemfile` of your app:
 
 ```ruby
-gem "veneer-core", git: "https://github.com/joegaudet/veneer.git", glob: "ruby/*/*.gemspec"
+gem "veneer-core", git: "https://github.com/ember-workbench/veneer.git", glob: "ruby/*/*.gemspec"
 ```
 
 Then run `bundle install`. `Bundler.require` loads the gem (`lib/veneer-core.rb` requires

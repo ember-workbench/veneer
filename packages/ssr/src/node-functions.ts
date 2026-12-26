@@ -7,23 +7,18 @@ import type { TLSSocket } from 'node:tls'
 import { FUNCTION_PREFIX } from './functions.js'
 import type { FunctionHandler } from './server-function.js'
 
-/**
- * A Web `Request` for a Node request. `url` is the full URL (the site of the request gives the
- * Origin check). `body` is the stream of the body: the request itself by default. The handler
- * reads it with its size limit. When the handler stops, the rest of the body is read and dropped,
- * so the socket stays open for the answer.
- */
-export function nodeFunctionRequest(
-  req: IncomingMessage,
-  url: string,
-  body: Readable = req,
-): Request {
+/** The headers of a Node request as Web `Headers`. */
+function webHeaders(req: IncomingMessage): Headers {
   const headers = new Headers()
-  for (const [name, value] of Object.entries(req.headers))
-    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value])
-      headers.append(name, item)
+  for (const [name, value = []] of Object.entries(req.headers))
+    for (const item of Array.isArray(value) ? value : [value]) headers.append(name, item)
+  return headers
+}
+
+/** A Node stream as a Web stream. After a cancel, it reads and drops the rest. */
+function webStream(body: Readable): ReadableStream<Uint8Array> {
   let open = true
-  const stream = new ReadableStream<Uint8Array>({
+  return new ReadableStream<Uint8Array>({
     start(controller) {
       body.on('data', (chunk: Buffer) => {
         if (open) controller.enqueue(new Uint8Array(chunk))
@@ -39,12 +34,25 @@ export function nodeFunctionRequest(
       open = false
     },
   })
+}
+
+/**
+ * A Web `Request` for a Node request. `url` is the full URL (the site of the request gives the
+ * Origin check). `body` is the stream of the body: the request itself by default. The handler
+ * reads it with its size limit. When the handler stops, the rest of the body is read and dropped,
+ * so the socket stays open for the answer.
+ */
+export function nodeFunctionRequest(
+  req: IncomingMessage,
+  url: string,
+  body: Readable = req,
+): Request {
   // `duplex: 'half'` is necessary for a stream body in Node (undici), and the DOM types of
   // TypeScript do not have it yet: https://fetch.spec.whatwg.org/#dom-requestinit-duplex
   const init: RequestInit & { duplex: 'half' } = {
     method: req.method ?? 'POST',
-    headers,
-    body: stream,
+    headers: webHeaders(req),
+    body: webStream(body),
     duplex: 'half',
   }
   return new Request(url, init)
@@ -69,6 +77,12 @@ export async function sendFunctionResponse(
 /** A Node request of Express or Connect: `protocol` and `originalUrl` are there in Express. */
 export type NodeFunctionMessage = IncomingMessage & { protocol?: string; originalUrl?: string }
 
+/** The full URL of a request: the site, and the path before a framework changed it. */
+function fullUrl(req: NodeFunctionMessage): string {
+  const protocol = req.protocol ?? ((req.socket as TLSSocket).encrypted ? 'https' : 'http')
+  return `${protocol}://${req.headers.host ?? 'host.invalid'}${req.originalUrl ?? req.url}`
+}
+
 /**
  * A middleware for `POST /_veneer/fn/<name>`. Each other request goes to `next`. Put it before
  * a body parser (`express.json()`): it reads the body itself, with the size limit.
@@ -87,10 +101,8 @@ export function functionsMiddleware<Req extends NodeFunctionMessage>(
           'veneer.functions(): a body parser read the body first: put it before express.json()',
         ),
       )
-    const protocol = req.protocol ?? ((req.socket as TLSSocket).encrypted ? 'https' : 'http')
-    const url = `${protocol}://${req.headers.host ?? 'host.invalid'}${req.originalUrl ?? req.url}`
     const name = path.slice(FUNCTION_PREFIX.length)
-    handler(nodeFunctionRequest(req, url), name, context && (() => context(req)))
+    handler(nodeFunctionRequest(req, fullUrl(req)), name, context && (() => context(req)))
       .then(response => sendFunctionResponse(response, res, req))
       .catch(next)
   }

@@ -237,7 +237,8 @@ import { createComment } from 'my-app/server-functions'
   does not reject, so a click handler has no unhandled rejection.
 - `isPending`, `error`, `value` and `refresh` are tracked. `error` is the error of the last
   call, and a new call clears it. `value` is the last value: an error does not clear it.
-  `refresh` is true when the host asked the page to load its data again.
+  `refresh` is true when the host asked the page to load its data again after the last call. An
+  error clears it.
 - Two calls can run at the same time. The state shows the last call that started: an earlier
   answer that comes later does not change it.
 - `tests/browser/server-functions.test.mjs` proves it in Chromium against a Node host.
@@ -329,4 +330,4 @@ pending until the page has the new data:
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

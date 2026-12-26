@@ -38,6 +38,15 @@ const ATTRIBUTE: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&
 /** A value for a double-quoted attribute: it escapes `&`, `"`, `<` and `>`. */
 const attribute = (value: string): string => value.replace(/[&"<>]/g, char => ATTRIBUTE[char]!)
 
+/** The parts of the `<head>` after the two meta lines, with no empty part. */
+const headParts = (head: string, assets: PageAssets): string[] =>
+  [
+    head,
+    ...(assets.styles ?? []).map(url => `<link rel="stylesheet" href="${attribute(url)}">`),
+    ...(assets.scripts ?? []).map(url => `<script type="module" src="${attribute(url)}"></script>`),
+    assets.head ?? '',
+  ].filter(part => part !== '')
+
 /**
  * The full HTML document of a rendered page, with the shape of the layout of the Rails gem
  * (`ruby/veneer-rails/app/views/layouts/veneer.html.erb`):
@@ -67,12 +76,7 @@ const attribute = (value: string): string => value.replace(/[&"<>]/g, char => AT
  */
 export function pageHtml(page: PageParts, options: PageHtmlOptions = {}): string {
   const { assets = {}, lang, rootId } = options
-  const head = [
-    page.head,
-    ...(assets.styles ?? []).map(url => `<link rel="stylesheet" href="${attribute(url)}">`),
-    ...(assets.scripts ?? []).map(url => `<script type="module" src="${attribute(url)}"></script>`),
-    assets.head ?? '',
-  ].filter(part => part !== '')
+  const head = headParts(page.head, assets)
   const body =
     rootId === undefined ? page.body : `<div id="${attribute(rootId)}">${page.body}</div>`
   return [

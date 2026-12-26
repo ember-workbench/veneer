@@ -72,27 +72,33 @@ const list = (value: unknown, arg: string): Record<string, unknown>[] => {
   return valid ? value : []
 }
 
+/** The tag of one meta object, or undefined when it has no name and no property. */
+function metaTag(meta: Record<string, unknown>): Tag | undefined {
+  const content = text(meta['content']) ?? ''
+  const name = text(meta['name'])
+  const property = text(meta['property'])
+  const [kind, value] =
+    name !== undefined ? ['name', name] : property !== undefined ? ['property', property] : []
+  assert('Head: each meta needs a name or a property', kind !== undefined)
+  if (kind === undefined || value === undefined) return undefined
+  return {
+    key: `meta ${kind} ${value}`,
+    name: 'meta',
+    attributes: [
+      [kind, value],
+      ['content', content],
+    ],
+  }
+}
+
 /** The tags of the args of one `<Head>`, in order. Reading the args tracks them. */
 function tagsOf(args: Record<string, unknown>): Tag[] {
   const tags: Tag[] = []
   const title = text(args['title'])
   if (title !== undefined) tags.push({ key: 'title', name: 'title', attributes: [], text: title })
   for (const meta of list(args['meta'], 'meta')) {
-    const content = text(meta['content']) ?? ''
-    const name = text(meta['name'])
-    const property = text(meta['property'])
-    const [kind, value] =
-      name !== undefined ? ['name', name] : property !== undefined ? ['property', property] : []
-    assert('Head: each meta needs a name or a property', kind !== undefined)
-    if (kind === undefined || value === undefined) continue
-    tags.push({
-      key: `meta ${kind} ${value}`,
-      name: 'meta',
-      attributes: [
-        [kind, value],
-        ['content', content],
-      ],
-    })
+    const tag = metaTag(meta)
+    if (tag) tags.push(tag)
   }
   const canonical = text(args['canonical'])
   if (canonical !== undefined) tags.push(link('canonical', canonical))
@@ -101,20 +107,27 @@ function tagsOf(args: Record<string, unknown>): Tag[] {
   return tags
 }
 
+function setIfChanged(element: Element, name: string, value: string): void {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+}
+
+/** The key of a `<meta>` tag, or undefined when it has no name and no property. */
+function metaKeyOf(element: Element): string | undefined {
+  const name = element.getAttribute('name')
+  if (name !== null) return `meta name ${name}`
+  const property = element.getAttribute('property')
+  return property === null ? undefined : `meta property ${property}`
+}
+
 /** The key of a tag that a `<Head>` wrote, for example in the server render. */
 function keyOf(element: Element): string | undefined {
-  const attribute = (name: string) => element.getAttribute(name) ?? undefined
   switch (element.tagName.toLowerCase()) {
     case 'title':
       return 'title'
-    case 'meta': {
-      const name = attribute('name')
-      const property = attribute('property')
-      if (name !== undefined) return `meta name ${name}`
-      return property === undefined ? undefined : `meta property ${property}`
-    }
+    case 'meta':
+      return metaKeyOf(element)
     case 'link':
-      return link(attribute('rel') ?? '', attribute('href') ?? '').key
+      return link(element.getAttribute('rel') ?? '', element.getAttribute('href') ?? '').key
     default:
       return undefined
   }
@@ -160,24 +173,25 @@ class HeadState {
   sync(): void {
     const wanted = new Map<string, Tag>()
     for (const { tags } of this.#entries) for (const tag of tags) wanted.set(tag.key, tag)
-    const { head } = this.#document
     for (const [key, element] of this.#elements) {
       if (wanted.has(key)) continue
-      head.removeChild(element)
+      this.#document.head.removeChild(element)
       this.#elements.delete(key)
     }
-    for (const [key, tag] of wanted) {
-      const element = this.#elements.get(key)
-      if (element) {
-        this.#update(element, tag)
-      } else {
-        const made = this.#create(tag)
-        this.#elements.set(key, made)
-        // The browser shows the first <title> of the document: put ours before a static one.
-        if (tag.name === 'title') head.insertBefore(made, head.firstChild)
-        else head.appendChild(made)
-      }
+    for (const tag of wanted.values()) {
+      const element = this.#elements.get(tag.key)
+      if (element) this.#update(element, tag)
+      else this.#insert(tag)
     }
+  }
+
+  #insert(tag: Tag): void {
+    const { head } = this.#document
+    const element = this.#create(tag)
+    this.#elements.set(tag.key, element)
+    // The browser shows the first <title> of the document: put ours before a static one.
+    if (tag.name === 'title') head.insertBefore(element, head.firstChild)
+    else head.appendChild(element)
   }
 
   #create(tag: Tag): Element {
@@ -189,8 +203,7 @@ class HeadState {
   }
 
   #update(element: Element, tag: Tag): void {
-    for (const [name, value] of tag.attributes)
-      if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+    for (const [name, value] of tag.attributes) setIfChanged(element, name, value)
     if (tag.text === undefined) return
     const first = element.firstChild
     if (first && first === element.lastChild && first.nodeValue === tag.text) return

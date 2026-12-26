@@ -28,6 +28,7 @@ import {
   createVeneerHost,
   functionsMiddleware,
   type VeneerFunctionOptions,
+  type PageAnswer,
   type VeneerHost,
   type VeneerHostOptions,
 } from '@veneer-ts/ssr'
@@ -54,6 +55,26 @@ export interface VeneerOptions extends VeneerHostOptions, VeneerFunctionOptions<
 export interface RenderOptions {
   /** The status of the page. It replaces the status of the app, but not of a redirect. */
   status?: number
+}
+
+/** Adds the headers of the answer. `setHeader` replaces: keep each cookie set before the render. */
+function setAnswerHeaders(res: ServerResponse, headers: Record<string, string>): void {
+  for (const [name, value] of Object.entries(headers)) {
+    const before = name === 'set-cookie' ? res.getHeader(name) : undefined
+    res.setHeader(name, before === undefined ? value : [before].flat().map(String).concat(value))
+  }
+}
+
+/** Writes the status, the headers and the body (or the redirect) of the answer to the response. */
+function sendAnswer(res: ServerResponse, answer: PageAnswer): void {
+  res.statusCode = answer.status
+  setAnswerHeaders(res, answer.headers)
+  if (answer.redirect) {
+    res.setHeader('location', answer.location)
+    res.end()
+  } else {
+    res.end(answer.html)
+  }
 }
 
 /**
@@ -88,18 +109,7 @@ export class VeneerService {
       props,
       status: options.status,
     })
-    res.statusCode = answer.status
-    for (const [name, value] of Object.entries(answer.headers)) {
-      // `setHeader` replaces: keep each cookie that the app set before the render.
-      const before = name === 'set-cookie' ? res.getHeader(name) : undefined
-      res.setHeader(name, before === undefined ? value : [before].flat().map(String).concat(value))
-    }
-    if (answer.redirect) {
-      res.setHeader('location', answer.location)
-      res.end()
-    } else {
-      res.end(answer.html)
-    }
+    sendAnswer(res, answer)
   }
 
   /** The markup of one island, for a view of the host (`@Render()`) or a handler. */

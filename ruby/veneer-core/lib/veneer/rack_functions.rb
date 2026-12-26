@@ -51,17 +51,21 @@ module Veneer
         return @app.call(env) unless env["REQUEST_METHOD"] == "POST" && path.start_with?(@path)
 
         name = path.delete_prefix(@path)
-        return form_answer(env, name) if allowed_origin?(env) && Veneer::Form.content_type?(env["CONTENT_TYPE"])
+        return forbidden unless allowed_origin?(env)
+        return form_answer(env, name) if Veneer::Form.content_type?(env["CONTENT_TYPE"])
 
-        status, json = if allowed_origin?(env) && env["HTTP_VENEER_FUNCTION"] == "1"
-                         answer(env, name)
-                       else
-                         Veneer::Functions.refusal(403, "forbidden")
-                       end
-        [status, Veneer::Functions::HEADERS.dup, [json]]
+        env["HTTP_VENEER_FUNCTION"] == "1" ? json(*answer(env, name)) : forbidden
       end
 
       private
+
+      def json(status, text)
+        [status, Veneer::Functions::HEADERS.dup, [text]]
+      end
+
+      def forbidden
+        json(*Veneer::Functions.refusal(403, "forbidden"))
+      end
 
       # A form post: the Origin is enough, a plain HTML form cannot send Veneer-Function.
       def form_answer(env, name)

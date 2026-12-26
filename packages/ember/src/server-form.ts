@@ -23,6 +23,7 @@ import {
   formPostOf,
   functionUrl,
   ServerFunctionError,
+  toServerFunctionError,
   type ServerFunctionErrorKind,
 } from './server-functions.js'
 
@@ -59,6 +60,14 @@ const STATUS: Record<ServerFunctionErrorKind, number> = {
   forbidden: 403,
   'not-found': 404,
   failed: 500,
+}
+
+/** The body of a form post: a file field gives its file name, as the browser sends it. */
+function bodyOf(event: SubmitEvent): URLSearchParams {
+  const data = new FormData(event.currentTarget as HTMLFormElement, event.submitter ?? null)
+  const body = new URLSearchParams()
+  data.forEach((value, name) => body.append(name, typeof value === 'string' ? value : value.name))
+  return body
 }
 
 /**
@@ -150,11 +159,7 @@ export class ServerForm<Result = unknown> extends Component<ServerFormSignature<
     // A function that `serverFunction` did not make: the browser posts the form.
     if (!post) return
     event.preventDefault()
-    const element = event.currentTarget as HTMLFormElement
-    const data = new FormData(element, (event as SubmitEvent).submitter ?? null)
-    // The body of a form post: a file field gives its file name, as the browser sends it.
-    const body = new URLSearchParams()
-    data.forEach((value, name) => body.append(name, typeof value === 'string' ? value : value.name))
+    const body = bodyOf(event as SubmitEvent)
     const id = ++this.#latest
     Object.assign(this.#post, { posted: true, isPending: true, error: undefined })
     try {
@@ -162,10 +167,7 @@ export class ServerForm<Result = unknown> extends Component<ServerFormSignature<
       if (id === this.#latest) Object.assign(this.#post, { value, isPending: false })
     } catch (error) {
       if (id !== this.#latest) return
-      this.#post.error =
-        error instanceof ServerFunctionError
-          ? error
-          : new ServerFunctionError('failed', 0, {}, { cause: error })
+      this.#post.error = toServerFunctionError(error)
       this.#post.isPending = false
     }
   }

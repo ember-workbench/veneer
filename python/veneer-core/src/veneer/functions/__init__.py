@@ -138,6 +138,17 @@ def _canonical(value: Any, key: str = "") -> Any:
     return value
 
 
+def _declared_args(name: str, hints: dict[str, Any], params: Any) -> tuple[Any, dict[str, Any]]:
+    """The model of the `args` parameter (or None) and the args schema of a function."""
+    model = hints.get("args") if "args" in params else None
+    if "args" in params and model is None:
+        raise SchemaError(f"{name}.args: the args parameter must have a Pydantic model")
+    args = json_schema(model, f"{name}.args") if model is not None else _no_args()
+    if args.get("type") != "object":
+        raise SchemaError(f"{name}.args: args must be a model that cannot be None")
+    return model, args
+
+
 class Functions:
     """A registry of server functions. `@functions.function` declares one function.
 
@@ -180,12 +191,7 @@ class Functions:
         params = inspect.signature(fn).parameters
         if "return" not in hints:
             raise SchemaError(f"{name}: the function must have a return annotation")
-        model = hints.get("args") if "args" in params else None
-        if "args" in params and model is None:
-            raise SchemaError(f"{name}.args: the args parameter must have a Pydantic model")
-        args = json_schema(model, f"{name}.args") if model is not None else _no_args()
-        if args.get("type") != "object":
-            raise SchemaError(f"{name}.args: args must be a model that cannot be None")
+        model, args = _declared_args(name, hints, params)
         result = json_schema(hints["return"], f"{name}.result", mode="serialization")
         self.entries[name] = Entry(name, fn, model, args, result)
         return fn
@@ -256,31 +262,37 @@ def read_args(entry: Entry, body: bytes | None) -> Any:
         return BAD_BODY
 
 
+def _invalid(fields: dict[str, list[str]]) -> Answer:
+    return Answer(422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}}))
+
+
 def _checked(entry: Entry, raw: dict[str, Any]) -> Any:
     """The schema check of the args, then the args as the function gets them, or a 422."""
     value, fields = check_args(entry.args, raw)
     if fields:
-        return Answer(
-            422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
-        )
+        return _invalid(fields)
     if entry.runtime == "js":
         # The sidecar gets the checked args, with the keys of the wire (kebab case).
         return value
     args = rename_keys(entry.args, value)
     if entry.model is None:
         return None
+    return _validated(entry, args)
+
+
+def _validated(entry: Entry, args: Any) -> Any:
+    """The model of the args, or a 422 when a validator of the model refuses them."""
     from pydantic import TypeAdapter, ValidationError
 
     try:
         return TypeAdapter(entry.model).validate_python(args)
     except ValidationError as error:
         # The Veneer check passed, so a validator of the model refused the args.
-        fields = {
-            ".".join(str(part).replace("_", "-") for part in item["loc"]): [item["msg"]]
-            for item in error.errors()
-        }
-        return Answer(
-            422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
+        return _invalid(
+            {
+                ".".join(str(part).replace("_", "-") for part in item["loc"]): [item["msg"]]
+                for item in error.errors()
+            }
         )
     except Exception:
         # A validator raised an error that Pydantic does not convert, such as a RuntimeError.
@@ -316,6 +328,7 @@ def read_form_args(entry: Entry, fields: FormFields, csrf_field: str | None = No
     return _checked(entry, form_args(entry.args, fields, csrf_field))
 
 
+# skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
 def form_answer(
     entry: Entry,
     fields: FormFields,
@@ -426,6 +439,37 @@ def _is_strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
+def _is_ok_answer(value: dict[str, Any]) -> bool:
+    return (
+        sorted(value) == ["ok", "refresh", "value"]
+        and value["ok"] is True
+        and isinstance(value["refresh"], bool)
+    )
+
+
+# Compared with `==`, not looked up in a dict: a status that is not hashable gives False.
+_ERROR_KINDS = ((404, "not-found"), (500, "failed"))
+
+
+def _is_error_answer(status: int, value: dict[str, Any]) -> bool:
+    error = value.get("error")
+    if sorted(value) != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
+        return False
+    kind = next((kind for code, kind in _ERROR_KINDS if status == code), None)
+    if kind is None:
+        return status == 422 and _is_invalid_error(error)
+    return sorted(error) == ["kind"] and error["kind"] == kind
+
+
+def _is_invalid_error(error: dict[str, Any]) -> bool:
+    return (
+        sorted(error) == ["fields", "kind"]
+        and error["kind"] == "invalid"
+        and isinstance(error["fields"], dict)
+        and all(_is_strings(item) for item in error["fields"].values())
+    )
+
+
 def is_contract_answer(status: int, body: bytes) -> bool:
     """True when `body` is the body of the contract for `status` (200, 404, 422 or 500), as
     `isContractAnswer` of the reference forwarder of `@veneer-ts/ssr` checks it.
@@ -436,29 +480,7 @@ def is_contract_answer(status: int, body: bytes) -> bool:
         return False
     if not isinstance(value, dict):
         return False
-    keys = sorted(value)
-    if status == 200:
-        return (
-            keys == ["ok", "refresh", "value"]
-            and value["ok"] is True
-            and isinstance(value["refresh"], bool)
-        )
-    error = value.get("error")
-    if keys != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
-        return False
-    error_keys = sorted(error)
-    if status == 404:
-        return error_keys == ["kind"] and error["kind"] == "not-found"
-    if status == 500:
-        return error_keys == ["kind"] and error["kind"] == "failed"
-    if status == 422:
-        return (
-            error_keys == ["fields", "kind"]
-            and error["kind"] == "invalid"
-            and isinstance(error["fields"], dict)
-            and all(_is_strings(item) for item in error["fields"].values())
-        )
-    return False
+    return _is_ok_answer(value) if status == 200 else _is_error_answer(status, value)
 
 
 def _refuse_constant(name: str) -> Any:

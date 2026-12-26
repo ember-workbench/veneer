@@ -83,6 +83,12 @@ interface Match {
   loc: SourceLocation | null
 }
 
+/** Where a route comes from: its `this.route()` call, and its kind when Ember adds it. */
+export interface RouteOrigin {
+  loc?: SourceLocation | null | undefined
+  kind?: RouteKind | undefined
+}
+
 const localKind = (name: string): RouteKind =>
   name === 'index' || name === 'loading' || name === 'error' ? name : 'route'
 
@@ -96,7 +102,7 @@ export class RouteDsl {
 
   constructor(
     readonly parent: string | null,
-    private readonly enableLoadingSubstates: boolean,
+    readonly enableLoadingSubstates: boolean,
   ) {}
 
   /** `this.route(name, options, callback)`. `callback` gets the DSL of the child routes. */
@@ -104,30 +110,31 @@ export class RouteDsl {
     name: string,
     options: RouteOptions,
     callback: ((dsl: RouteDsl) => void) | undefined,
-    loc: SourceLocation | null,
-    kind: RouteKind = localKind(name),
+    origin: RouteOrigin,
   ): void {
+    const { loc = null, kind = localKind(name) } = origin
     const dummyErrorRoute = `/_unused_dummy_error_path_route_${name}/:error`
     if (this.enableLoadingSubstates) {
-      createRoute(this, `${name}_loading`, { resetNamespace: options.resetNamespace }, 'loading')
-      createRoute(
-        this,
-        `${name}_error`,
-        { resetNamespace: options.resetNamespace, path: dummyErrorRoute },
-        'error',
-      )
+      createRoute(this, `${name}_loading`, {
+        options: { resetNamespace: options.resetNamespace },
+        kind: 'loading',
+      })
+      createRoute(this, `${name}_error`, {
+        options: { resetNamespace: options.resetNamespace, path: dummyErrorRoute },
+        kind: 'error',
+      })
     }
     if (callback) {
       const child = new RouteDsl(
         fullName(this, name, options.resetNamespace),
         this.enableLoadingSubstates,
       )
-      createRoute(child, 'loading', {}, 'loading')
-      createRoute(child, 'error', { path: dummyErrorRoute }, 'error')
+      createRoute(child, 'loading', { options: {}, kind: 'loading' })
+      createRoute(child, 'error', { options: { path: dummyErrorRoute }, kind: 'error' })
       callback(child)
-      createRoute(this, name, options, kind, child.generate(), loc)
+      createRoute(this, name, { options, kind, children: child.generate(), loc })
     } else {
-      createRoute(this, name, options, kind, undefined, loc)
+      createRoute(this, name, { options, kind, loc })
     }
   }
 
@@ -140,7 +147,7 @@ export class RouteDsl {
   }
 
   generate(): Match[] {
-    if (!this.explicitIndex) this.route('index', { path: '/' }, undefined, null, 'index')
+    if (!this.explicitIndex) this.route('index', { path: '/' }, undefined, { kind: 'index' })
     return this.matches
   }
 }
@@ -151,14 +158,15 @@ function fullName(dsl: RouteDsl, name: string, resetNamespace: boolean | undefin
   return canNest(dsl) && resetNamespace !== true ? `${dsl.parent}.${name}` : name
 }
 
-function createRoute(
-  dsl: RouteDsl,
-  name: string,
-  options: RouteOptions,
-  kind: RouteKind,
-  children?: Match[],
-  loc: SourceLocation | null = null,
-): void {
+interface NewRoute {
+  options: RouteOptions
+  kind: RouteKind
+  children?: Match[] | undefined
+  loc?: SourceLocation | null
+}
+
+function createRoute(dsl: RouteDsl, name: string, route: NewRoute): void {
+  const { options, kind, children, loc = null } = route
   dsl.push({
     path: typeof options.path === 'string' ? options.path : `/${name}`,
     name: fullName(dsl, name, options.resetNamespace),
@@ -173,19 +181,27 @@ interface Level {
   children: Map<string, Level>
 }
 
+/** Warns when `match` takes the place of a route with a different name. */
+function warnReplaced(
+  replaced: Match | undefined,
+  match: Match,
+  warn: (warning: RouteWarning) => void,
+): void {
+  if (!replaced || replaced.name === match.name) return
+  // Two routes that Ember adds do not have the same path, so one of them has a place.
+  const loc = match.loc ?? replaced.loc
+  if (!loc) return
+  warn({
+    message: `The routes '${replaced.name}' and '${match.name}' have the same path '${match.path}'. Ember keeps only '${match.name}'.`,
+    ...loc,
+  })
+}
+
 /** The `Matcher` of route-recognizer: one route and one child level for each path. */
 function level(matches: Match[], warn: (warning: RouteWarning) => void): Level {
   const result: Level = { routes: new Map(), children: new Map() }
   for (const match of matches) {
-    const replaced = result.routes.get(match.path)
-    // Two routes that Ember adds do not have the same path, so one of them has a place.
-    const loc = match.loc ?? replaced?.loc
-    if (replaced && replaced.name !== match.name && loc) {
-      warn({
-        message: `The routes '${replaced.name}' and '${match.name}' have the same path '${match.path}'. Ember keeps only '${match.name}'.`,
-        ...loc,
-      })
-    }
+    warnReplaced(result.routes.get(match.path), match, warn)
     // A Map keeps the place of a key that it sets again, as an object does.
     result.routes.set(match.path, match)
     if (match.children) result.children.set(match.path, level(match.children, warn))
@@ -214,6 +230,16 @@ const normalize = (segment: string): string =>
   segment.length < 3 || !segment.includes('%')
     ? segment
     : decodeURIComponent(segment).replace(RESERVED, encodeURIComponent)
+
+/** False for a path that Ember cannot read: `normalizeSegment` throws for a bad percent escape. */
+export function isReadablePath(path: string): boolean {
+  try {
+    for (const segment of path.split('/')) normalize(segment.replace(/^[:*]/, ''))
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** `parse` of route-recognizer, without the empty segments. */
 function parts(path: string): Part[] {
@@ -251,23 +277,15 @@ export interface BuiltRouteMap {
   routes: RouteEntry[]
 }
 
-/**
- * Builds the route map. `define` gets the DSL of the `application` route, as each `Router.map`
- * callback does.
- */
-export function buildRouteMap(
-  define: (dsl: RouteDsl) => void,
-  options: { enableLoadingSubstates: boolean; warn: (warning: RouteWarning) => void },
-): BuiltRouteMap {
-  // EmberRouter#setupRouter: `dsl.route('application', { path: '/', resetNamespace: true,
-  // overrideNameAssertion: true }, ...)`.
-  const root = new RouteDsl(null, options.enableLoadingSubstates)
-  root.route('application', { path: '/', resetNamespace: true }, define, null, 'application')
-  const chains: Match[][] = []
-  eachRoute([], level(root.generate(), options.warn), chains)
+/** A route with a name, and the chain from the root that Ember goes to for the name. */
+interface NamedRoute {
+  chain: Match[]
+  match: Match
+}
 
-  // Router#map of router_js: the name of each route, with the chain that it goes to.
-  const named = new Map<string, { chain: Match[]; match: Match }>()
+/** `Router#map` of router_js: the name of each route, with the chain that it goes to. */
+function namedRoutes(chains: Match[][]): Map<string, NamedRoute> {
+  const named = new Map<string, NamedRoute>()
   for (const chain of chains) {
     for (let i = chain.length - 1, proceed = true; i >= 0 && proceed; --i) {
       const match = chain[i]!
@@ -275,7 +293,11 @@ export function buildRouteMap(
       proceed = match.path === '/' || match.path === '' || match.name.endsWith('.index')
     }
   }
+  return named
+}
 
+/** The tree node of each route in the chains, with its children. */
+function routeNodes(chains: Match[][], named: Map<string, NamedRoute>): Map<Match, RouteNode> {
   const nodes = new Map<Match, RouteNode>()
   for (const chain of chains) {
     chain.forEach((match, i) => {
@@ -295,19 +317,40 @@ export function buildRouteMap(
       if (i > 0) nodes.get(chain[i - 1]!)!.children.push(node)
     })
   }
+  return nodes
+}
 
+const segmentNames = (match: Match): string[] => segmentsOf(match.path).map(segment => segment.name)
+
+const routeEntry = ({ chain, match }: NamedRoute): RouteEntry => ({
+  name: match.name,
+  url: urlOf(chain),
+  params: segmentNames(match),
+  models: chain.map(segmentNames).filter(names => names.length > 0),
+  kind: match.kind,
+  implicit: match.loc === null,
+  loc: match.loc,
+})
+
+/**
+ * Builds the route map. `define` gets the DSL of the `application` route, as each `Router.map`
+ * callback does.
+ */
+export function buildRouteMap(
+  define: (dsl: RouteDsl) => void,
+  options: { enableLoadingSubstates: boolean; warn: (warning: RouteWarning) => void },
+): BuiltRouteMap {
+  // EmberRouter#setupRouter: `dsl.route('application', { path: '/', resetNamespace: true,
+  // overrideNameAssertion: true }, ...)`.
+  const root = new RouteDsl(null, options.enableLoadingSubstates)
+  root.route('application', { path: '/', resetNamespace: true }, define, { kind: 'application' })
+  const chains: Match[][] = []
+  eachRoute([], level(root.generate(), options.warn), chains)
+
+  const named = namedRoutes(chains)
+  const nodes = routeNodes(chains, named)
   const routes = [...named.values()]
-    .map(({ chain, match }): RouteEntry => ({
-      name: match.name,
-      url: urlOf(chain),
-      params: segmentsOf(match.path).map(segment => segment.name),
-      models: chain
-        .map(link => segmentsOf(link.path).map(segment => segment.name))
-        .filter(names => names.length > 0),
-      kind: match.kind,
-      implicit: match.loc === null,
-      loc: match.loc,
-    }))
+    .map(routeEntry)
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 
   // The application route always has child routes (at least loading, error and index), so a

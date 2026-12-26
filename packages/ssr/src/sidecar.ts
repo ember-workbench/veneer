@@ -101,7 +101,7 @@ function functionRoute(
   timeoutMs: number,
   maxRunning: number,
   onError: (error: unknown) => void,
-): (json: unknown) => Promise<FunctionAnswer> {
+): Route {
   let running = 0
   // The place of a call is free when its run ends, not when the answer goes out.
   const limit = (name: string, aborter: AbortController) => (run: Promise<unknown>) => {
@@ -138,13 +138,13 @@ function functionRoute(
       return [503, JSON.stringify({ error: 'busy' })]
     }
     const aborter = new AbortController()
-    const outcome = await caller.call(
+    const outcome = await caller.call({
       name,
       args,
-      () => context,
-      aborter.signal,
-      limit(name, aborter),
-    )
+      context: () => context,
+      signal: aborter.signal,
+      wrap: limit(name, aborter),
+    })
     if ('error' in outcome) onError(outcome.error)
     return [outcome.status, functionResultJson(outcome.result)]
   }
@@ -171,68 +171,123 @@ export type SidecarHandler = (request: IncomingMessage, response: ServerResponse
  * for `functions` with no token, and for a limit that is not a whole number from 1 to 2147483647.
  */
 export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
-  if (options.token !== undefined) checkToken(options.token)
-  if (options.functions && options.token === undefined)
-    throw new TypeError(
-      'veneer-sidecar: functions need a token: without it, each host that can connect can call a function with any context',
-    )
-  const authorized = options.token === undefined ? () => true : tokenCheck(options.token)
+  const authorized = authorization(options)
   const limit = options.maxBodyBytes ?? 1_000_000
   const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
-  const { render, renderIsland } = options
-  const routes: Record<string, (json: unknown) => Promise<unknown>> = {
-    '/render': json => render(parseRenderRequest(json)),
-  }
-  if (renderIsland) routes['/island'] = json => renderIsland(parseIslandRequest(json))
-  const callFunction =
-    options.functions &&
-    functionRoute(
-      functionCaller(options.functions),
-      limitOption('functionTimeoutMs', options.functionTimeoutMs, 10_000),
-      limitOption('maxRunningFunctions', options.maxRunningFunctions, 8),
-      onError,
-    )
+  const routes = sidecarRoutes(options, onError)
 
   return async (request, response) => {
-    const path = (request.url ?? '/').split('?')[0]!
-    if (path === '/health') {
-      response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
-      response.end('ok')
-      return
-    }
+    const path = pathOf(request)
+    if (path === '/health') return sendHealth(response)
     // The answer does not tell if the token is missing or bad. The renderer never gets the
     // headers of this request: it gets the `headers` of the JSON body only.
     if (!authorized(request.headers.authorization))
       return send(response, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer' })
-    const route = Object.hasOwn(routes, path) ? routes[path] : undefined
-    if (!route && !(path === '/function' && callFunction))
-      return send(response, 404, { error: 'not found' })
+    const route = routes.get(path)
+    if (!route) return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
-    let text: string
+    const body = await readJsonBody(request, limit)
+    if (!body.ok) return send(response, body.status, { error: body.error })
+    sendText(response, ...(await route(body.json)))
+  }
+}
+
+/** The check of the `Authorization` header: always true with no token. `functions` need a token. */
+function authorization({
+  token,
+  functions,
+}: SidecarOptions): (authorization: string | undefined) => boolean {
+  if (token !== undefined) {
+    checkToken(token)
+    return tokenCheck(token)
+  }
+  if (functions)
+    throw new TypeError(
+      'veneer-sidecar: functions need a token: without it, each host that can connect can call a function with any context',
+    )
+  return () => true
+}
+
+const pathOf = (request: IncomingMessage): string => (request.url ?? '/').split('?')[0]!
+
+/** The routes of the sidecar, by path. */
+function sidecarRoutes(
+  options: SidecarOptions,
+  onError: (error: unknown) => void,
+): ReadonlyMap<string, Route> {
+  const { render, renderIsland, functions } = options
+  const routes = new Map<string, Route>()
+  routes.set(
+    '/render',
+    renderRoute(json => render(parseRenderRequest(json)), onError, false),
+  )
+  if (renderIsland)
+    routes.set(
+      '/island',
+      renderRoute(json => renderIsland(parseIslandRequest(json)), onError, true),
+    )
+  if (functions)
+    routes.set(
+      '/function',
+      functionRoute(
+        functionCaller(functions),
+        limitOption('functionTimeoutMs', options.functionTimeoutMs, 10_000),
+        limitOption('maxRunningFunctions', options.maxRunningFunctions, 8),
+        onError,
+      ),
+    )
+  return routes
+}
+
+function sendHealth(response: ServerResponse): void {
+  response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
+  response.end('ok')
+}
+
+/** A route: the JSON of the body to the status and the body text of the answer. */
+type Route = (json: unknown) => Promise<FunctionAnswer>
+
+/**
+ * The route of a render: 200 with the result, 400 for a bad request, 404 for an island that
+ * does not exist (`island` routes only), or 500 with no detail. It gives the error to `onError`.
+ */
+function renderRoute(
+  run: (json: unknown) => Promise<unknown>,
+  onError: (error: unknown) => void,
+  island: boolean,
+): Route {
+  const answer = (status: number, body: unknown): FunctionAnswer => [status, JSON.stringify(body)]
+  return async json => {
     try {
-      text = await readBody(request, limit)
+      return answer(200, await run(json))
     } catch (error) {
-      if (error instanceof BodyTooLarge)
-        return send(response, 413, { error: 'the body is too large' })
-      throw error
-    }
-    let json: unknown
-    try {
-      json = JSON.parse(text)
-    } catch {
-      return send(response, 400, { error: 'the body is not JSON' })
-    }
-    if (!route) return sendText(response, ...(await callFunction!(json)))
-    try {
-      send(response, 200, await route(json))
-    } catch (error) {
-      if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
-      if (path === '/island' && isIslandNotFound(error))
-        return send(response, 404, { error: error.message })
+      if (error instanceof RenderRequestError) return answer(400, { error: error.message })
+      if (island && isIslandNotFound(error)) return answer(404, { error: error.message })
       onError(error)
-      send(response, 500, { error: 'the render failed' })
+      return answer(500, { error: 'the render failed' })
     }
+  }
+}
+
+type JsonBody = { ok: true; json: unknown } | { ok: false; status: number; error: string }
+
+/** The JSON of the body of a request, or the status and the message of a refusal (413, 400). */
+async function readJsonBody(request: IncomingMessage, limit: number): Promise<JsonBody> {
+  let text: string
+  try {
+    text = await readBody(request, limit)
+  } catch (error) {
+    if (error instanceof BodyTooLarge)
+      return { ok: false, status: 413, error: 'the body is too large' }
+    // The client disconnected. No client gets the answer, but a rejection of the handler is an
+    // unhandled rejection in `createServer`, and that stops the process.
+    return { ok: false, status: 400, error: 'the body stopped before its end' }
+  }
+  try {
+    return { ok: true, json: JSON.parse(text) }
+  } catch {
+    return { ok: false, status: 400, error: 'the body is not JSON' }
   }
 }
 

@@ -24,6 +24,8 @@ export default tseslint.config(
       'demos/.vercel/**',
       // The tooling spike: prototypes, not product code (spikes/tooling/REPORT.md).
       'spikes/**',
+      // The registry of `veneer add`: copies of package source, which the build writes.
+      'packages/codemod/registry/**',
     ],
   },
   js.configs.recommended,
@@ -67,6 +69,15 @@ export default tseslint.config(
   {
     // The scripts are plain Node modules. No TypeScript project has them.
     files: ['scripts/**/*.mjs', 'ember-source/**/*.mjs'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: null },
+      globals: globals.node,
+    },
+  },
+  {
+    // The copy engine of `veneer add` (the same files in each Ember Workbench library) is a plain
+    // Node module. No TypeScript project has it.
+    files: ['packages/codemod/lib/**/*.mjs'],
     languageOptions: {
       parserOptions: { projectService: false, project: null },
       globals: globals.node,

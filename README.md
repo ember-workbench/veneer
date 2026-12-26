@@ -41,7 +41,7 @@ Each package is built and tested. None is released yet.
 | `@veneer-ts/query-params`  | `packages/query-params` | Typed query params: codecs, defaults that stay out of the URL, a first list of Ember quirks.                           |
 | `@veneer-ts/router`        | `packages/router`       | The typed router: route types from `Router.map` (`veneer-routes`), and `typedRouter`.                                  |
 | `@veneer-ts/shims`         | `packages/shims`        | Shims on private Ember APIs, pinned to Ember versions: `withArgs` (an object as named args).                           |
-| `@veneer-ts/codemod`       | `packages/codemod`      | `veneer adopt` and `veneer eject`: move an app to Veneer and back, with a test for each changed file.                  |
+| `@veneer-ts/codemod`       | `packages/codemod`      | `veneer adopt` and `veneer eject` move an app to Veneer and back. `veneer add` copies the source of an item into it.   |
 | `@veneer-ts/ember-source`  | `ember-source`          | `ember-source` with `createContext()` (RFC 1200, ember.js #21450), and its build bot.                                  |
 | `@veneer-ts/test-support`  | `packages/test-support` | Request builders, and `renderToString` for fast component tests in Node.                                               |
 | `veneer-core` (gem)        | `ruby/veneer-core`      | The Ruby core (`require "veneer"`), and `Veneer::Rack` for a plain Rack app, Sinatra, Roda or Hanami.                  |
@@ -102,6 +102,8 @@ end
 
 `veneer adopt` (the CLI of `@veneer-ts/codemod`) makes the template and build changes in an app,
 and writes a test for each file that it changes. `veneer eject` moves the app back to stock Ember.
+`veneer add` copies the source of an item, such as `<Head>`, into the app, as the `add` command of
+shadcn/ui does (`npx @veneer-ts/codemod add head`). Then you own the copy.
 
 ## Speed
 

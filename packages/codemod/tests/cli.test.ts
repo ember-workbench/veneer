@@ -135,7 +135,56 @@ describe('veneer', () => {
     const result = run('--help')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('usage: veneer adopt [path]')
+    expect(result.stdout).toContain('veneer add [items...]')
+    expect(result.stdout).toContain('veneer list')
     expect(result.stdout).toContain('Veneer is not released.')
+  })
+})
+
+// `add`, `list` and `--version` go to the copy engine (lib/copy.mjs). It reads registry/, which
+// the build of the package writes.
+describe('veneer add and veneer list', () => {
+  const pkg = fileURLToPath(new URL('..', import.meta.url))
+
+  it('list shows the items of the registry', () => {
+    const result = run('list')
+    expect(result.status).toBe(0)
+    expect(result.stdout).toBe('head\nislands\nquery-params\nwith-args\n')
+  })
+
+  it('--version and -v show the version of the package', () => {
+    const { version } = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as {
+      version: string
+    }
+    expect(run('--version').stdout).toBe(`${version}\n`)
+    expect(run('-v').stdout).toBe(`${version}\n`)
+  })
+
+  it('add copies the source of an item into app/veneer, and records it in veneer.json', () => {
+    const root = join(temp, 'my-app')
+    write(root, 'package.json', JSON.stringify({ name: 'my-app' }))
+    const result = run('add', 'with-args', '--cwd', root)
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('Created app/veneer/shims/with-args.ts')
+    for (const file of ['with-args.ts', 'version.ts']) {
+      expect(readFileSync(join(root, 'app/veneer/shims', file), 'utf8')).toBe(
+        readFileSync(join(pkg, '../shims/src', file), 'utf8'),
+      )
+    }
+    const record = JSON.parse(readFileSync(join(root, 'veneer.json'), 'utf8')) as {
+      path: string
+    }
+    expect(record.path).toBe('app/veneer')
+    expect(run('add', 'with-args', '--cwd', root).stdout).toContain('Everything is up to date.')
+  })
+
+  it('add --help shows the options of add, and an unknown item stops with exit 1', () => {
+    const help = run('add', '--help')
+    expect(help.status).toBe(0)
+    expect(help.stdout).toContain('Usage: veneer add [items...] [options]')
+    const unknown = run('add', 'heda', '--cwd', temp)
+    expect(unknown.status).toBe(1)
+    expect(unknown.stderr).toContain('Unknown item "heda". Did you mean: head?')
   })
 })
 

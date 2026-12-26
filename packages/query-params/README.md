@@ -123,8 +123,8 @@ param with a default, of type `T`. A codec with no default gives `T | undefined`
   string. The package also reads `?tags[]=a&tags[]=b`: for this form the Ember URL parser gives
   an array of strings.
 - `serialize` of a built-in codec throws a `RangeError` for a value that `parse` cannot read
-  back: `NaN`, `Infinity`, `1.5` for `integer`, or an invalid `Date`. This is an error in the
-  app, not in the URL.
+  back: `NaN`, `Infinity`, `1.5` for `integer`, an invalid `Date`, or `['']` for `list(string)`
+  (its text is the empty list). This is an error in the app, not in the URL.
 
 ## The definition
 
@@ -292,4 +292,4 @@ Ember and a test with the package, in [tests/quirks.test.ts](tests/quirks.test.t
 
 ## License
 
-MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/ember-workbench/veneer/blob/main/LICENSE).

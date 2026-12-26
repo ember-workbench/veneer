@@ -15,7 +15,7 @@ import base64
 import binascii
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import unquote_to_bytes
 
@@ -116,28 +116,47 @@ _MAX_INTEGER_TEXT = 17
 _NUMBER = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
 
 
+def _enum_value(values: list[Any], text: str) -> Any:
+    """The number of an enum that has the text `text` in the JSON form, else the text."""
+    numbers = (
+        item for item in values if isinstance(item, (int, float)) and not isinstance(item, bool)
+    )
+    return next((item for item in numbers if js_number(item) == text), text)
+
+
+def _integer_from_text(text: str) -> Any:
+    convert = len(text) <= _MAX_INTEGER_TEXT and _INTEGER.fullmatch(text)
+    return int(text) if convert else text
+
+
+def _number_from_text(text: str) -> Any:
+    return float(text) if _NUMBER.fullmatch(text) else text
+
+
+def _boolean_from_text(text: str) -> Any:
+    if text in ("true", "on"):
+        return True
+    return False if text == "false" else text
+
+
+_FROM_TEXT: dict[str, Callable[[str], Any]] = {
+    "integer": _integer_from_text,
+    "number": _number_from_text,
+    "boolean": _boolean_from_text,
+}
+
+
 def _from_text(schema: Mapping[str, Any], text: str) -> Any:
     """The value of the text of one field for its schema. A text that does not convert stays
     text, so the schema check refuses it.
     """
     if "enum" in schema:
-        numbers = (
-            item
-            for item in schema["enum"]
-            if isinstance(item, (int, float)) and not isinstance(item, bool)
-        )
-        return next((item for item in numbers if js_number(item) == text), text)
+        return _enum_value(schema["enum"], text)
     name, nullable = _type_of(schema)
     if text == "" and (nullable or name == "null"):
         return None
-    if name == "integer":
-        convert = len(text) <= _MAX_INTEGER_TEXT and _INTEGER.fullmatch(text)
-        return int(text) if convert else text
-    if name == "number":
-        return float(text) if _NUMBER.fullmatch(text) else text
-    if name == "boolean":
-        return True if text in ("true", "on") else False if text == "false" else text
-    return text
+    convert = _FROM_TEXT.get(name)
+    return convert(text) if convert else text
 
 
 def _unchecked_boxes(schema: Mapping[str, Any], value: Any) -> None:
@@ -166,6 +185,41 @@ def _parent_of(args: dict[str, Any], keys: list[str]) -> dict[str, Any] | None:
     return target
 
 
+def _declared_target(
+    schema: Mapping[str, Any], args: dict[str, Any], name: str
+) -> tuple[list[str], Mapping[str, Any], bool, dict[str, Any]] | None:
+    """The keys, the leaf schema, the optional flag and the object of a declared field name. None
+    for an unknown name, a path through a text (`author=x&author.name=y`), or a key that an
+    earlier field set.
+    """
+    found = _field_schema(schema, name)
+    if found is None:
+        return None
+    keys, leaf, optional = found
+    target = _parent_of(args, keys)
+    if target is None or keys[-1] in target:
+        return None
+    return keys, leaf, optional, target
+
+
+def _set_field(
+    schema: Mapping[str, Any], args: dict[str, Any], name: str, all_texts: list[str]
+) -> None:
+    declared = _declared_target(schema, args, name)
+    text = all_texts[-1]
+    if declared is None:
+        args[name] = text
+        return
+    keys, leaf, optional, target = declared
+    if "items" in leaf:
+        target[keys[-1]] = [_from_text(leaf["items"], item) for item in all_texts]
+        return
+    value = _from_text(leaf, text)
+    # An empty text of an optional key gives no key.
+    if text != "" or value is None or not optional:
+        target[keys[-1]] = value
+
+
 def form_args(
     schema: Mapping[str, Any], fields: FormFields, csrf_field: str | None = None
 ) -> dict[str, Any]:
@@ -188,22 +242,7 @@ def form_args(
             texts.setdefault(name, []).append(text)
     args: dict[str, Any] = {}
     for name, all_texts in texts.items():
-        found = _field_schema(schema, name)
-        target = None if found is None else _parent_of(args, found[0])
-        # An unknown name, a path through a text (`author=x&author.name=y`), or a key that an
-        # earlier field set.
-        if found is None or target is None or found[0][-1] in target:
-            args[name] = all_texts[-1]
-            continue
-        keys, leaf, optional = found
-        if "items" in leaf:
-            target[keys[-1]] = [_from_text(leaf["items"], text) for text in all_texts]
-            continue
-        text = all_texts[-1]
-        value = _from_text(leaf, text)
-        if text == "" and value is not None and optional:
-            continue
-        target[keys[-1]] = value
+        _set_field(schema, args, name, all_texts)
     _unchecked_boxes(schema, args)
     return args
 
@@ -228,12 +267,10 @@ def form_values(
         if _dropped(name, csrf_field) or _is_password(name):
             continue
         found = _field_schema(schema, name)
-        if found is None or "items" not in found[1]:
-            values[name] = text
-        elif isinstance(values.get(name), list):
-            values[name].append(text)
+        if found is not None and "items" in found[1]:
+            values.setdefault(name, []).append(text)
         else:
-            values[name] = [text]
+            values[name] = text
     return values
 
 
@@ -260,6 +297,29 @@ def _is_texts(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
+def _is_messages(fields: Any) -> bool:
+    return isinstance(fields, dict) and all(_is_texts(item) for item in fields.values())
+
+
+def _check_state_error(error: Any) -> None:
+    if not isinstance(error, dict) or error.get("kind") not in _KINDS:
+        raise FormError(f"error must have a kind: {', '.join(_KINDS)}")
+    unknown = [key for key in error if key not in ("kind", "fields")]
+    if unknown:
+        raise FormError(f'an error has no key "{unknown[0]}"')
+    if "fields" in error and not (error["kind"] == "invalid" and _is_messages(error["fields"])):
+        raise FormError("error.fields must be lists of texts, for the kind invalid only")
+
+
+def _check_state_values(value: dict[str, Any]) -> None:
+    values = value.get("values")
+    if "values" in value and (
+        not isinstance(values, dict)
+        or not all(isinstance(item, str) or _is_texts(item) for item in values.values())
+    ):
+        raise FormError("values must be texts or lists of texts")
+
+
 def parse_form_state(value: Any) -> FormState:
     """Reads a form state: an object with only `name` (kebab case), `error` (`kind` of the
     contract, and `fields` for `invalid` only: lists of texts) and the optional `values` (texts,
@@ -273,27 +333,11 @@ def parse_form_state(value: Any) -> FormState:
     if not is_function_name(value.get("name")):
         raise FormError("name must be in kebab case")
     error = value.get("error")
-    if not isinstance(error, dict) or error.get("kind") not in _KINDS:
-        raise FormError(f"error must have a kind: {', '.join(_KINDS)}")
-    for key in error:
-        if key not in ("kind", "fields"):
-            raise FormError(f'an error has no key "{key}"')
-    fields = error.get("fields")
-    if "fields" in error and (
-        error["kind"] != "invalid"
-        or not isinstance(fields, dict)
-        or not all(_is_texts(item) for item in fields.values())
-    ):
-        raise FormError("error.fields must be lists of texts, for the kind invalid only")
-    values = value.get("values")
-    if "values" in value and (
-        not isinstance(values, dict)
-        or not all(isinstance(item, str) or _is_texts(item) for item in values.values())
-    ):
-        raise FormError("values must be texts or lists of texts")
+    _check_state_error(error)
+    _check_state_values(value)
     state: FormState = {"name": value["name"], "error": _error(error)}
     if "values" in value:
-        state["values"] = values
+        state["values"] = value["values"]
     return state
 
 

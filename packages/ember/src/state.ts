@@ -52,6 +52,37 @@ export interface StateSource {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const FORM_ERROR_KINDS: readonly unknown[] = ['invalid', 'forbidden', 'not-found', 'failed']
+
+// The host checked the cookie: this check only keeps a bad shape out of the templates.
+function isFormState(form: unknown): form is FormState {
+  return (
+    isRecord(form) &&
+    typeof form['name'] === 'string' &&
+    isRecord(form['error']) &&
+    FORM_ERROR_KINDS.includes(form['error']['kind']) &&
+    (form['values'] === undefined || isRecord(form['values']))
+  )
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function stateOf(value: Record<string, unknown>): VeneerState | undefined {
+  const { url, props, csrf, csrfField, form } = value
+  if (typeof url !== 'string' || !isRecord(props)) return undefined
+  const state: VeneerState = { url, props }
+  if (typeof csrf === 'string') state.csrf = csrf
+  if (typeof csrfField === 'string') state.csrfField = csrfField
+  if (isFormState(form)) state.form = form
+  return state
+}
+
 /**
  * Reads the state script of a page that the sidecar rendered. Returns undefined when the page
  * has no state script, or when its text is not a state: the app then runs without Veneer. A
@@ -61,28 +92,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function readState(source: StateSource): VeneerState | undefined {
   const text = source.getElementById(STATE_ID)?.textContent
   if (!text) return undefined
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    return undefined
-  }
-  if (!isRecord(value) || typeof value['url'] !== 'string' || !isRecord(value['props']))
-    return undefined
-  const state: VeneerState = { url: value['url'], props: value['props'] }
-  if (typeof value['csrf'] === 'string') state.csrf = value['csrf']
-  if (typeof value['csrfField'] === 'string') state.csrfField = value['csrfField']
-  const form = value['form']
-  // The host checked the cookie: this check only keeps a bad shape out of the templates.
-  if (
-    isRecord(form) &&
-    typeof form['name'] === 'string' &&
-    isRecord(form['error']) &&
-    ['invalid', 'forbidden', 'not-found', 'failed'].includes(form['error']['kind'] as string) &&
-    (form['values'] === undefined || isRecord(form['values']))
-  )
-    state.form = form as unknown as FormState
-  return state
+  const value = parseJson(text)
+  return isRecord(value) ? stateOf(value) : undefined
 }
 
 // The state of the last refresh. The state script of the page stays as the host wrote it.
