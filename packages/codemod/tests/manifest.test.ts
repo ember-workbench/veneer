@@ -116,6 +116,13 @@ describe('veneer manifest', () => {
     )
   })
 
+  it('stops for --dry-run, and writes no file', () => {
+    const result = veneer('manifest', fixtureFunctions, '--out', 'm.json', '--dry-run')
+    expect(result.status).toBe(2)
+    expect(result.stderr).toMatch(/^veneer: only adopt and eject have --dry-run\n/)
+    expect(existsSync(join(temp, 'm.json'))).toBe(false)
+  })
+
   it('needs a module and --out', () => {
     expect(veneer('manifest', '--out', 'm.json').status).toBe(2)
     expect(veneer('manifest', fixtureFunctions).stderr).toMatch(/^veneer: manifest needs --out/)
