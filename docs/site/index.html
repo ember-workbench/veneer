@@ -37,15 +37,17 @@
       content="Veneer: render your Ember app from Rails, Django, Laravel or Node."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0b0b14" />
+    <meta name="theme-color" content="#1b1c1e" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
     />
+    <link rel="stylesheet" href="workbench-landing.css" />
     <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer></script>
     <script src="code-variants.js"></script>
     <link rel="stylesheet" href="workbench-footer.css" />
     <link rel="stylesheet" href="vendor/scribe-palette/palette.css" />
@@ -53,157 +55,228 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to the content</a>
-    <nav class="site-nav" aria-label="Site">
-      <div class="container">
-        <a href="index.html" class="brand-link"
-          ><img src="logo.svg" alt="" width="28" height="28" />Veneer</a
-        >
-        <ul>
-          <li class="wide-only"><a href="#adds">What it adds</a></li>
-          <li class="wide-only"><a href="#layers">Layers</a></li>
-          <li class="wide-only"><a href="#speed">Compare</a></li>
-          <li class="wide-only"><a href="#functions">Server functions</a></li>
-          <li><a href="demos/index.html">Demos</a></li>
-          <li><a href="docs/index.html">Plan</a></li>
-          <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
-          <li>
-            <div
-              data-scribe-palette
-              data-index="search-index.json"
-              data-label="Search the guide"
-            ></div>
-          </li>
-        </ul>
-      </div>
-    </nav>
+    <!-- workbench-header: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <header class="wb-header">
+<div class="wb-bar">
+<a class="wb-home" href="https://ember-workbench.dev/" aria-label="Ember Workbench"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="26" height="26"><span>Ember Workbench</span></a>
+<a class="wb-tool" href="index.html"><img src="logo.svg" alt="" width="26" height="26">Veneer</a>
+<nav class="wb-nav" aria-label="Site">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="guide/server-functions/index.html">Guide</a></li>
+<li><a href="demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+<a class="wb-search" data-workbench-search="header" href="https://ember-workbench.dev/?q=" aria-label="Search this site and the Workbench"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+<details class="wb-menu">
+<summary>Menu</summary>
+<nav aria-label="Site menu">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="guide/server-functions/index.html">Guide</a></li>
+<li><a href="demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+</details>
+</div>
+</header>
+    <!-- /workbench-header -->
 
-    <header class="hero-band">
-      <div class="wood" aria-hidden="true"></div>
-      <script>
-        // A new wood grain on each load: a random seed and grain size.
-        ;(() => {
-          const wood = document.currentScript.previousElementSibling
-          const s = Math.floor(Math.random() * 10000)
-          const f = `${(0.0004 + Math.random() * 0.0004).toFixed(5)} ${(0.007 + Math.random() * 0.005).toFixed(4)}`
-          const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='2' seed='${s}'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 0.83  0 0 0 0 0.64  1 0 0 0 0'/><feComponentTransfer><feFuncA type='table' tableValues='0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0'/></feComponentTransfer></filter><rect width='1600' height='900' filter='url(#g)'/></svg>`
-          wood.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
-        })()
-      </script>
-      <div class="container hero">
-        <div class="hero-copy">
-          <p class="eyebrow">A downstream distribution of Ember 6.8 and later</p>
-          <h1>
-            Render your Ember app from
-            <span class="gradient-text">Rails, Django, Laravel or Node</span>.
-          </h1>
-          <p class="hero-sub">
+    <!-- The Scribe palette of this site. On ember-workbench.dev the palette of the Workbench takes its place. -->
+    <div
+      data-scribe-palette
+      data-index="search-index.json"
+      data-label="Search the guide"
+      hidden
+    ></div>
+
+    <main id="main" class="wb-page" style="--a: #d23b32; --at: #e6938e">
+      <header class="px top" id="top">
+        <h1>Render your Ember app from Rails, Django, Laravel or Node</h1>
+        <div>
+          <p class="s2">
             Veneer is a set of packages on top of stock Ember. The first package,
             <code>@veneer-ts/ssr</code>, has one render contract that a Rails, Django, Laravel,
-            FastAPI or Node server can call. Later packages add array and object literals in
-            templates, typed query params and context providers. Veneer is on the bench: the plan is
-            ready and the code has started.
+            FastAPI or Node server can call.
           </p>
-          <div class="hero-actions">
-            <a class="button" href="docs/index.html">Read the plan</a>
-            <a class="button ghost" href="https://github.com/ember-workbench/veneer">GitHub</a>
+          <div class="actions">
+            <a class="b1" href="docs/index.html">Read the plan</a
+            ><a class="b2" href="https://github.com/ember-workbench/veneer">GitHub</a>
           </div>
-          <div class="installs">
-            <p class="install">
-              <span aria-hidden="true">$</span><code>pnpm add @veneer-ts/ssr</code
-              ><span class="note">Not on npm yet</span>
-            </p>
-            <p class="install">
-              <span aria-hidden="true">$</span><code>npx @veneer-ts/codemod add head</code
-              ><span class="note">Or copy the source in, and own it</span>
-            </p>
-          </div>
+          <p class="m2 state">Not released yet</p>
         </div>
-
-        <figure class="hero-art">
+      </header>
+      <div
+        class="stage"
+        role="img"
+        aria-label="A Rails server sends a RenderRequest for /posts/42 to the render sidecar. The sidecar sends back a RenderResult with status 200 and the HTML of the post Ship the spike. Each tag names a part."
+      >
+        <div class="in14">
           <div
-            class="contract"
-            role="img"
-            aria-label="A Rails server sends a RenderRequest for /posts/42 to the render sidecar. The sidecar sends back a RenderResult with status 200 and the HTML of the post Ship the spike."
+            class="fg"
+            style="
+              height: 510px;
+              --f0: #1b1c1e;
+              --f1: #232427;
+              --f2: #2a2b2f;
+              --f3: #34363b;
+              --fl: rgba(255, 255, 255, 0.09);
+              --fl2: rgba(255, 255, 255, 0.15);
+              --ft: #ededee;
+              --fs: #b5b7bc;
+              --fm: #a0a3a9;
+              --fi: #ededee;
+              --fit: #1b1c1e;
+              --dot: rgba(255, 255, 255, 0.13);
+              --ok: #7bcf9d;
+              --wa: #e6b962;
+              --no: #f49a8b;
+              --in: #8fb7f0;
+              --vi: #c2a8f2;
+              --hk: #cf9bee;
+              --hs: #7bcf9d;
+              --hf: #8fb7f0;
+              --hn: #e6b962;
+              --hc: #9da0a6;
+              --rd: #33363b;
+              --rd2: #454950;
+              --mapb: #26282b;
+              --wat: #1d2f3a;
+              --prk: #26392e;
+              --a: #d23b32;
+              --at: #e6938e;
+            "
           >
-            <div class="contract-bar">
-              <span class="dots"><i></i><i></i><i></i></span>
-              <strong>render contract</strong>
-              <span>@veneer-ts/ssr</span>
+            <div class="a f0" style="left: 0; top: 0; bottom: 0; width: 176px; padding: 20px 14px">
+              <p class="fh" style="padding: 0 14px 12px">Your server</p>
+              <div class="r f3 q" style="height: 42px; padding: 0 14px; border-radius: 9px">
+                Rails
+              </div>
+              <div class="r s" style="height: 42px; padding: 0 14px; border-radius: 9px">
+                Django
+              </div>
+              <div class="r s" style="height: 42px; padding: 0 14px; border-radius: 9px">
+                Laravel
+              </div>
+              <div class="r s" style="height: 42px; padding: 0 14px; border-radius: 9px">
+                FastAPI
+              </div>
+              <div class="r s" style="height: 42px; padding: 0 14px; border-radius: 9px">Node</div>
             </div>
-            <div class="hosts">
-              <span class="chip on">Rails</span>
-              <span class="chip">Django</span>
-              <span class="chip">Node</span>
-              <span class="arrow">&rarr;</span>
-              <span class="chip">render sidecar</span>
-            </div>
-            <div class="panes">
-              <div class="pane">
-                <div class="pane-title">RenderRequest</div>
-                <pre>{
-  <span class="k">"url"</span>: <span class="s">"/posts/42"</span>,
-  <span class="k">"headers"</span>: {
-    <span class="k">"accept-language"</span>: <span class="s">"en"</span>
-  },
-  <span class="k">"props"</span>: {
-    <span class="k">"post"</span>: {
-      <span class="k">"id"</span>: <span class="n">42</span>,
-      <span class="k">"title"</span>: <span class="s">"Ship the spike"</span>
+            <div
+              class="a lr ll"
+              style="left: 176px; top: 0; bottom: 0; width: 420px; padding: 20px 26px"
+            >
+              <p class="fh">RenderRequest</p>
+              <pre class="pane" style="padding: 10px 0 0; font-size: 12.5px">{
+  <i class="f">"url"</i>: <i class="t">"/posts/42"</i>,
+  <i class="f">"headers"</i>: { <i class="f">"accept-language"</i>: <i class="t">"en"</i> },
+  <i class="f">"props"</i>: {
+    <i class="f">"post"</i>: {
+      <i class="f">"id"</i>: <i class="n">42</i>,
+      <i class="f">"title"</i>: <i class="t">"Ship the spike"</i>
     }
   }
 }</pre>
-              </div>
-              <div class="pane">
-                <div class="pane-title">RenderResult</div>
-                <pre>{
-  <span class="k">"status"</span>: <span class="n">200</span>,
-  <span class="k">"head"</span>: <span class="s">"&lt;title&gt;Ship the
-    spike&lt;/title&gt;"</span>,
-  <span class="k">"body"</span>: <span class="s">"&lt;article&gt;
-    &lt;h1&gt;Ship the spike&lt;/h1&gt;
-    &hellip;&lt;/article&gt;"</span>,
-  <span class="k">"state"</span>: {}
+              <p class="fh lt" style="margin-top: 20px; padding-top: 20px">RenderResult</p>
+              <pre class="pane" style="padding: 10px 0 0; font-size: 12.5px">{
+  <i class="f">"status"</i>: <i class="n">200</i>,
+  <i class="f">"head"</i>: <i class="t">"&lt;title&gt;Ship the spike&lt;/title&gt;"</i>,
+  <i class="f">"body"</i>: <i class="t">"&lt;article&gt;&lt;h1&gt;Ship the spike&lt;/h1&gt;…"</i>,
+  <i class="f">"state"</i>: {}
 }</pre>
-              </div>
             </div>
-            <div class="page">
-              <div class="page-bar">
-                <span class="url">example.com/posts/42</span>
-                <span class="status">200</span>
+            <div class="a f0" style="left: 596px; right: 0; top: 0; bottom: 0; padding: 26px">
+              <div
+                class="bx"
+                style="
+                  overflow: hidden;
+                  height: 336px;
+                  box-shadow:
+                    inset 0 0 0 1px var(--fl2),
+                    0 20px 50px -24px rgba(0, 0, 0, 0.5);
+                "
+              >
+                <div class="r lb sb" style="height: 42px; padding: 0 14px">
+                  <span class="mo s">example.com/posts/42</span><span class="mo ok">200</span>
+                </div>
+                <div style="padding: 28px 26px">
+                  <p class="fh" style="font-size: 30px; letter-spacing: -0.025em; line-height: 1.1">
+                    Ship the spike
+                  </p>
+                  <p class="m" style="margin: 8px 0 18px">Jo Gray, 6 December 2026</p>
+                  <p class="s" style="margin: 0; font-size: 15.5px; line-height: 1.65">
+                    The page is HTML from the first byte. A reader and a search engine see the text
+                    before the Ember app loads.
+                  </p>
+                  <p class="s" style="margin: 14px 0 0; font-size: 15.5px; line-height: 1.65">
+                    Then Ember takes over the same elements.
+                  </p>
+                </div>
               </div>
-              <div class="page-body">
-                <h4>Ship the spike</h4>
-                <p>HTML from the render sidecar, before the Ember app loads.</p>
-              </div>
+              <p class="s" style="margin: 18px 0 0; line-height: 1.5">
+                The HTML comes from the render sidecar. The host sends the data, so the app does not
+                fetch it again.
+              </p>
             </div>
           </div>
-          <figcaption>
-            A drawing of the render contract in <code>@veneer-ts/ssr</code>: a host sends a
-            <code>RenderRequest</code> and gets a <code>RenderResult</code>.
-            <a href="demos/ssr-islands/index.html">See it in the live demo</a>.
-          </figcaption>
-        </figure>
+          <span class="tg tl_" style="top: 60px; height: 24px">host adapters</span
+          ><span class="wire" style="left: 192px; top: 72px; width: 17px"></span
+          ><span class="pin" style="left: 205px; top: 68px"></span
+          ><span class="tg tl_" style="top: 123px; height: 24px">the props</span
+          ><span class="wire" style="left: 192px; top: 135px; width: 198px"></span
+          ><span class="pin" style="left: 386px; top: 131px"></span
+          ><span class="tg tl_" style="top: 370px; height: 24px">the result</span
+          ><span class="wire" style="left: 192px; top: 382px; width: 198px"></span
+          ><span class="pin" style="left: 386px; top: 378px"></span
+          ><span class="tg tr_" style="top: 35px; height: 24px">one render contract</span
+          ><span class="wire" style="left: 1215px; top: 47px; width: 33px"></span
+          ><span class="pin" style="left: 1211px; top: 43px"></span
+          ><span class="tg tr_" style="top: 198px; height: 24px">before the app loads</span
+          ><span class="wire" style="left: 1215px; top: 210px; width: 33px"></span
+          ><span class="pin" style="left: 1211px; top: 206px"></span>
+        </div>
       </div>
-    </header>
 
-    <main id="main">
-      <section class="section" id="adds" aria-labelledby="adds-title">
-        <div class="container">
-          <p class="eyebrow">What it adds</p>
-          <h2 id="adds-title">
-            Eight changes to Ember<a
-              class="section-link"
-              href="#adds"
-              aria-label="Link to “Eight changes to Ember”"
-              >#</a
-            >
-          </h2>
-          <p class="lead">
-            Each change ships in its own release step, and you can use each one alone. Server
-            rendering comes first.
-          </p>
-          <ul class="cards">
-            <li class="card">
+      <div class="px after">
+        <p class="more1">
+          A drawing of the render contract in <code>@veneer-ts/ssr</code>: a host sends a
+          <code>RenderRequest</code> and gets a <code>RenderResult</code>.
+          <a href="demos/ssr-islands/index.html">See it in the live demo</a>.
+        </p>
+        <div class="win">
+          <div class="pn p2">
+            <div>
+              <p class="install"><code>pnpm add @veneer-ts/ssr</code></p>
+              <p>Not on npm yet. For Ember 6.8 and later.</p>
+            </div>
+            <div>
+              <p class="install"><code>npx @veneer-ts/codemod add head</code></p>
+              <p>Or copy the source in, and own it.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="px scn" id="adds" aria-labelledby="adds-title">
+        <h2 id="adds-title">
+          Eight changes to Ember<a
+            class="section-link"
+            href="#adds"
+            aria-label="Link to “Eight changes to Ember”"
+            >#</a
+          >
+        </h2>
+        <p class="sub">
+          Each change ships in its own release step, and you can use each one alone. Server
+          rendering comes first.
+        </p>
+        <ul class="feats">
+          <li>
+            <div>
               <h3>
                 Server rendering from Ruby, Python, PHP or Node <span class="tag">Built</span>
               </h3>
@@ -214,6 +287,10 @@
                 app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify, Hono,
                 NestJS and Next.js.
               </p>
+
+              <a class="go" href="demos/ssr-islands/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -227,21 +304,22 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#DBB7FF">render</span><span style="color:#F0F3F6">({ url, headers, props })</span></span>
-<span class="line"><span style="color:#BDC4CC">// => { status, head, body, state }</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#8FB7F0">render</span><span style="color:#EDEDEE">({ url, headers, props })</span></span>
+<span class="line"><span style="color:#9DA0A6">// => { status, head, body, state }</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: FastBoot, in Node only.</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> result</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> fastboot.</span><span style="color:#DBB7FF">visit</span><span style="color:#F0F3F6">(url, { request })</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> html</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> result.</span><span style="color:#DBB7FF">html</span><span style="color:#F0F3F6">()</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">// Stock Ember: FastBoot, in Node only.</span></span>
+<span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> result</span><span style="color:#CF9BEE"> =</span><span style="color:#CF9BEE"> await</span><span style="color:#EDEDEE"> fastboot.</span><span style="color:#8FB7F0">visit</span><span style="color:#EDEDEE">(url, { request })</span></span>
+<span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> html</span><span style="color:#CF9BEE"> =</span><span style="color:#CF9BEE"> await</span><span style="color:#EDEDEE"> result.</span><span style="color:#8FB7F0">html</span><span style="color:#EDEDEE">()</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/ssr-islands/index.html">See the live demo</a>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>Islands, Head and rehydration <span class="tag">Built</span></h3>
               <p>
                 You write the component in Ember. A Rails, Django, Jinja or Blade template, or a
@@ -250,6 +328,10 @@
                 writes the title and the meta tags. Rehydration keeps the server DOM in the browser,
                 on ember-source 7.4.x only, and a Chromium test proves it.
               </p>
+
+              <a class="go" href="demos/ssr-islands/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -264,22 +346,21 @@
                   <p class="code-variant-note">No change on Veneer.</p>
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#BDC4CC">// app/components/post-card.gjs</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">// app/components/post-card.gjs</span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#F49A8B">h2</span><span style="color:#EDEDEE">></span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">@post.title</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">h2</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#BDC4CC">// app/components/post-card.gjs</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">// app/components/post-card.gjs</span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#F49A8B">h2</span><span style="color:#EDEDEE">></span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">@post.title</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">h2</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/ssr-islands/index.html">See the live demo</a>
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -293,19 +374,21 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="erb"
-                  ><code><span class="line"><span style="color:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
-<span class="line"><span style="color:#FF9492">&#x3C;%=</span><span style="color:#F0F3F6"> veneer_island </span><span style="color:#ADDCFF">"PostCard"</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">post:</span><span style="color:#F0F3F6"> @post </span><span style="color:#FF9492">%></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">&#x3C;%# app/views/posts/show.html.erb %></span></span>
+<span class="line"><span style="color:#CF9BEE">&#x3C;%=</span><span style="color:#EDEDEE"> veneer_island </span><span style="color:#7BCF9D">"PostCard"</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">post:</span><span style="color:#EDEDEE"> @post </span><span style="color:#CF9BEE">%></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="erb"
-                  ><code><span class="line"><span style="color:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">div</span><span style="color:#91CBFF"> id</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"post-card"</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">div</span><span style="color:#F0F3F6">> </span><span style="color:#BDC4CC">&#x3C;%# Ember renders it in the browser %></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">&#x3C;%# app/views/posts/show.html.erb %></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">div</span><span style="color:#E6B962"> id</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"post-card"</span><span style="color:#EDEDEE">>&#x3C;/</span><span style="color:#F49A8B">div</span><span style="color:#EDEDEE">> </span><span style="color:#9DA0A6">&#x3C;%# Ember renders it in the browser %></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>Literals, template strings and private fields <span class="tag">Built</span></h3>
               <p>
                 A Vite plugin changes each literal to <code>(array)</code> or <code>(hash)</code>,
@@ -315,6 +398,10 @@
                 the same, with a source map. A codemod writes stock Ember back. Glint, Prettier and
                 the template linter do not know the syntax yet.
               </p>
+
+              <a class="go" href="demos/template-syntax/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -328,30 +415,35 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${@</span><span style="color:#FFB757">count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">Hello </span><span style="color:#91CBFF">{{</span><span style="color:#FFB757">this.</span><span style="color:#F0F3F6">#</span><span style="color:#FFB757">target</span><span style="color:#91CBFF">}}</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Tags</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">tags={{</span><span style="color:#EDEDEE">[</span><span style="color:#7BCF9D">"ember"</span><span style="color:#7BCF9D"> "ssr"</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Greet</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">to={{</span><span style="color:#E6B962">name</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"Tom"</span><span style="color:#E6B962"> lang</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"en"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Badge</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">label={{</span><span style="color:#EDEDEE">`${@</span><span style="color:#E6B962">count</span><span style="color:#EDEDEE">} </span><span style="color:#E6B962">new</span><span style="color:#EDEDEE">`</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">Hello </span><span style="color:#E6B962">{{</span><span style="color:#E6B962">this.</span><span style="color:#EDEDEE">#</span><span style="color:#E6B962">target</span><span style="color:#E6B962">}}</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#F0F3F6"> @</span><span style="color:#FFB757">count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">Hello </span><span style="color:#91CBFF">{{</span><span style="color:#FFB757">this.target</span><span style="color:#91CBFF">}}</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Tags</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">tags={{</span><span style="color:#E6B962">array</span><span style="color:#7BCF9D"> "ember"</span><span style="color:#7BCF9D"> "ssr"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Greet</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">to={{</span><span style="color:#E6B962">hash</span><span style="color:#E6B962"> name</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"Tom"</span><span style="color:#E6B962"> lang</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"en"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">Badge</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">label={{</span><span style="color:#E6B962">concat</span><span style="color:#EDEDEE"> @</span><span style="color:#E6B962">count</span><span style="color:#7BCF9D"> " new"</span><span style="color:#E6B962">}}</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">Hello </span><span style="color:#E6B962">{{</span><span style="color:#E6B962">this.target</span><span style="color:#E6B962">}}</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/template-syntax/index.html">See the live demo</a>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>Typed query params <span class="tag">Built</span></h3>
               <p>
                 Codecs give each query param a type, and a default stays out of the URL. They work
                 on the public router service of stock Ember. The first list of quirks has seven
                 items, each with a test.
               </p>
+
+              <a class="go" href="demos/typed-routing/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -365,33 +457,38 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> search</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({</span></span>
-<span class="line"><span style="color:#F0F3F6">  page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
-<span class="line"><span style="color:#F0F3F6">  tags: </span><span style="color:#DBB7FF">list</span><span style="color:#F0F3F6">(string).</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">([]),</span></span>
-<span class="line"><span style="color:#F0F3F6">})</span></span>
-<span class="line"><span style="color:#BDC4CC">// ?page=abc gives 1, not NaN</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> search</span><span style="color:#CF9BEE"> =</span><span style="color:#8FB7F0"> defineQueryParams</span><span style="color:#EDEDEE">({</span></span>
+<span class="line"><span style="color:#EDEDEE">  page: integer.</span><span style="color:#8FB7F0">default</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">1</span><span style="color:#EDEDEE">),</span></span>
+<span class="line"><span style="color:#EDEDEE">  tags: </span><span style="color:#8FB7F0">list</span><span style="color:#EDEDEE">(string).</span><span style="color:#8FB7F0">default</span><span style="color:#EDEDEE">([]),</span></span>
+<span class="line"><span style="color:#EDEDEE">})</span></span>
+<span class="line"><span style="color:#9DA0A6">// ?page=abc gives 1, not NaN</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> SearchController </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#FFB757"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#FFB757">, </span><span style="color:#ADDCFF">'tags'</span><span style="color:#FFB757">]</span></span>
-<span class="line"><span style="color:#FFB757">  page </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> 1</span></span>
-<span class="line"><span style="color:#FFB757">  tags </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> []</span></span>
-<span class="line"><span style="color:#FFB757">}</span></span>
-<span class="line"><span style="color:#BDC4CC">// ?page=abc gives NaN</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> SearchController </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Controller</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  queryParams </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> [</span><span style="color:#7BCF9D">'page'</span><span style="color:#E6B962">, </span><span style="color:#7BCF9D">'tags'</span><span style="color:#E6B962">]</span></span>
+<span class="line"><span style="color:#E6B962">  page </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> 1</span></span>
+<span class="line"><span style="color:#E6B962">  tags </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> []</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span>
+<span class="line"><span style="color:#9DA0A6">// ?page=abc gives NaN</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/typed-routing/index.html">See the live demo</a>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>A typed router <span class="tag">Built</span></h3>
               <p>
                 <code>veneer-routes</code> reads <code>Router.map</code> and writes the type of each
                 route and its params. <code>typedRouter</code> makes a missing or extra param a type
                 error in <code>transitionTo</code> and <code>urlFor</code>.
               </p>
+
+              <a class="go" href="demos/typed-routing/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -405,28 +502,33 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> r</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> typedRouter</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">RouteModels</span><span style="color:#F0F3F6">>(router)</span></span>
-<span class="line"><span style="color:#F0F3F6">r.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// ok</span></span>
-<span class="line"><span style="color:#F0F3F6">r.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
-<span class="line"><span style="color:#BDC4CC">// type error: 'post.coment' is not a route</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> r</span><span style="color:#CF9BEE"> =</span><span style="color:#8FB7F0"> typedRouter</span><span style="color:#EDEDEE">&#x3C;</span><span style="color:#E6B962">RouteModels</span><span style="color:#EDEDEE">>(router)</span></span>
+<span class="line"><span style="color:#EDEDEE">r.</span><span style="color:#8FB7F0">urlFor</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'archive'</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">2026</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">12</span><span style="color:#EDEDEE">) </span><span style="color:#9DA0A6">// ok</span></span>
+<span class="line"><span style="color:#EDEDEE">r.</span><span style="color:#8FB7F0">transitionTo</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post.coment'</span><span style="color:#EDEDEE">, post)</span></span>
+<span class="line"><span style="color:#9DA0A6">// type error: 'post.coment' is not a route</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// ok</span></span>
-<span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
-<span class="line"><span style="color:#BDC4CC">// no type error: the app throws at run time</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.router.</span><span style="color:#8FB7F0">urlFor</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'archive'</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">2026</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">12</span><span style="color:#EDEDEE">) </span><span style="color:#9DA0A6">// ok</span></span>
+<span class="line"><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.router.</span><span style="color:#8FB7F0">transitionTo</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post.coment'</span><span style="color:#EDEDEE">, post)</span></span>
+<span class="line"><span style="color:#9DA0A6">// no type error: the app throws at run time</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/typed-routing/index.html">See the live demo</a>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>Spread args <span class="tag">Built</span></h3>
               <p>
                 <code>withArgs</code> gives an object to a component as its named args, and keeps
                 them reactive. It is a shim on private APIs, pinned to ember-source 7.4 to 7.6.
               </p>
+
+              <a class="go" href="demos/args-context/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -440,31 +542,34 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { withArgs } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/shims'</span></span>
+                  ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { withArgs } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/shims'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (withArgs</span><span style="color:#91CBFF"> Child @options</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |C|}}</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">C</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#E6B962">  {{#</span><span style="color:#CF9BEE">let</span><span style="color:#CF9BEE"> (withArgs</span><span style="color:#E6B962"> Child @options</span><span style="color:#CF9BEE">) as</span><span style="color:#E6B962"> |C|}}</span></span>
+<span class="line"><span style="color:#EDEDEE">    &#x3C;</span><span style="color:#E6B962">C</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">extra</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"x"</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#E6B962">  {{/</span><span style="color:#CF9BEE">let</span><span style="color:#E6B962">}}</span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Child</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">size</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@options.size</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">tone</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@options.tone</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">Child</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">size</span><span style="color:#EDEDEE">=</span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">@options.size</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">tone</span><span style="color:#EDEDEE">=</span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">@options.tone</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">extra</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"x"</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/args-context/index.html">See the live demo</a>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>A codemod in and out <span class="tag">Built</span></h3>
               <p>
                 <code>veneer adopt</code> moves an app to Veneer and writes a test for each file
                 that it changes. <code>veneer eject</code> moves the app back to stock Ember.
               </p>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -479,26 +584,32 @@
                   <p class="code-variant-note">No change on Veneer.</p>
                   <pre
                     data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # the diff</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # to Veneer</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # to stock Ember</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#E6B962"> --dry-run</span><span style="color:#9DA0A6">  # the diff</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#9DA0A6">            # to Veneer</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> eject</span><span style="color:#9DA0A6">            # to stock Ember</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # the diff</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # to Veneer</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # to stock Ember</span></span></code></pre>
+                  ><code><span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#E6B962"> --dry-run</span><span style="color:#9DA0A6">  # the diff</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> adopt</span><span style="color:#9DA0A6">            # to Veneer</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> veneer</span><span style="color:#7BCF9D"> eject</span><span style="color:#9DA0A6">            # to stock Ember</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-            </li>
-            <li class="card">
+            </div>
+          </li>
+          <li>
+            <div>
               <h3>Context providers <span class="tag">Built</span></h3>
               <p>
                 A patched <code>ember-source</code> adds <code>createContext()</code> from RFC 1200,
                 with the code of ember.js #21450. When that PR merges, Veneer removes the patch.
               </p>
+
+              <a class="go" href="demos/args-context/index.html">See the live demo</a>
+            </div>
+            <div class="codes">
               <div class="code-variants">
                 <!-- code-variants -->
                 <div class="code-variants-toggle" role="group" aria-label="Code variant">
@@ -512,211 +623,205 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createContext } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> Theme</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createContext</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'light'</span><span style="color:#F0F3F6">)</span></span>
+                  ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { createContext } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#CF9BEE">const</span><span style="color:#E6B962"> Theme</span><span style="color:#CF9BEE"> =</span><span style="color:#8FB7F0"> createContext</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'light'</span><span style="color:#EDEDEE">)</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">Theme.Provide</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">Theme.Provide</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">value</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"dark"</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">    &#x3C;</span><span style="color:#E6B962">Toolbar</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;/</span><span style="color:#E6B962">Theme.Provide</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: pass the value down through each component.</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">theme</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:#9DA0A6">// Stock Ember: pass the value down through each component.</span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">Toolbar</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">theme</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"dark"</span><span style="color:#EDEDEE"> /></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
-              <a class="demo-link" href="demos/args-context/index.html">See the live demo</a>
-            </li>
-          </ul>
-          <h3 id="copy">Or copy the source in</h3>
-          <p>
-            As with shadcn/ui, you can own the code.
-            <code>npx @veneer-ts/codemod add islands</code> copies the source of
-            <code>bootIslands</code> into your app, so that you can change how the islands boot. It
-            also copies the shim that gives each island root its name in Ember Inspector. The copy
-            imports only Ember, and it reads the island markup that each host adapter writes.
-          </p>
-          <ul class="cards">
-            <li class="card">
-              <h3>Copy it in</h3>
-              <div class="code-variants">
-                <!-- code-variants -->
-                <div class="code-variants-toggle" role="group" aria-label="Code variant">
-                  <button type="button" data-code-variant="veneer" aria-pressed="true">
-                    Veneer</button
-                  ><button type="button" data-code-variant="stock" aria-pressed="false">
-                    Stock Ember
-                  </button>
-                </div>
-                <div class="code-variant" data-variant="veneer" data-source="codemod">
-                  <p class="code-variant-note">Veneer is not released yet.</p>
-                  <p class="code-variant-note">No change on Veneer.</p>
-                  <pre
-                    data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
-<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/islands.ts</span></span>
-<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/island-names.ts</span></span></code></pre>
-                </div>
-                <div class="code-variant" data-variant="stock">
-                  <pre
-                    data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
-<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/islands.ts</span></span>
-<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/island-names.ts</span></span></code></pre>
-                </div>
-                <!-- /code-variants -->
+            </div>
+          </li>
+        </ul>
+        <h3 id="copy">Or copy the source in</h3>
+        <p>
+          As with shadcn/ui, you can own the code.
+          <code>npx @veneer-ts/codemod add islands</code> copies the source of
+          <code>bootIslands</code> into your app, so that you can change how the islands boot. It
+          also copies the shim that gives each island root its name in Ember Inspector. The copy
+          imports only Ember, and it reads the island markup that each host adapter writes.
+        </p>
+        <ul class="pairs">
+          <li>
+            <h3>Copy it in</h3>
+            <div class="code-variants">
+              <!-- code-variants -->
+              <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+                ><button type="button" data-code-variant="stock" aria-pressed="false">
+                  Stock Ember
+                </button>
               </div>
-            </li>
-            <li class="card">
-              <h3>Your copy, in your app</h3>
-              <div class="code-variants">
-                <!-- code-variants -->
-                <div class="code-variants-toggle" role="group" aria-label="Code variant">
-                  <button type="button" data-code-variant="veneer" aria-pressed="true">
-                    Veneer</button
-                  ><button type="button" data-code-variant="stock" aria-pressed="false">
-                    Stock Ember
-                  </button>
-                </div>
-                <div class="code-variant" data-variant="veneer" data-source="codemod">
-                  <p class="code-variant-note">Veneer is not released yet.</p>
-                  <p class="code-variant-note">No change on Veneer.</p>
-                  <pre
-                    data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+              <div class="code-variant" data-variant="veneer" data-source="codemod">
+                <p class="code-variant-note">Veneer is not released yet.</p>
+                <p class="code-variant-note">No change on Veneer.</p>
+                <pre
+                  data-lang="bash"
+                ><code><span class="line"><span style="color:#E6B962">$</span><span style="color:#7BCF9D"> npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span></span>
+<span class="line"><span style="color:#E6B962">Created</span><span style="color:#7BCF9D"> app/veneer/ember/islands.ts</span></span>
+<span class="line"><span style="color:#E6B962">Created</span><span style="color:#7BCF9D"> app/veneer/ember/island-names.ts</span></span></code></pre>
+              </div>
+              <div class="code-variant" data-variant="stock">
+                <pre
+                  data-lang="bash"
+                ><code><span class="line"><span style="color:#E6B962">$</span><span style="color:#7BCF9D"> npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span></span>
+<span class="line"><span style="color:#E6B962">Created</span><span style="color:#7BCF9D"> app/veneer/ember/islands.ts</span></span>
+<span class="line"><span style="color:#E6B962">Created</span><span style="color:#7BCF9D"> app/veneer/ember/island-names.ts</span></span></code></pre>
+              </div>
+              <!-- /code-variants -->
+            </div>
+          </li>
+          <li>
+            <h3>Your copy, in your app</h3>
+            <div class="code-variants">
+              <!-- code-variants -->
+              <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+                ><button type="button" data-code-variant="stock" aria-pressed="false">
+                  Stock Ember
+                </button>
+              </div>
+              <div class="code-variant" data-variant="veneer" data-source="codemod">
+                <p class="code-variant-note">Veneer is not released yet.</p>
+                <p class="code-variant-note">No change on Veneer.</p>
+                <pre
+                  data-lang="ts"
+                ><code><span class="line"><span style="color:#9DA0A6">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { bootIslands } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> PostCard </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> './components/post-card'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
-                </div>
-                <div class="code-variant" data-variant="stock">
-                  <pre
-                    data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"><span style="color:#8FB7F0">bootIslands</span><span style="color:#EDEDEE">({ islands: { PostCard } })</span></span></code></pre>
+              </div>
+              <div class="code-variant" data-variant="stock">
+                <pre
+                  data-lang="ts"
+                ><code><span class="line"><span style="color:#9DA0A6">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { bootIslands } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> PostCard </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> './components/post-card'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
-                </div>
-                <!-- /code-variants -->
+<span class="line"><span style="color:#8FB7F0">bootIslands</span><span style="color:#EDEDEE">({ islands: { PostCard } })</span></span></code></pre>
               </div>
-            </li>
-          </ul>
-          <p>
-            The <code>veneer</code> CLI has the <code>add</code> command of shadcn/ui, with its
-            options. It copies four items: <code>head</code> (<code>&lt;Head&gt;</code>),
-            <code>islands</code>, <code>with-args</code> (<code>withArgs</code>) and
-            <code>query-params</code>. Each item imports only Ember, so the CLI installs no npm
-            package. To update a copy, run <code>add</code> again. It shows what changed, and it
-            updates the copies that you did not change. It does not overwrite a change of yours
-            without a question.
-          </p>
-          <ul class="cards">
-            <li class="card">
-              <h3>Update a copy</h3>
-              <div class="code-variants">
-                <!-- code-variants -->
-                <div class="code-variants-toggle" role="group" aria-label="Code variant">
-                  <button type="button" data-code-variant="veneer" aria-pressed="true">
-                    Veneer</button
-                  ><button type="button" data-code-variant="stock" aria-pressed="false">
-                    Stock Ember
-                  </button>
-                </div>
-                <div class="code-variant" data-variant="veneer" data-source="codemod">
-                  <p class="code-variant-note">Veneer is not released yet.</p>
-                  <p class="code-variant-note">No change on Veneer.</p>
-                  <pre
-                    data-lang="bash"
-                  ><code><span class="line"><span style="color:#BDC4CC"># Copy it in</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
-<span class="line"><span style="color:#BDC4CC"># Later: what changed</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --diff</span></span>
-<span class="line"><span style="color:#BDC4CC"># Take the new version</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --overwrite</span></span></code></pre>
-                </div>
-                <div class="code-variant" data-variant="stock">
-                  <pre
-                    data-lang="bash"
-                  ><code><span class="line"><span style="color:#BDC4CC"># Copy it in</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
-<span class="line"><span style="color:#BDC4CC"># Later: what changed</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --diff</span></span>
-<span class="line"><span style="color:#BDC4CC"># Take the new version</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --overwrite</span></span></code></pre>
-                </div>
-                <!-- /code-variants -->
+              <!-- /code-variants -->
+            </div>
+          </li>
+        </ul>
+        <p>
+          The <code>veneer</code> CLI has the <code>add</code> command of shadcn/ui, with its
+          options. It copies four items: <code>head</code> (<code>&lt;Head&gt;</code>),
+          <code>islands</code>, <code>with-args</code> (<code>withArgs</code>) and
+          <code>query-params</code>. Each item imports only Ember, so the CLI installs no npm
+          package. To update a copy, run <code>add</code> again. It shows what changed, and it
+          updates the copies that you did not change. It does not overwrite a change of yours
+          without a question.
+        </p>
+        <ul class="pairs">
+          <li>
+            <h3>Update a copy</h3>
+            <div class="code-variants">
+              <!-- code-variants -->
+              <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+                ><button type="button" data-code-variant="stock" aria-pressed="false">
+                  Stock Ember
+                </button>
               </div>
-            </li>
-            <li class="card">
-              <h3>The record of the copies</h3>
-              <div class="code-variants">
-                <!-- code-variants -->
-                <div class="code-variants-toggle" role="group" aria-label="Code variant">
-                  <button type="button" data-code-variant="veneer" aria-pressed="true">
-                    Veneer</button
-                  ><button type="button" data-code-variant="stock" aria-pressed="false">
-                    Stock Ember
-                  </button>
-                </div>
-                <div class="code-variant" data-variant="veneer" data-source="codemod">
-                  <p class="code-variant-note">Veneer is not released yet.</p>
-                  <p class="code-variant-note">No change on Veneer.</p>
-                  <pre
-                    data-lang="jsonc"
-                  ><code><span class="line"><span style="color:#BDC4CC">// veneer.json: the folder of the copies,</span></span>
-<span class="line"><span style="color:#BDC4CC">// and a hash of each file that add wrote</span></span>
-<span class="line"><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#72F088">  "path"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"app/veneer"</span><span style="color:#F0F3F6">,</span></span>
-<span class="line"><span style="color:#72F088">  "files"</span><span style="color:#F0F3F6">: {</span></span>
-<span class="line"><span style="color:#72F088">    "ember/islands.ts"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"52302f08…"</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
-                </div>
-                <div class="code-variant" data-variant="stock">
-                  <pre
-                    data-lang="jsonc"
-                  ><code><span class="line"><span style="color:#BDC4CC">// veneer.json: the folder of the copies,</span></span>
-<span class="line"><span style="color:#BDC4CC">// and a hash of each file that add wrote</span></span>
-<span class="line"><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#72F088">  "path"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"app/veneer"</span><span style="color:#F0F3F6">,</span></span>
-<span class="line"><span style="color:#72F088">  "files"</span><span style="color:#F0F3F6">: {</span></span>
-<span class="line"><span style="color:#72F088">    "ember/islands.ts"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"52302f08…"</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
-                </div>
-                <!-- /code-variants -->
+              <div class="code-variant" data-variant="veneer" data-source="codemod">
+                <p class="code-variant-note">Veneer is not released yet.</p>
+                <p class="code-variant-note">No change on Veneer.</p>
+                <pre
+                  data-lang="bash"
+                ><code><span class="line"><span style="color:#9DA0A6"># Copy it in</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span></span>
+<span class="line"><span style="color:#9DA0A6"># Later: what changed</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span><span style="color:#E6B962"> --diff</span></span>
+<span class="line"><span style="color:#9DA0A6"># Take the new version</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span><span style="color:#E6B962"> --overwrite</span></span></code></pre>
               </div>
-            </li>
-          </ul>
-          <p>
-            <a class="demo-link" href="guide/copy/index.html">Read the guide: copy the source</a>
-          </p>
-        </div>
+              <div class="code-variant" data-variant="stock">
+                <pre
+                  data-lang="bash"
+                ><code><span class="line"><span style="color:#9DA0A6"># Copy it in</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span></span>
+<span class="line"><span style="color:#9DA0A6"># Later: what changed</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span><span style="color:#E6B962"> --diff</span></span>
+<span class="line"><span style="color:#9DA0A6"># Take the new version</span></span>
+<span class="line"><span style="color:#E6B962">npx</span><span style="color:#7BCF9D"> @veneer-ts/codemod</span><span style="color:#7BCF9D"> add</span><span style="color:#7BCF9D"> islands</span><span style="color:#E6B962"> --overwrite</span></span></code></pre>
+              </div>
+              <!-- /code-variants -->
+            </div>
+          </li>
+          <li>
+            <h3>The record of the copies</h3>
+            <div class="code-variants">
+              <!-- code-variants -->
+              <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+                ><button type="button" data-code-variant="stock" aria-pressed="false">
+                  Stock Ember
+                </button>
+              </div>
+              <div class="code-variant" data-variant="veneer" data-source="codemod">
+                <p class="code-variant-note">Veneer is not released yet.</p>
+                <p class="code-variant-note">No change on Veneer.</p>
+                <pre
+                  data-lang="jsonc"
+                ><code><span class="line"><span style="color:#9DA0A6">// veneer.json: the folder of the copies,</span></span>
+<span class="line"><span style="color:#9DA0A6">// and a hash of each file that add wrote</span></span>
+<span class="line"><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#F49A8B">  "path"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"app/veneer"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">  "files"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "ember/islands.ts"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"52302f08…"</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+              </div>
+              <div class="code-variant" data-variant="stock">
+                <pre
+                  data-lang="jsonc"
+                ><code><span class="line"><span style="color:#9DA0A6">// veneer.json: the folder of the copies,</span></span>
+<span class="line"><span style="color:#9DA0A6">// and a hash of each file that add wrote</span></span>
+<span class="line"><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#F49A8B">  "path"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"app/veneer"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">  "files"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "ember/islands.ts"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"52302f08…"</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+              </div>
+              <!-- /code-variants -->
+            </div>
+          </li>
+        </ul>
+        <p>
+          <a class="go" href="guide/copy/index.html">Read the guide: copy the source</a>
+        </p>
       </section>
 
-      <section class="section soft" id="layers" aria-labelledby="layers-title">
-        <div class="container">
-          <p class="eyebrow">How it works</p>
-          <h2 id="layers-title">
-            How Veneer changes Ember<a
-              class="section-link"
-              href="#layers"
-              aria-label="Link to “How Veneer changes Ember”"
-              >#</a
-            >
-          </h2>
-          <p class="lead">
-            Veneer uses three layers. It uses a lower layer only when a higher layer cannot make the
-            change.
-          </p>
-          <ol class="layers">
+      <section class="px scn" id="layers" aria-labelledby="layers-title">
+        <h2 id="layers-title">
+          How Veneer changes Ember<a
+            class="section-link"
+            href="#layers"
+            aria-label="Link to “How Veneer changes Ember”"
+            >#</a
+          >
+        </h2>
+        <p class="sub">
+          Veneer uses three layers. It uses a lower layer only when a higher layer cannot make the
+          change.
+        </p>
+        <div class="win">
+          <ol class="pn p3">
             <li>
               <h3>Plugins on stock Ember</h3>
               <p>
@@ -740,662 +845,735 @@
               </p>
             </li>
           </ol>
-          <div class="code-variants">
-            <!-- code-variants -->
-            <div class="code-variants-toggle" role="group" aria-label="Code variant">
-              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
-              ><button type="button" data-code-variant="stock" aria-pressed="false">
-                Stock Ember
-              </button>
-            </div>
-            <div class="code-variant" data-variant="veneer" data-source="hand">
-              <p class="code-variant-note">Veneer is not released yet.</p>
-              <pre
-                data-lang="jsonc"
-              ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
-<span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
-            </div>
-            <div class="code-variant" data-variant="stock">
-              <pre
-                data-lang="jsonc"
-              ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
-<span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"~7.4.2"</span></span></code></pre>
-            </div>
-            <!-- /code-variants -->
+        </div>
+        <div class="code-variants">
+          <!-- code-variants -->
+          <div class="code-variants-toggle" role="group" aria-label="Code variant">
+            <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+            ><button type="button" data-code-variant="stock" aria-pressed="false">
+              Stock Ember
+            </button>
           </div>
+          <div class="code-variant" data-variant="veneer" data-source="hand">
+            <p class="code-variant-note">Veneer is not released yet.</p>
+            <pre
+              data-lang="jsonc"
+            ><code><span class="line"><span style="color:#9DA0A6">// package.json</span></span>
+<span class="line"><span style="color:#7BCF9D">"ember-source"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
+          </div>
+          <div class="code-variant" data-variant="stock">
+            <pre
+              data-lang="jsonc"
+            ><code><span class="line"><span style="color:#9DA0A6">// package.json</span></span>
+<span class="line"><span style="color:#7BCF9D">"ember-source"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"~7.4.2"</span></span></code></pre>
+          </div>
+          <!-- /code-variants -->
         </div>
       </section>
 
-      <section class="section" id="functions" aria-labelledby="functions-title">
-        <div class="container">
-          <p class="eyebrow">New</p>
-          <h2 id="functions-title">
-            Server functions <span class="tag">Built</span
-            ><a class="section-link" href="#functions" aria-label="Link to “Server functions”">#</a>
-          </h2>
-          <p class="lead">
-            Write a function on your server, in Ruby, Python, PHP or TypeScript. An Ember component
-            calls it with a typed import. The host checks the origin, the CSRF token, the size and
-            the args before the function runs. It is built on the 12 hosts, with the Ember client,
-            the refresh of the page props, JS functions in the sidecar and forms with no JavaScript.
-          </p>
-          <ul class="cards">
-            <li class="card">
-              <h3>Declare it on the host</h3>
-              <p>
-                The function and its schema are in the host language. A command writes the manifest,
-                a JSON Schema of each function.
-              </p>
-              <div class="code-variants">
-                <!-- code-variants -->
-                <div class="code-variants-toggle" role="group" aria-label="Code variant">
-                  <button type="button" data-code-variant="veneer" aria-pressed="true">
-                    Veneer</button
-                  ><button type="button" data-code-variant="stock" aria-pressed="false">
-                    Stock Ember
-                  </button>
-                </div>
-                <div class="code-variant" data-variant="veneer" data-source="codemod">
-                  <p class="code-variant-note">Veneer is not released yet.</p>
-                  <p class="code-variant-note">No change on Veneer.</p>
-                  <pre
-                    data-lang="ruby"
-                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
-<span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
-<span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
-<span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
-<span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
-<span class="line"><span style="color:#FF9492">    end</span></span>
-<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
-<span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
-<span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> Comment</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
-<span class="line"><span style="color:#F0F3F6">      refresh!</span></span>
-<span class="line"><span style="color:#F0F3F6">      { </span><span style="color:#91CBFF">id:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">body</span><span style="color:#F0F3F6"> }</span></span>
-<span class="line"><span style="color:#FF9492">    end</span></span>
-<span class="line"><span style="color:#FF9492">  end</span></span>
-<span class="line"><span style="color:#FF9492">end</span></span></code></pre>
-                </div>
-                <div class="code-variant" data-variant="stock">
-                  <pre
-                    data-lang="ruby"
-                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
-<span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
-<span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
-<span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
-<span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
-<span class="line"><span style="color:#FF9492">    end</span></span>
-<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
-<span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
-<span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> Comment</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
-<span class="line"><span style="color:#F0F3F6">      refresh!</span></span>
-<span class="line"><span style="color:#F0F3F6">      { </span><span style="color:#91CBFF">id:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">body</span><span style="color:#F0F3F6"> }</span></span>
-<span class="line"><span style="color:#FF9492">    end</span></span>
-<span class="line"><span style="color:#FF9492">  end</span></span>
-<span class="line"><span style="color:#FF9492">end</span></span></code></pre>
-                </div>
-                <!-- /code-variants -->
+      <section class="px scn" id="functions" aria-labelledby="functions-title">
+        <h2 id="functions-title">
+          Server functions <span class="tag">Built</span
+          ><a class="section-link" href="#functions" aria-label="Link to “Server functions”">#</a>
+        </h2>
+        <p class="sub">
+          Write a function on your server, in Ruby, Python, PHP or TypeScript. An Ember component
+          calls it with a typed import. The host checks the origin, the CSRF token, the size and the
+          args before the function runs. It is built on the 12 hosts, with the Ember client, the
+          refresh of the page props, JS functions in the sidecar and forms with no JavaScript.
+        </p>
+        <ul class="pairs">
+          <li>
+            <h3>Declare it on the host</h3>
+            <p>
+              The function and its schema are in the host language. A command writes the manifest, a
+              JSON Schema of each function.
+            </p>
+            <div class="code-variants">
+              <!-- code-variants -->
+              <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+                ><button type="button" data-code-variant="stock" aria-pressed="false">
+                  Stock Ember
+                </button>
               </div>
+              <div class="code-variant" data-variant="veneer" data-source="codemod">
+                <p class="code-variant-note">Veneer is not released yet.</p>
+                <p class="code-variant-note">No change on Veneer.</p>
+                <pre
+                  data-lang="ruby"
+                ><code><span class="line"><span style="color:#CF9BEE">class</span><span style="color:#E6B962"> CommentFunctions</span><span style="color:#EDEDEE"> &#x3C; </span><span style="color:#E6B962">Veneer::Functions</span></span>
+<span class="line"><span style="color:#EDEDEE">  function </span><span style="color:#E6B962">:create_comment</span><span style="color:#CF9BEE"> do</span></span>
+<span class="line"><span style="color:#EDEDEE">    params </span><span style="color:#CF9BEE">do</span></span>
+<span class="line"><span style="color:#EDEDEE">      integer </span><span style="color:#E6B962">:post_id</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">min:</span><span style="color:#E6B962"> 1</span></span>
+<span class="line"><span style="color:#EDEDEE">      string </span><span style="color:#E6B962">:body</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">min:</span><span style="color:#E6B962"> 1</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">max:</span><span style="color:#E6B962"> 2000</span></span>
+<span class="line"><span style="color:#CF9BEE">    end</span></span>
+<span class="line"><span style="color:#EDEDEE">    returns { integer </span><span style="color:#E6B962">:id</span><span style="color:#EDEDEE">; string </span><span style="color:#E6B962">:body</span><span style="color:#EDEDEE"> }</span></span>
+<span class="line"><span style="color:#EDEDEE">    run </span><span style="color:#CF9BEE">do</span><span style="color:#EDEDEE"> |post_id:, body:|</span></span>
+<span class="line"><span style="color:#E6B962">      comment</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> Comment</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">create!</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">post_id:</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">body:</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#EDEDEE">      refresh!</span></span>
+<span class="line"><span style="color:#EDEDEE">      { </span><span style="color:#E6B962">id:</span><span style="color:#EDEDEE"> comment.</span><span style="color:#8FB7F0">id</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">body:</span><span style="color:#EDEDEE"> comment.</span><span style="color:#8FB7F0">body</span><span style="color:#EDEDEE"> }</span></span>
+<span class="line"><span style="color:#CF9BEE">    end</span></span>
+<span class="line"><span style="color:#CF9BEE">  end</span></span>
+<span class="line"><span style="color:#CF9BEE">end</span></span></code></pre>
+              </div>
+              <div class="code-variant" data-variant="stock">
+                <pre
+                  data-lang="ruby"
+                ><code><span class="line"><span style="color:#CF9BEE">class</span><span style="color:#E6B962"> CommentFunctions</span><span style="color:#EDEDEE"> &#x3C; </span><span style="color:#E6B962">Veneer::Functions</span></span>
+<span class="line"><span style="color:#EDEDEE">  function </span><span style="color:#E6B962">:create_comment</span><span style="color:#CF9BEE"> do</span></span>
+<span class="line"><span style="color:#EDEDEE">    params </span><span style="color:#CF9BEE">do</span></span>
+<span class="line"><span style="color:#EDEDEE">      integer </span><span style="color:#E6B962">:post_id</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">min:</span><span style="color:#E6B962"> 1</span></span>
+<span class="line"><span style="color:#EDEDEE">      string </span><span style="color:#E6B962">:body</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">min:</span><span style="color:#E6B962"> 1</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">max:</span><span style="color:#E6B962"> 2000</span></span>
+<span class="line"><span style="color:#CF9BEE">    end</span></span>
+<span class="line"><span style="color:#EDEDEE">    returns { integer </span><span style="color:#E6B962">:id</span><span style="color:#EDEDEE">; string </span><span style="color:#E6B962">:body</span><span style="color:#EDEDEE"> }</span></span>
+<span class="line"><span style="color:#EDEDEE">    run </span><span style="color:#CF9BEE">do</span><span style="color:#EDEDEE"> |post_id:, body:|</span></span>
+<span class="line"><span style="color:#E6B962">      comment</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> Comment</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">create!</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">post_id:</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">body:</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#EDEDEE">      refresh!</span></span>
+<span class="line"><span style="color:#EDEDEE">      { </span><span style="color:#E6B962">id:</span><span style="color:#EDEDEE"> comment.</span><span style="color:#8FB7F0">id</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">body:</span><span style="color:#EDEDEE"> comment.</span><span style="color:#8FB7F0">body</span><span style="color:#EDEDEE"> }</span></span>
+<span class="line"><span style="color:#CF9BEE">    end</span></span>
+<span class="line"><span style="color:#CF9BEE">  end</span></span>
+<span class="line"><span style="color:#CF9BEE">end</span></span></code></pre>
+              </div>
+              <!-- /code-variants -->
+            </div>
+          </li>
+          <li>
+            <h3>Call it from Ember</h3>
+            <p>
+              <code>veneer functions</code> writes a typed module from the manifest. A bad arg gives
+              a message for each field. With no JavaScript, <code>&lt;ServerForm&gt;</code> still
+              posts.
+            </p>
+            <div class="code-variants">
+              <!-- code-variants -->
+              <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+                ><button type="button" data-code-variant="stock" aria-pressed="false">
+                  Stock Ember
+                </button>
+              </div>
+              <div class="code-variant" data-variant="veneer" data-source="codemod">
+                <p class="code-variant-note">Veneer is not released yet.</p>
+                <pre
+                  data-lang="glimmer-js"
+                ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { on } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { fn } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { serverAction } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { createComment } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#E6B962">  {{#</span><span style="color:#CF9BEE">let</span><span style="color:#CF9BEE"> (serverAction</span><span style="color:#E6B962"> createComment</span><span style="color:#CF9BEE">) as</span><span style="color:#E6B962"> |post|}}</span></span>
+<span class="line"><span style="color:#EDEDEE">    &#x3C;</span><span style="color:#F49A8B">button</span><span style="color:#E6B962"> disabled</span><span style="color:#EDEDEE">=</span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">post.isPending</span><span style="color:#CF9BEE">}}</span><span style="color:#CF9BEE"> {{on </span><span style="color:#7BCF9D">"click"</span></span>
+<span class="line"><span style="color:#CF9BEE">      (fn</span><span style="color:#E6B962"> post.run { postId: @post.id, body: @body }</span><span style="color:#CF9BEE">)</span></span>
+<span class="line"><span style="color:#CF9BEE">    }}</span><span style="color:#EDEDEE">>Post comment&#x3C;/</span><span style="color:#F49A8B">button</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#E6B962">    {{#</span><span style="color:#CF9BEE">if</span><span style="color:#E6B962"> post.error}}</span><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">p</span><span style="color:#EDEDEE">></span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">post.error.fields.body</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">p</span><span style="color:#EDEDEE">></span><span style="color:#E6B962">{{/</span><span style="color:#CF9BEE">if</span><span style="color:#E6B962">}}</span></span>
+<span class="line"><span style="color:#E6B962">  {{/</span><span style="color:#CF9BEE">let</span><span style="color:#E6B962">}}</span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
+              </div>
+              <div class="code-variant" data-variant="stock">
+                <pre
+                  data-lang="glimmer-js"
+                ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { on } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { fn, hash } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { serverAction } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { createComment } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#E6B962">  {{#</span><span style="color:#CF9BEE">let</span><span style="color:#CF9BEE"> (serverAction</span><span style="color:#E6B962"> createComment</span><span style="color:#CF9BEE">) as</span><span style="color:#E6B962"> |post|}}</span></span>
+<span class="line"><span style="color:#EDEDEE">    &#x3C;</span><span style="color:#F49A8B">button</span><span style="color:#E6B962"> disabled</span><span style="color:#EDEDEE">=</span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">post.isPending</span><span style="color:#CF9BEE">}}</span><span style="color:#CF9BEE"> {{on </span><span style="color:#7BCF9D">"click"</span></span>
+<span class="line"><span style="color:#CF9BEE">      (fn</span><span style="color:#E6B962"> post.run </span><span style="color:#CF9BEE">(hash</span><span style="color:#E6B962"> postId</span><span style="color:#E6B962">=@post.id </span><span style="color:#E6B962">body</span><span style="color:#E6B962">=@body</span><span style="color:#CF9BEE">))</span></span>
+<span class="line"><span style="color:#CF9BEE">    }}</span><span style="color:#EDEDEE">>Post comment&#x3C;/</span><span style="color:#F49A8B">button</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#E6B962">    {{#</span><span style="color:#CF9BEE">if</span><span style="color:#E6B962"> post.error}}</span><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">p</span><span style="color:#EDEDEE">></span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962">post.error.fields.body</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">p</span><span style="color:#EDEDEE">></span><span style="color:#E6B962">{{/</span><span style="color:#CF9BEE">if</span><span style="color:#E6B962">}}</span></span>
+<span class="line"><span style="color:#E6B962">  {{/</span><span style="color:#CF9BEE">let</span><span style="color:#E6B962">}}</span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
+              </div>
+              <!-- /code-variants -->
+            </div>
+          </li>
+        </ul>
+        <p>
+          <a class="go" href="guide/server-functions/index.html"
+            >Read the guide: the code for each of the 12 hosts</a
+          >
+        </p>
+        <p>
+          <a class="go" href="demos/server-functions/index.html">See the live demo</a>
+        </p>
+      </section>
+
+      <section class="px scn" id="ember-source" aria-labelledby="ember-source-title">
+        <h2 id="ember-source-title">
+          How Veneer patches ember-source<a
+            class="section-link"
+            href="#ember-source"
+            aria-label="Link to “How Veneer patches ember-source”"
+            >#</a
+          >
+        </h2>
+        <p class="sub">
+          Veneer does not fork Ember. It keeps a small set of patches, and a bot applies them to
+          each new ember-source release. Each patch names the upstream work that makes it
+          unnecessary.
+        </p>
+        <ol class="st5">
+          <li>
+            <h3>Find the new versions</h3>
+            <p>
+              Each Monday, a GitHub workflow reads the <code>latest</code>, <code>beta</code> and
+              <code>alpha</code> tags of ember-source. It finds each version that has no Veneer
+              build.
+            </p>
+          </li>
+          <li>
+            <h3>Apply the patches</h3>
+            <p>
+              The bot clones ember.js at the tag of the version and applies each patch, in order. If
+              a required patch does not apply, the build stops. A partial build never ships.
+            </p>
+          </li>
+          <li>
+            <h3>Build and check</h3>
+            <p>
+              The bot builds ember.js with the pnpm of ember.js, as the Ember release does. Then it
+              makes sure that <code>@ember/helper</code> exports <code>createContext</code>.
+            </p>
+          </li>
+          <li>
+            <h3>Rename and pack</h3>
+            <p>
+              The bot renames the package to <code>@veneer-ts/ember-source</code> and gives it the
+              Ember version with a Veneer build number, for example <code>7.4.2-veneer.1</code>.
+            </p>
+          </li>
+        </ol>
+        <h3>The patches today</h3>
+        <div class="tbl">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Patch</th>
+                <th scope="col">Adds</th>
+                <th scope="col">Upstream</th>
+                <th scope="col">Ember</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>0001-create-context.patch</code></td>
+                <td><code>createContext()</code> from <code>@ember/helper</code></td>
+                <td>
+                  <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>,
+                  <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
+                </td>
+                <td>7.4.2 and later</td>
+              </tr>
+              <tr>
+                <td><code>0002-create-context-type-tests.patch</code></td>
+                <td>The type tests of 0001</td>
+                <td>The same</td>
+                <td>7.5 and later</td>
+              </tr>
+              <tr>
+                <td><code>0003-skip-new-url-without-scheme.patch</code></td>
+                <td>Faster renders of links: no exception for a link with no scheme</td>
+                <td>
+                  <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>,
+                  merged
+                </td>
+                <td>7.4.2 and later, until a release has it</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Opt in with an alias</h3>
+        <p>
+          Use the exact version. Semver reads <code>7.4.2-veneer.1</code> as a prerelease, so a
+          range such as <code>^7.4.0</code> does not match it. Each addon of the app then gets the
+          patched Ember under the name <code>ember-source</code>. When the upstream PR merges and
+          ships in an Ember release, Veneer removes the patch, and you can remove the alias.
+        </p>
+        <div class="code-variants">
+          <!-- code-variants -->
+          <div class="code-variants-toggle" role="group" aria-label="Code variant">
+            <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+            ><button type="button" data-code-variant="stock" aria-pressed="false">
+              Stock Ember
+            </button>
+          </div>
+          <div class="code-variant" data-variant="veneer" data-source="hand">
+            <p class="code-variant-note">Veneer is not released yet.</p>
+            <pre
+              data-lang="json"
+            ><code><span class="line"><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#F49A8B">  "devDependencies"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "ember-source"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"npm:@veneer-ts/ember-source@7.4.2-veneer.1"</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+          </div>
+          <div class="code-variant" data-variant="stock">
+            <pre
+              data-lang="json"
+            ><code><span class="line"><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#F49A8B">  "devDependencies"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "ember-source"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"~7.4.2"</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+          </div>
+          <!-- /code-variants -->
+        </div>
+        <p class="patch-note">
+          Not on npm yet. The bot builds each version and keeps the package for 90 days as a build
+          artifact, but it does not publish. First, the release kit of the Workbench must learn to
+          publish a package that a build makes. Then this package ships with trusted publishing, as
+          the other Veneer packages do.
+          <a href="https://github.com/ember-workbench/veneer/tree/main/ember-source"
+            >Read the patches and the build</a
+          >.
+        </p>
+      </section>
+
+      <section class="px scn" id="upstream" aria-labelledby="upstream-title">
+        <h2 id="upstream-title">
+          The upstream work for each change<a
+            class="section-link"
+            href="#upstream"
+            aria-label="Link to “The upstream work for each change”"
+            >#</a
+          >
+        </h2>
+        <p class="sub">
+          Each change names the upstream RFC or PR that makes it unnecessary. When that work merges,
+          Veneer removes its own copy.
+        </p>
+        <div class="tbl">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Change</th>
+                <th scope="col">Veneer package</th>
+                <th scope="col">Upstream work</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Context providers</td>
+                <td><code>@veneer-ts/ember-source</code></td>
+                <td>
+                  <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a> and
+                  <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
+                </td>
+              </tr>
+              <tr>
+                <td>Server rendering</td>
+                <td><code>@veneer-ts/ssr</code></td>
+                <td>The Vite SSR plan of the Ember tooling team</td>
+              </tr>
+              <tr>
+                <td>Template literals</td>
+                <td><code>@veneer-ts/compiler</code></td>
+                <td>The literal syntax that upstream chooses</td>
+              </tr>
+              <tr>
+                <td>Typed query params</td>
+                <td><code>@veneer-ts/query-params</code></td>
+                <td>Not known yet: the list of quirks comes first</td>
+              </tr>
+              <tr>
+                <td>Spread args</td>
+                <td><code>@veneer-ts/shims</code></td>
+                <td>Not known yet</td>
+              </tr>
+              <tr>
+                <td>Rehydration</td>
+                <td><code>@veneer-ts/ember</code></td>
+                <td>The Vite SSR plan of the Ember tooling team</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="px scn" id="speed" aria-labelledby="speed-title">
+        <h2 id="speed-title">
+          Veneer, FastBoot and React server rendering<a
+            class="section-link"
+            href="#speed"
+            aria-label="Link to “Veneer, FastBoot and React server rendering”"
+            >#</a
+          >
+        </h2>
+        <p class="sub">
+          React renders much faster than Veneer, and Veneer renders faster than FastBoot. Veneer
+          renders the Ember app that you have, from the server that you have. The tables give what
+          each one does, the numbers of one run, and the work that makes Veneer faster.
+        </p>
+        <h3>What each one does</h3>
+        <div class="tbl">
+          <table class="compare">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col">React (<code>react-dom/server</code>)</th>
+                <th scope="col">Ember FastBoot</th>
+                <th scope="col">Veneer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">The render</th>
+                <td>
+                  Calls the components and writes an HTML string or stream. There is no DOM on the
+                  server.
+                </td>
+                <td>
+                  Boots an app instance for each request in a Node <code>vm</code> sandbox, renders
+                  to a SimpleDOM tree, then serializes the tree.
+                </td>
+                <td>
+                  Boots an app instance for each request in the process, with no sandbox. It renders
+                  to a SimpleDOM tree, then serializes the tree.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">The data</th>
+                <td>
+                  The app loads it, or the framework does (for example the loaders of a router).
+                </td>
+                <td>The app loads it in the model hooks, on the server.</td>
+                <td>
+                  The host (Rails, Django, Laravel or Node) loads it and sends it as props. A route
+                  reads it with <code>take()</code>.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Data for the browser</th>
+                <td>Plain React sends none: the app or the framework writes it.</td>
+                <td>The shoebox: one script tag for each key.</td>
+                <td>One state script with the props, from the host.</td>
+              </tr>
+              <tr>
+                <th scope="row">The browser takes over</th>
+                <td>
+                  <code>hydrateRoot</code> keeps the server DOM. A mismatch is a bug; React recovers
+                  from some.
+                </td>
+                <td>
+                  By default, the browser app clears the server HTML and renders again. Rehydration
+                  is experimental.
+                </td>
+                <td>
+                  <code>visitWithRehydration</code> keeps the server DOM (ember-source 7.4.x), or
+                  <code>bootIslands</code> makes only the islands live.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Streaming</th>
+                <td>
+                  Yes: <code>renderToPipeableStream</code> sends the shell first, and Suspense fills
+                  in the rest.
+                </td>
+                <td>No: the whole page in one answer.</td>
+                <td>No: the whole page in one answer.</td>
+              </tr>
+              <tr>
+                <th scope="row">Server</th>
+                <td>A JavaScript runtime: Node, Deno, Bun or an edge runtime.</td>
+                <td>Node.</td>
+                <td>
+                  Any server: Node in the process, or each other server through the sidecar and its
+                  JSON contract.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="compare-sources">
+          Sources:
+          <a href="https://react.dev/reference/react-dom/server/renderToString">renderToString</a>,
+          <a href="https://react.dev/reference/react-dom/server/renderToPipeableStream"
+            >renderToPipeableStream</a
+          >, <a href="https://react.dev/reference/react-dom/client/hydrateRoot">hydrateRoot</a>;
+          fastboot 6.0.0, <code>src/sandbox.js</code> and <code>src/ember-app.js</code>
+          (<code>EXPERIMENTAL_RENDER_MODE_SERIALIZE</code>), and ember-cli-fastboot 6.0.0,
+          <code>addon/initializers/render-mode.js</code>.
+        </p>
+
+        <h3>Speed on the same blog</h3>
+        <p>
+          Each variant renders the same blog with the same data, and the harness checks that each
+          one gives the same HTML before it measures. Each value is the mean time of one request,
+          the median of 5 runs, on an Apple M4 with Node 24.11.1. A factor compares with FastBoot:
+          more than 1× is faster.
+        </p>
+        <div class="tbl">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Page</th>
+                <th scope="col">FastBoot</th>
+                <th scope="col">Veneer in the process</th>
+                <th scope="col">Veneer sidecar</th>
+                <th scope="col">React</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>/about</code>, static</td>
+                <td>0.60 ms</td>
+                <td>0.42 ms (1.43×)</td>
+                <td>0.93 ms (0.64×)</td>
+                <td>0.04 ms (14.5×)</td>
+              </tr>
+              <tr>
+                <td><code>/posts</code>, 100 rows</td>
+                <td>12.8 ms</td>
+                <td>7.70 ms (1.66×)</td>
+                <td>9.40 ms (1.36×)</td>
+                <td>0.64 ms (19.9×)</td>
+              </tr>
+              <tr>
+                <td><code>/posts/42</code>, detail</td>
+                <td>1.25 ms</td>
+                <td>0.77 ms (1.62×)</td>
+                <td>1.49 ms (0.84×)</td>
+                <td>0.08 ms (16.5×)</td>
+              </tr>
+              <tr>
+                <td>Cold start, <code>/posts</code></td>
+                <td>456 ms</td>
+                <td>120 ms</td>
+                <td>164 ms</td>
+                <td>100 ms</td>
+              </tr>
+              <tr>
+                <td>Live heap, <code>/posts</code></td>
+                <td>29.0 MB</td>
+                <td>15.4 MB</td>
+                <td>22.9 MB, two processes</td>
+                <td>9.1 MB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The laptop ran other work too: compare the variants with each other, not with your
+          servers. The sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host.
+          <code>bench/README.md</code> has the fairness rules, each table of the run and the
+          experiments below. Run <code>pnpm bench</code> on your own machine.
+        </p>
+        <h3>Where the time goes, and how to make Veneer faster</h3>
+        <p>
+          React writes HTML strings. Ember builds a DOM tree for each request, then writes it out,
+          so most of the gap comes from the design of the renderer, not from one slow function. A
+          CPU profile of Veneer on <code>/posts</code> shows where the time goes. Each proposal
+          names its part of that profile.
+        </p>
+        <ol class="ls">
+          <li>
+            <h4>Check links without exceptions <span class="tag">Measured: 30% less time</span></h4>
+            <p>
+              For each dynamic <code>href</code>, Glimmer finds the protocol, to block
+              <code>javascript:</code> links. Ember 7.4.2 calls <code>new URL(value)</code>, and a
+              relative link such as <code>/posts/42</code> throws. That took 16.5% of the time, and
+              made more garbage. Ember fixed it in
+              <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>, which is
+              in no release yet. Veneer carries the fix as a patch of
+              <code>@veneer-ts/ember-source</code> until a release has it. With it, a render of
+              <code>/posts</code> takes 5.84 ms, not 8.31 ms (the median of 5 runs of 300 renders),
+              and the HTML stays the same.
+            </p>
+          </li>
+          <li>
+            <h4>Write HTML, not a tree <span class="tag">Not measured</span></h4>
+            <p>
+              Garbage collection takes 23% of the time and the serialization of the SimpleDOM tree
+              takes 7%. A builder that writes HTML text in the render, as React does, removes the
+              tree. This is a change to the server builder of Glimmer, so it needs a spike and an
+              RFC first.
+            </p>
+          </li>
+          <li>
+            <h4>Destroy the app instance after the answer <span class="tag">Not measured</span></h4>
+            <p>
+              The renderer destroys the app instance of each request before it returns, about 4% of
+              the time. If it sends the answer first and destroys the instance next, each answer
+              comes sooner. The CPU work for each request stays the same.
+            </p>
+          </li>
+          <li>
+            <h4>Do not copy the props two times <span class="tag">Not measured</span></h4>
+            <p>
+              The host copies the props as JSON before the render (1.4%), and writes them again for
+              the state script. A host that gives plain JSON data can skip the first copy.
+            </p>
+          </li>
+          <li>
+            <h4>
+              A pool of sidecar processes <span class="tag">Measured: 2.6× the requests</span>
+            </h4>
+            <p>
+              The sidecar is one Node process, so it uses one core. With four processes on one port
+              (<code>node:cluster</code>), the sidecar serves 302 requests of
+              <code>/posts</code> each second, not 118, and the mean time at 10 requests at once
+              goes from 84.6 ms to 33.0 ms. Next step: a <code>--workers</code> option of
+              <code>veneer-sidecar</code>.
+            </p>
+          </li>
+          <li>
+            <h4>A sidecar in Rust? <span class="tag">Not now</span></h4>
+            <p>
+              The sidecar hop costs about 0.5 ms (<code>/about</code>: 0.93 ms through the sidecar,
+              0.42 ms in the process). The Ember render is the rest. A Rust server that runs Ember
+              in an embedded V8 makes only the hop faster. A render in Rust needs a compiler from
+              Glimmer templates to Rust or WebAssembly, which is a new project. The pool and the
+              fixes above give more for less work.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="px scn" id="status" aria-labelledby="status-title">
+        <h2 id="status-title">
+          The release steps<a
+            class="section-link"
+            href="#status"
+            aria-label="Link to “The release steps”"
+            >#</a
+          >
+        </h2>
+        <p class="sub">
+          Veneer is on the bench. Each package is built and tested: the renderers and the sidecar,
+          the Ember addon, the host adapters for Ruby, Python, PHP and Node, the literals, the query
+          params, the typed router, the shims, the codemod and the patched
+          <code>ember-source</code>. No package is released yet.
+        </p>
+        <ol class="stv">
+          <li>
+            <h3>The SSR spike</h3>
+            <p>
+              Done: stock Ember renders in Node with no FastBoot, 1.28× to 1.56× faster than
+              FastBoot 6 on the same app.
+            </p>
+          </li>
+          <li>
+            <h3>
+              The release bot, and <code>@veneer-ts/ember-source</code> with the context patch
+            </h3>
+            <p>Built. The publish step waits for a change to the release kit.</p>
+          </li>
+          <li>
+            <h3>The host adapters</h3>
+            <p>
+              Rails and each Rack app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express,
+              Fastify, Hono, NestJS and Next.js. Built.
+            </p>
+          </li>
+          <li>
+            <h3>Template literals</h3>
+            <p>
+              Built. Next: the hooks for Glint, Prettier, ESLint and the editors. A prototype of
+              each hook passes its tests.
+            </p>
+          </li>
+          <li>
+            <h3>Typed query params</h3>
+            <p>Built, with a first list of quirks.</p>
+          </li>
+          <li>
+            <h3>Islands, Head and rehydration</h3>
+            <p>Built.</p>
+          </li>
+          <li>
+            <h3>Template strings, the typed router and spread args</h3>
+            <p>Built.</p>
+          </li>
+          <li>
+            <h3>The codemod</h3>
+            <p><code>veneer adopt</code> and <code>veneer eject</code>. Built.</p>
+          </li>
+          <li>
+            <h3>Server functions</h3>
+            <p>
+              Built on the 12 hosts: the wire contract, the Ember client, the refresh of the page
+              props, JS functions in the sidecar, forms with no JavaScript, and demo 5.
+              <a href="guide/server-functions/index.html">Read the guide</a>.
+            </p>
+          </li>
+        </ol>
+        <p>
+          <a href="docs/one-pagers/2026-12-05-veneer/index.html">Read the one-pager</a> for the
+          risks, the rollback of each step and the sources.
+        </p>
+      </section>
+      <section class="px scn" id="related" aria-labelledby="related-title">
+        <h2 id="related-title">
+          Works well with<a
+            class="section-link"
+            href="#related"
+            aria-label="Link to “Works well with”"
+            >#</a
+          >
+        </h2>
+        <div class="win">
+          <ul class="pn p4 rel">
+            <li>
+              <a href="https://ember-workbench.dev/ledger/"
+                ><img
+                  src="https://ember-workbench.dev/images/logos/ledger.svg"
+                  alt=""
+                  width="40"
+                  height="40"
+                />
+                <div>
+                  <h3>Ledger</h3>
+                  <p>Event sourcing, with an Ember client</p>
+                </div></a
+              >
             </li>
-            <li class="card">
-              <h3>Call it from Ember</h3>
-              <p>
-                <code>veneer functions</code> writes a typed module from the manifest. A bad arg
-                gives a message for each field. With no JavaScript,
-                <code>&lt;ServerForm&gt;</code> still posts.
-              </p>
-              <div class="code-variants">
-                <!-- code-variants -->
-                <div class="code-variants-toggle" role="group" aria-label="Code variant">
-                  <button type="button" data-code-variant="veneer" aria-pressed="true">
-                    Veneer</button
-                  ><button type="button" data-code-variant="stock" aria-pressed="false">
-                    Stock Ember
-                  </button>
-                </div>
-                <div class="code-variant" data-variant="veneer" data-source="codemod">
-                  <p class="code-variant-note">Veneer is not released yet.</p>
-                  <pre
-                    data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span></span>
-<span class="line"><span style="color:#FF9492">      (fn</span><span style="color:#91CBFF"> post.run { postId: @post.id, body: @body }</span><span style="color:#FF9492">)</span></span>
-<span class="line"><span style="color:#FF9492">    }}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
-<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
-                </div>
-                <div class="code-variant" data-variant="stock">
-                  <pre
-                    data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn, hash } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span></span>
-<span class="line"><span style="color:#FF9492">      (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))</span></span>
-<span class="line"><span style="color:#FF9492">    }}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
-<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
-                </div>
-                <!-- /code-variants -->
-              </div>
+            <li>
+              <a href="https://ember-workbench.dev/jig/"
+                ><img
+                  src="https://ember-workbench.dev/images/logos/jig.svg"
+                  alt=""
+                  width="40"
+                  height="40"
+                />
+                <div>
+                  <h3>Jig</h3>
+                  <p>A component workshop inside your app</p>
+                </div></a
+              >
+            </li>
+            <li>
+              <a href="https://ember-workbench.dev/dovetail/"
+                ><img
+                  src="https://ember-workbench.dev/images/logos/dovetail.svg"
+                  alt=""
+                  width="40"
+                  height="40"
+                />
+                <div>
+                  <h3>Dovetail</h3>
+                  <p>Live and offline sync</p>
+                </div></a
+              >
+            </li>
+            <li>
+              <a href="https://ember-workbench.dev/railyard/"
+                ><img
+                  src="https://ember-workbench.dev/images/logos/railyard.svg"
+                  alt=""
+                  width="40"
+                  height="40"
+                />
+                <div>
+                  <h3>Railyard</h3>
+                  <p>Typed deploys to Railway</p>
+                </div></a
+              >
             </li>
           </ul>
-          <p>
-            <a class="demo-link" href="guide/server-functions/index.html"
-              >Read the guide: the code for each of the 12 hosts</a
-            >
-          </p>
-          <p>
-            <a class="demo-link" href="demos/server-functions/index.html">See the live demo</a>
-          </p>
-        </div>
-      </section>
-
-      <section class="section" id="ember-source" aria-labelledby="ember-source-title">
-        <div class="container">
-          <p class="eyebrow">The patched ember-source</p>
-          <h2 id="ember-source-title">
-            How Veneer patches ember-source<a
-              class="section-link"
-              href="#ember-source"
-              aria-label="Link to “How Veneer patches ember-source”"
-              >#</a
-            >
-          </h2>
-          <p class="lead">
-            Veneer does not fork Ember. It keeps a small set of patches, and a bot applies them to
-            each new ember-source release. Each patch names the upstream work that makes it
-            unnecessary.
-          </p>
-          <ol class="layers">
-            <li>
-              <h3>Find the new versions</h3>
-              <p>
-                Each Monday, a GitHub workflow reads the <code>latest</code>, <code>beta</code> and
-                <code>alpha</code> tags of ember-source. It finds each version that has no Veneer
-                build.
-              </p>
-            </li>
-            <li>
-              <h3>Apply the patches</h3>
-              <p>
-                The bot clones ember.js at the tag of the version and applies each patch, in order.
-                If a required patch does not apply, the build stops. A partial build never ships.
-              </p>
-            </li>
-            <li>
-              <h3>Build and check</h3>
-              <p>
-                The bot builds ember.js with the pnpm of ember.js, as the Ember release does. Then
-                it makes sure that <code>@ember/helper</code> exports <code>createContext</code>.
-              </p>
-            </li>
-            <li>
-              <h3>Rename and pack</h3>
-              <p>
-                The bot renames the package to <code>@veneer-ts/ember-source</code> and gives it the
-                Ember version with a Veneer build number, for example <code>7.4.2-veneer.1</code>.
-              </p>
-            </li>
-          </ol>
-          <h3>The patches today</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Patch</th>
-                  <th scope="col">Adds</th>
-                  <th scope="col">Upstream</th>
-                  <th scope="col">Ember</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>0001-create-context.patch</code></td>
-                  <td><code>createContext()</code> from <code>@ember/helper</code></td>
-                  <td>
-                    <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>,
-                    <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
-                  </td>
-                  <td>7.4.2 and later</td>
-                </tr>
-                <tr>
-                  <td><code>0002-create-context-type-tests.patch</code></td>
-                  <td>The type tests of 0001</td>
-                  <td>The same</td>
-                  <td>7.5 and later</td>
-                </tr>
-                <tr>
-                  <td><code>0003-skip-new-url-without-scheme.patch</code></td>
-                  <td>Faster renders of links: no exception for a link with no scheme</td>
-                  <td>
-                    <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>,
-                    merged
-                  </td>
-                  <td>7.4.2 and later, until a release has it</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <h3>Opt in with an alias</h3>
-          <p>
-            Use the exact version. Semver reads <code>7.4.2-veneer.1</code> as a prerelease, so a
-            range such as <code>^7.4.0</code> does not match it. Each addon of the app then gets the
-            patched Ember under the name <code>ember-source</code>. When the upstream PR merges and
-            ships in an Ember release, Veneer removes the patch, and you can remove the alias.
-          </p>
-          <div class="code-variants">
-            <!-- code-variants -->
-            <div class="code-variants-toggle" role="group" aria-label="Code variant">
-              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
-              ><button type="button" data-code-variant="stock" aria-pressed="false">
-                Stock Ember
-              </button>
-            </div>
-            <div class="code-variant" data-variant="veneer" data-source="hand">
-              <p class="code-variant-note">Veneer is not released yet.</p>
-              <pre
-                data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#72F088">  "devDependencies"</span><span style="color:#F0F3F6">: {</span></span>
-<span class="line"><span style="color:#72F088">    "ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@7.4.2-veneer.1"</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
-            </div>
-            <div class="code-variant" data-variant="stock">
-              <pre
-                data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#72F088">  "devDependencies"</span><span style="color:#F0F3F6">: {</span></span>
-<span class="line"><span style="color:#72F088">    "ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"~7.4.2"</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
-            </div>
-            <!-- /code-variants -->
-          </div>
-          <p class="patch-note">
-            Not on npm yet. The bot builds each version and keeps the package for 90 days as a build
-            artifact, but it does not publish. First, the release kit of the Workbench must learn to
-            publish a package that a build makes. Then this package ships with trusted publishing,
-            as the other Veneer packages do.
-            <a href="https://github.com/ember-workbench/veneer/tree/main/ember-source"
-              >Read the patches and the build</a
-            >.
-          </p>
-        </div>
-      </section>
-
-      <section class="section" id="upstream" aria-labelledby="upstream-title">
-        <div class="container">
-          <p class="eyebrow">Upstream</p>
-          <h2 id="upstream-title">
-            The upstream work for each change<a
-              class="section-link"
-              href="#upstream"
-              aria-label="Link to “The upstream work for each change”"
-              >#</a
-            >
-          </h2>
-          <p class="lead">
-            Each change names the upstream RFC or PR that makes it unnecessary. When that work
-            merges, Veneer removes its own copy.
-          </p>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Change</th>
-                  <th scope="col">Veneer package</th>
-                  <th scope="col">Upstream work</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Context providers</td>
-                  <td><code>@veneer-ts/ember-source</code></td>
-                  <td>
-                    <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a> and
-                    <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td>Server rendering</td>
-                  <td><code>@veneer-ts/ssr</code></td>
-                  <td>The Vite SSR plan of the Ember tooling team</td>
-                </tr>
-                <tr>
-                  <td>Template literals</td>
-                  <td><code>@veneer-ts/compiler</code></td>
-                  <td>The literal syntax that upstream chooses</td>
-                </tr>
-                <tr>
-                  <td>Typed query params</td>
-                  <td><code>@veneer-ts/query-params</code></td>
-                  <td>Not known yet: the list of quirks comes first</td>
-                </tr>
-                <tr>
-                  <td>Spread args</td>
-                  <td><code>@veneer-ts/shims</code></td>
-                  <td>Not known yet</td>
-                </tr>
-                <tr>
-                  <td>Rehydration</td>
-                  <td><code>@veneer-ts/ember</code></td>
-                  <td>The Vite SSR plan of the Ember tooling team</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section class="section soft" id="speed" aria-labelledby="speed-title">
-        <div class="container">
-          <p class="eyebrow">Compare</p>
-          <h2 id="speed-title">
-            Veneer, FastBoot and React server rendering<a
-              class="section-link"
-              href="#speed"
-              aria-label="Link to “Veneer, FastBoot and React server rendering”"
-              >#</a
-            >
-          </h2>
-          <p class="lead">
-            React renders much faster than Veneer, and Veneer renders faster than FastBoot. Veneer
-            renders the Ember app that you have, from the server that you have. The tables give what
-            each one does, the numbers of one run, and the work that makes Veneer faster.
-          </p>
-          <h3>What each one does</h3>
-          <div class="table-wrap">
-            <table class="compare">
-              <thead>
-                <tr>
-                  <th scope="col"></th>
-                  <th scope="col">React (<code>react-dom/server</code>)</th>
-                  <th scope="col">Ember FastBoot</th>
-                  <th scope="col">Veneer</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">The render</th>
-                  <td>
-                    Calls the components and writes an HTML string or stream. There is no DOM on the
-                    server.
-                  </td>
-                  <td>
-                    Boots an app instance for each request in a Node <code>vm</code> sandbox,
-                    renders to a SimpleDOM tree, then serializes the tree.
-                  </td>
-                  <td>
-                    Boots an app instance for each request in the process, with no sandbox. It
-                    renders to a SimpleDOM tree, then serializes the tree.
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">The data</th>
-                  <td>
-                    The app loads it, or the framework does (for example the loaders of a router).
-                  </td>
-                  <td>The app loads it in the model hooks, on the server.</td>
-                  <td>
-                    The host (Rails, Django, Laravel or Node) loads it and sends it as props. A
-                    route reads it with <code>take()</code>.
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Data for the browser</th>
-                  <td>Plain React sends none: the app or the framework writes it.</td>
-                  <td>The shoebox: one script tag for each key.</td>
-                  <td>One state script with the props, from the host.</td>
-                </tr>
-                <tr>
-                  <th scope="row">The browser takes over</th>
-                  <td>
-                    <code>hydrateRoot</code> keeps the server DOM. A mismatch is a bug; React
-                    recovers from some.
-                  </td>
-                  <td>
-                    By default, the browser app clears the server HTML and renders again.
-                    Rehydration is experimental.
-                  </td>
-                  <td>
-                    <code>visitWithRehydration</code> keeps the server DOM (ember-source 7.4.x), or
-                    <code>bootIslands</code> makes only the islands live.
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Streaming</th>
-                  <td>
-                    Yes: <code>renderToPipeableStream</code> sends the shell first, and Suspense
-                    fills in the rest.
-                  </td>
-                  <td>No: the whole page in one answer.</td>
-                  <td>No: the whole page in one answer.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Server</th>
-                  <td>A JavaScript runtime: Node, Deno, Bun or an edge runtime.</td>
-                  <td>Node.</td>
-                  <td>
-                    Any server: Node in the process, or each other server through the sidecar and
-                    its JSON contract.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="compare-sources">
-            Sources:
-            <a href="https://react.dev/reference/react-dom/server/renderToString">renderToString</a
-            >,
-            <a href="https://react.dev/reference/react-dom/server/renderToPipeableStream"
-              >renderToPipeableStream</a
-            >, <a href="https://react.dev/reference/react-dom/client/hydrateRoot">hydrateRoot</a>;
-            fastboot 6.0.0, <code>src/sandbox.js</code> and <code>src/ember-app.js</code>
-            (<code>EXPERIMENTAL_RENDER_MODE_SERIALIZE</code>), and ember-cli-fastboot 6.0.0,
-            <code>addon/initializers/render-mode.js</code>.
-          </p>
-
-          <h3>Speed on the same blog</h3>
-          <p>
-            Each variant renders the same blog with the same data, and the harness checks that each
-            one gives the same HTML before it measures. Each value is the mean time of one request,
-            the median of 5 runs, on an Apple M4 with Node 24.11.1. A factor compares with FastBoot:
-            more than 1× is faster.
-          </p>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Page</th>
-                  <th scope="col">FastBoot</th>
-                  <th scope="col">Veneer in the process</th>
-                  <th scope="col">Veneer sidecar</th>
-                  <th scope="col">React</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>/about</code>, static</td>
-                  <td>0.60 ms</td>
-                  <td>0.42 ms (1.43×)</td>
-                  <td>0.93 ms (0.64×)</td>
-                  <td>0.04 ms (14.5×)</td>
-                </tr>
-                <tr>
-                  <td><code>/posts</code>, 100 rows</td>
-                  <td>12.8 ms</td>
-                  <td>7.70 ms (1.66×)</td>
-                  <td>9.40 ms (1.36×)</td>
-                  <td>0.64 ms (19.9×)</td>
-                </tr>
-                <tr>
-                  <td><code>/posts/42</code>, detail</td>
-                  <td>1.25 ms</td>
-                  <td>0.77 ms (1.62×)</td>
-                  <td>1.49 ms (0.84×)</td>
-                  <td>0.08 ms (16.5×)</td>
-                </tr>
-                <tr>
-                  <td>Cold start, <code>/posts</code></td>
-                  <td>456 ms</td>
-                  <td>120 ms</td>
-                  <td>164 ms</td>
-                  <td>100 ms</td>
-                </tr>
-                <tr>
-                  <td>Live heap, <code>/posts</code></td>
-                  <td>29.0 MB</td>
-                  <td>15.4 MB</td>
-                  <td>22.9 MB, two processes</td>
-                  <td>9.1 MB</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p>
-            The laptop ran other work too: compare the variants with each other, not with your
-            servers. The sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host.
-            <code>bench/README.md</code> has the fairness rules, each table of the run and the
-            experiments below. Run <code>pnpm bench</code> on your own machine.
-          </p>
-          <h3>Where the time goes, and how to make Veneer faster</h3>
-          <p>
-            React writes HTML strings. Ember builds a DOM tree for each request, then writes it out,
-            so most of the gap comes from the design of the renderer, not from one slow function. A
-            CPU profile of Veneer on <code>/posts</code> shows where the time goes. Each proposal
-            names its part of that profile.
-          </p>
-          <ol class="layers speedups">
-            <li>
-              <h4>
-                Check links without exceptions <span class="tag">Measured: 30% less time</span>
-              </h4>
-              <p>
-                For each dynamic <code>href</code>, Glimmer finds the protocol, to block
-                <code>javascript:</code> links. Ember 7.4.2 calls <code>new URL(value)</code>, and a
-                relative link such as <code>/posts/42</code> throws. That took 16.5% of the time,
-                and made more garbage. Ember fixed it in
-                <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>, which
-                is in no release yet. Veneer carries the fix as a patch of
-                <code>@veneer-ts/ember-source</code> until a release has it. With it, a render of
-                <code>/posts</code> takes 5.84 ms, not 8.31 ms (the median of 5 runs of 300
-                renders), and the HTML stays the same.
-              </p>
-            </li>
-            <li>
-              <h4>Write HTML, not a tree <span class="tag">Not measured</span></h4>
-              <p>
-                Garbage collection takes 23% of the time and the serialization of the SimpleDOM tree
-                takes 7%. A builder that writes HTML text in the render, as React does, removes the
-                tree. This is a change to the server builder of Glimmer, so it needs a spike and an
-                RFC first.
-              </p>
-            </li>
-            <li>
-              <h4>
-                Destroy the app instance after the answer <span class="tag">Not measured</span>
-              </h4>
-              <p>
-                The renderer destroys the app instance of each request before it returns, about 4%
-                of the time. If it sends the answer first and destroys the instance next, each
-                answer comes sooner. The CPU work for each request stays the same.
-              </p>
-            </li>
-            <li>
-              <h4>Do not copy the props two times <span class="tag">Not measured</span></h4>
-              <p>
-                The host copies the props as JSON before the render (1.4%), and writes them again
-                for the state script. A host that gives plain JSON data can skip the first copy.
-              </p>
-            </li>
-            <li>
-              <h4>
-                A pool of sidecar processes <span class="tag">Measured: 2.6× the requests</span>
-              </h4>
-              <p>
-                The sidecar is one Node process, so it uses one core. With four processes on one
-                port (<code>node:cluster</code>), the sidecar serves 302 requests of
-                <code>/posts</code> each second, not 118, and the mean time at 10 requests at once
-                goes from 84.6 ms to 33.0 ms. Next step: a <code>--workers</code> option of
-                <code>veneer-sidecar</code>.
-              </p>
-            </li>
-            <li>
-              <h4>A sidecar in Rust? <span class="tag">Not now</span></h4>
-              <p>
-                The sidecar hop costs about 0.5 ms (<code>/about</code>: 0.93 ms through the
-                sidecar, 0.42 ms in the process). The Ember render is the rest. A Rust server that
-                runs Ember in an embedded V8 makes only the hop faster. A render in Rust needs a
-                compiler from Glimmer templates to Rust or WebAssembly, which is a new project. The
-                pool and the fixes above give more for less work.
-              </p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section class="section" id="status" aria-labelledby="status-title">
-        <div class="container">
-          <p class="eyebrow">Status</p>
-          <h2 id="status-title">
-            The release steps<a
-              class="section-link"
-              href="#status"
-              aria-label="Link to “The release steps”"
-              >#</a
-            >
-          </h2>
-          <p class="lead">
-            Veneer is on the bench. Each package is built and tested: the renderers and the sidecar,
-            the Ember addon, the host adapters for Ruby, Python, PHP and Node, the literals, the
-            query params, the typed router, the shims, the codemod and the patched
-            <code>ember-source</code>. No package is released yet.
-          </p>
-          <ol class="steps">
-            <li>
-              The SSR spike. Done: stock Ember renders in Node with no FastBoot, 1.28× to 1.56×
-              faster than FastBoot 6 on the same app.
-            </li>
-            <li>
-              The release bot, and <code>@veneer-ts/ember-source</code> with the context patch.
-              Built. The publish step waits for a change to the release kit.
-            </li>
-            <li>
-              The host adapters: Rails and each Rack app, Django, FastAPI and each WSGI or ASGI app,
-              Laravel, Express, Fastify, Hono, NestJS and Next.js. Built.
-            </li>
-            <li>
-              Template literals. Built. Next: the hooks for Glint, Prettier, ESLint and the editors.
-              A prototype of each hook passes its tests.
-            </li>
-            <li>Typed query params. Built, with a first list of quirks.</li>
-            <li>Islands, Head and rehydration. Built.</li>
-            <li>Template strings, the typed router and spread args. Built.</li>
-            <li>The codemod: <code>veneer adopt</code> and <code>veneer eject</code>. Built.</li>
-            <li>
-              Server functions. Built on the 12 hosts: the wire contract, the Ember client, the
-              refresh of the page props, JS functions in the sidecar, forms with no JavaScript, and
-              demo 5.
-              <a href="guide/server-functions/index.html">Read the guide</a>.
-            </li>
-          </ol>
-          <p>
-            <a href="docs/one-pagers/2026-12-05-veneer/index.html">Read the one-pager</a> for the
-            risks, the rollback of each step and the sources.
-          </p>
         </div>
       </section>
     </main>
@@ -1405,15 +1583,15 @@
     <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="index.html"><img src="logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<a class="wb-name" href="index.html"><img src="logo.svg" alt="" width="30" height="30">Veneer</a>
 <ul class="wb-links">
+<li><a href="guide/server-functions/index.html">Guide</a></li>
 <li><a href="demos/index.html">Demo</a></li>
 <li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
 <li><a href="docs/index.html">Plan</a></li>
 </ul>
+<a class="wb-search" data-workbench-search="footer" href="https://ember-workbench.dev/?q=" aria-label="Search all the tools"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
 </div>
-<div class="wb-family">
-<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
 <div class="wb-kinds">
 <div class="wb-kind"><span>Libraries</span>
 <ul class="wb-tools" data-kind="library">
@@ -1421,16 +1599,20 @@
 <li><a href="https://ember-workbench.dev/formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
 <li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
 <li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
-<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ledger/"><img src="https://ember-workbench.dev/images/logos/ledger.svg" alt="" width="16" height="16">Ledger</a></li>
+<li><a href="https://ember-workbench.dev/inlay/"><img src="https://ember-workbench.dev/images/logos/inlay.svg" alt="" width="16" height="16">Inlay</a></li>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
-<li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
+<li><a href="https://ember-workbench.dev/veneer/" aria-current="page"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
 <li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
 <li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/foreman/"><img src="https://ember-workbench.dev/images/logos/foreman.svg" alt="" width="16" height="16">Foreman</a></li>
+<li><a href="https://ember-workbench.dev/biscuit/"><img src="https://ember-workbench.dev/images/logos/biscuit.svg" alt="" width="16" height="16">Biscuit</a></li>
 </ul>
 </div>
 <div class="wb-kind"><span>Apps</span>
@@ -1443,10 +1625,19 @@
 <div class="wb-kind"><span>Tooling</span>
 <ul class="wb-tools" data-kind="tooling">
 <li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/till/"><img src="https://ember-workbench.dev/images/logos/till.svg" alt="" width="16" height="16">Till</a></li>
+<li><a href="https://ember-workbench.dev/railyard/"><img src="https://ember-workbench.dev/images/logos/railyard.svg" alt="" width="16" height="16">Railyard</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>
 </div>
 </div>
+<div class="wb-end">
+<p class="wb-brand">MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></p>
+<p class="wb-family"><a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a></p>
+<ul class="wb-links">
+<li><a href="https://ember-workbench.dev/status/">Status</a></li>
+<li><a href="https://ember-workbench.dev/knowledge-base/">Knowledge base</a></li>
+</ul>
 </div>
 </div>
 </footer>

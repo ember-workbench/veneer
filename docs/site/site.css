@@ -1,717 +1,49 @@
 /*
- * The rules of the Veneer site. It has the bar, the hero band and the grain of the other
- * Workbench sites (BRAND.md in Ember Workbench), with the gold of the Veneer gem.
+ * The rules of the Veneer site that the shared styles do not have (workbench-landing.css and
+ * workbench-guide.css, from scripts/workbench-footer/). The first part is for each page, then the
+ * landing page, then the demo pages. guide.css has the rules of the guide.
  */
 
-:root {
-  --font-sans:
-    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  /* The gem of Veneer: bright, mid and deep gold. The mid tone is AA on white. */
-  --gem-bright: #eab308;
-  --gem-mid: #854d0e;
-  --gem-light: #fde047;
-  --background: #fffdf5;
-  --surface: #ffffff;
-  --foreground: #1c1917;
-  --muted: #57534e;
-  --line: #e7e0cf;
-  --accent: var(--gem-mid);
-  --accent-soft: #fef9c3;
-  --code: #14110b;
-  --code-text: #f5f0e1;
-  --radius: 10px;
-  --gutter: clamp(1rem, 4vw, 2rem);
-  --section: clamp(3.5rem, 8vw, 6rem);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f0d09;
-    --surface: #1a1712;
-    --foreground: #f5f0e1;
-    --muted: #c4bba6;
-    --line: #3a3326;
-    --accent: var(--gem-light);
-    --accent-soft: #2b2410;
-    --code: #0b0a07;
-    color-scheme: dark;
-  }
-}
-
-*,
-::before,
-::after {
-  box-sizing: border-box;
-}
-
-html {
-  scroll-padding-top: 5rem;
-  -webkit-text-size-adjust: 100%;
-}
+/* ---- each page ---------------------------------------------------------------------------- */
 
 body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font: 400 1rem/1.65 var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
-
-a {
-  color: var(--accent);
-  text-underline-offset: 0.2em;
-}
-
-h1,
-h2,
-h3 {
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-h2 {
-  margin: 0 0 1rem;
-  font-size: clamp(1.6rem, 3vw, 2.1rem);
-}
-
-h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
-}
-
-code,
-pre {
-  font-family: var(--font-mono);
-  font-variant-ligatures: none;
-}
-
-:not(pre) > code {
-  padding: 0.1em 0.35em;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  font-size: 0.88em;
-  overflow-wrap: anywhere;
-}
-
-pre {
-  margin: 0;
-  padding: 1rem 1.25rem;
-  overflow-x: auto;
-  border-radius: var(--radius);
-  background: var(--code);
-  color: var(--code-text);
-  font-size: 0.85rem;
-  line-height: 1.6;
-}
-
-.container {
-  width: 100%;
-  max-width: calc(1160px + 2 * var(--gutter));
-  margin-inline: auto;
-  padding-inline: var(--gutter);
+  font-family: 'Mona Sans', system-ui, sans-serif;
 }
 
 .skip {
   position: absolute;
-  inset-inline-start: -999px;
-  inset-block-start: 0.75rem;
-  z-index: 20;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
-  background: var(--background);
-  color: var(--foreground);
+  left: -999px;
 }
 
 .skip:focus {
-  inset-inline-start: 0.75rem;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* ---- the bar ------------------------------------------------------------------------------ */
-
-.site-nav {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-
-.site-nav > .container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.site-nav ul {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.9rem, 2.5vw, 1.6rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.brand-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-@media (max-width: 575px) {
-  .wide-only {
-    display: none;
-  }
-}
-
-/* ---- the hero ----------------------------------------------------------------------------- */
-
-.hero-band {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background-color: #0b0b14;
-  color: #f8fafc;
-}
-
-.hero-band::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-repeat: repeat;
-  mask-image: radial-gradient(ellipse at 50% 40%, #000 25%, transparent 75%);
-}
-
-.hero-band::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  /* The colour of the tool. */
-  background: radial-gradient(40rem 28rem at 75% 45%, rgb(234 179 8 / 0.28), transparent 70%);
-}
-
-.hero-band > .wood {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'1600'%20height%3D'900'%20viewBox%3D'0%200%201600%20900'%20preserveAspectRatio%3D'none'%3E%3Cfilter%20id%3D'g'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.0006%200.009'%20numOctaves%3D'2'%20seed%3D'11'%2F%3E%3CfeColorMatrix%20type%3D'matrix'%20values%3D'0%200%200%200%201%20%200%200%200%200%200.83%20%200%200%200%200%200.64%20%201%200%200%200%200'%2F%3E%3CfeComponentTransfer%3E%3CfeFuncA%20type%3D'table'%20tableValues%3D'0%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200'%2F%3E%3C%2FfeComponentTransfer%3E%3C%2Ffilter%3E%3Crect%20width%3D'1600'%20height%3D'900'%20filter%3D'url(%23g)'%20opacity%3D'1'%2F%3E%3C%2Fsvg%3E")
-    center / cover no-repeat;
-  opacity: 0.12;
-}
-
-.hero {
-  display: grid;
-  gap: clamp(2.5rem, 5vw, 4rem);
-  align-items: center;
-  padding-block: clamp(3.5rem, 8vw, 6rem);
-}
-
-@media (min-width: 992px) {
-  .hero {
-    grid-template-columns: 1.05fr 1fr;
-  }
-}
-
-.hero-copy {
-  min-width: 0;
-}
-
-.eyebrow {
-  margin: 0 0 0.75rem;
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.hero-band .eyebrow {
-  color: var(--gem-light);
-}
-
-.hero h1 {
-  margin: 0 0 1.25rem;
-  color: #f8fafc;
-  font-size: clamp(2.2rem, 5vw, 3.4rem);
-  font-weight: 800;
-  line-height: 1.08;
-}
-
-.gradient-text {
-  background: linear-gradient(90deg, #fde047, #fbbf24);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.hero-sub {
-  max-width: 36rem;
-  margin: 0 0 1.75rem;
-  color: #cbd5e1;
-  font-size: 1.1rem;
-}
-
-.hero-sub code,
-.hero-art figcaption code {
-  background: rgb(255 255 255 / 0.08);
-  color: #f8fafc;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.7rem 1.2rem;
-  border: 1px solid var(--gem-bright);
-  border-radius: 999px;
-  background: var(--gem-bright);
-  color: #1c1203;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.button:hover {
-  background: var(--gem-light);
-}
-
-.button.ghost {
-  border-color: rgb(255 255 255 / 0.24);
-  background: transparent;
-  color: #f8fafc;
-}
-
-.button.ghost:hover {
-  background: rgb(255 255 255 / 0.08);
-}
-
-.install {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0.55rem 1rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.05);
-  color: #cbd5e1;
-  font: 500 0.9rem var(--font-mono);
-}
-
-.install code {
-  padding: 0;
-  background: none;
-  color: #f8fafc;
-  font-size: 1em;
-}
-
-.install .note {
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  color: #94a3b8;
-}
-
-/* The install command, and under it the command that copies the source of an item in. */
-.installs {
-  display: grid;
-  justify-items: start;
-  gap: 0.6rem;
-}
-
-/* ---- the hero picture: the render contract ------------------------------------------------ */
-
-.hero-art {
-  min-width: 0;
-  margin: 0;
-}
-
-.hero-art figcaption {
-  margin-top: 0.85rem;
-  color: #94a3b8;
-  font-size: 0.85rem;
-}
-
-.hero-art figcaption a {
-  color: var(--gem-light);
-}
-
-.contract {
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 14px;
-  background: #12110d;
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
-  font: 400 0.78rem/1.55 var(--font-mono);
-}
-
-.contract-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.9rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.1);
-  color: #94a3b8;
-}
-
-.contract-bar .dots {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.contract-bar .dots i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.18);
-}
-
-.contract-bar strong {
-  color: #f8fafc;
-  font-weight: 600;
-}
-
-.hosts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.8rem 0.9rem 0;
-  color: #94a3b8;
-}
-
-.chip {
-  padding: 0.15rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  color: #cbd5e1;
-}
-
-.chip.on {
-  border-color: var(--gem-bright);
-  background: rgb(234 179 8 / 0.16);
-  color: var(--gem-light);
-}
-
-.hosts .arrow {
-  color: var(--gem-bright);
-}
-
-.panes {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0.8rem 0.9rem;
-}
-
-@media (min-width: 560px) {
-  .panes {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.pane {
-  min-width: 0;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 8px;
-  background: #0b0a07;
-}
-
-.pane-title {
-  padding: 0.35rem 0.7rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
-  color: var(--gem-light);
-  font-weight: 600;
-}
-
-.pane pre {
-  padding: 0.6rem 0.7rem;
-  border-radius: 0;
-  background: none;
-  color: #e7e5e4;
-  font-size: 0.74rem;
-  white-space: pre;
-}
-
-.pane .k {
-  color: #fcd34d;
-}
-
-.pane .s {
-  color: #a7f3d0;
-}
-
-.pane .n {
-  color: #93c5fd;
-}
-
-.page {
-  margin: 0 0.9rem 0.9rem;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #fffdf5;
-  color: #1c1917;
-  font-family: var(--font-sans);
-}
-
-.page-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.7rem;
-  background: #ece6d6;
-  color: #57534e;
-  font: 400 0.72rem var(--font-mono);
-}
-
-.page-bar .url {
-  flex: 1;
-  padding: 0.1rem 0.6rem;
-  border-radius: 999px;
-  background: #fffdf5;
-}
-
-.page-bar .status {
-  color: #166534;
-  font-weight: 600;
-}
-
-.page-body {
-  padding: 0.75rem 0.9rem 0.9rem;
-}
-
-.page-body h4 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
-}
-
-.page-body p {
-  margin: 0;
-  color: #57534e;
-  font-size: 0.8rem;
-}
-
-/* ---- the sections ------------------------------------------------------------------------- */
-
-.section {
-  padding-block: var(--section);
-}
-
-.section.soft {
-  border-block: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.section .lead {
-  max-width: 44rem;
-  margin: 0 0 2rem;
-  color: var(--muted);
-  font-size: 1.05rem;
-}
-
-.cards {
-  display: grid;
-  gap: 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Two columns only when each card has room for its code (46 characters a line). */
-@media (min-width: 1000px) {
-  .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 1.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--background);
-}
-
-.card p {
-  margin: 0 0 0.85rem;
-  color: var(--muted);
-}
-
-.card p:last-child {
-  margin-bottom: 0;
-}
-
-/* The code of each card sits at the bottom, so the code of two cards in a row lines up. */
-.card pre {
-  margin-top: auto;
-}
-
-/* A card with two files (a component and the view that renders it) shows two blocks. */
-.card pre + pre {
-  margin-top: 0.5rem;
-}
-
+  left: 16px;
+  top: 12px;
+  z-index: 50;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #ededee;
+  color: #1b1c1e;
+}
+
+/* The state of a part: "Built", "Not measured". */
 .tag {
   display: inline-block;
-  margin-left: 0.4rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #2f3034;
+  color: #c9cbcf;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.4;
   vertical-align: 2px;
-}
-
-.layers {
-  display: grid;
-  gap: 1rem;
-  margin: 0 0 2rem;
-  padding: 0;
-  list-style: none;
-  counter-reset: layer;
-}
-
-.layers > li {
-  position: relative;
-  padding: 1.1rem 1.25rem 1.1rem 3.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--background);
-  counter-increment: layer;
-}
-
-.layers > li::before {
-  content: counter(layer);
-  position: absolute;
-  top: 1.1rem;
-  left: 1.2rem;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font: 700 0.8rem/1.6rem var(--font-mono);
-  text-align: center;
-}
-
-.layers p {
-  margin: 0;
-  color: var(--muted);
-}
-
-/* The comparison of Veneer, FastBoot and React (section #speed). */
-#speed h3 {
-  margin: 2.25rem 0 0.75rem;
-}
-
-/* On a phone the table scrolls in its box; each column keeps a width that reads well. */
-.compare th[scope='row'] {
-  min-width: 7.5rem;
-  text-align: left;
-}
-
-.compare td {
-  min-width: 13rem;
-  vertical-align: top;
-  font-size: 0.92rem;
-}
-
-.compare-sources {
-  margin-top: 0.75rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.speedups h4 {
-  margin: 0 0 0.4rem;
-  font-size: 1rem;
-}
-
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-}
-
-th,
-td {
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-
-tr:last-child td {
-  border-bottom: 0;
-}
-
-th {
-  background: var(--accent-soft);
-  font-weight: 700;
-}
-
-/* The speed table: a path stays on one line, and a phone gets narrower cells. */
-#speed td code {
-  white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  #speed th,
-  #speed td {
-    padding: 0.6rem 0.5rem;
-  }
-}
-
-.steps {
-  margin: 0;
-  padding-left: 1.4rem;
-}
-
-.steps li {
-  margin-bottom: 0.6rem;
-}
-
-.steps li::marker {
-  color: var(--accent);
-  font-weight: 700;
 }
 
 /* The "#" link of a section heading, to share it. It shows on hover or focus. */
 .section-link {
-  margin-inline-start: 0.4rem;
-  color: var(--muted);
+  margin-inline-start: 0.35em;
+  color: #a0a3a9;
   font-weight: 400;
   text-decoration: none;
   opacity: 0;
@@ -729,465 +61,82 @@ h2:hover > .section-link,
   }
 }
 
-/* The bar is dark in both themes, so it is one piece with the hero. It is the bar of the
-   skillsaw site: the same colour, line, height and type on each Workbench site. */
-body .site-nav {
-  background: #0b0b14;
-  border-bottom: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: none;
-  color-scheme: dark;
-}
-
-body .site-nav > .container {
-  min-height: 56px;
-  padding-block: 0;
-}
-
-body .site-nav ul,
-body .site-nav li {
-  margin-block: 0;
-  padding-block: 0;
-}
-
-body .site-nav a,
-body .site-nav a:visited {
-  color: #cbd5e1 !important;
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-body .site-nav a:hover,
-body .site-nav .brand a,
-body .site-nav a.brand,
-body .site-nav .brand-link,
-body .site-nav .brand-link strong {
-  color: #f8fafc !important;
-}
-
-body .site-nav a.brand,
-body .site-nav .brand a,
-body .site-nav .brand-link {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-body .site-nav button,
-body .site-nav [role='button'] {
-  color: #f8fafc;
-  background: rgb(255 255 255 / 0.08);
-  border-color: rgb(255 255 255 / 0.12);
-}
-
-body .site-nav :focus-visible {
-  outline-color: #f8fafc;
-}
-
-@media (max-width: 575px) {
-  body .site-nav a,
-  body .site-nav a:visited {
-    font-size: 14px;
-  }
-}
-
-/* The demo pages (demos/<name>/): the steps, the live frame and the explanation of each step. */
-.demo h1 {
-  margin: 0.25rem 0 0.5rem;
-  font-size: clamp(1.7rem, 4vw, 2.4rem);
-}
-
-.demo-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
-  gap: 1.5rem;
-  margin-top: 1.5rem;
-}
-
-@media (max-width: 760px) {
-  .demo-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.demo-steps {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.demo-steps button {
-  width: 100%;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--foreground);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.demo-steps button:hover {
-  border-color: var(--accent);
-}
-
-.demo-steps button[aria-current='step'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.demo-steps b,
-.demo-steps small {
-  display: block;
-}
-
-.demo-steps small {
-  color: var(--muted);
-}
-
-.demo-stage {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
-/* The host tabs of the server functions demo: one tab for each host. */
-.demo-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 1rem 0 0.75rem;
-}
-
-.demo-tabs [role='tab'] {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.demo-tabs [role='tab']:hover {
-  border-color: var(--accent);
-}
-
-.demo-tabs [role='tab'][aria-selected='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 600;
-}
-
-.demo-tab-file {
-  margin: 0 0 0.5rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.demo-window {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.demo-status {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-}
-
-.demo-frame {
-  display: block;
-  width: 100%;
-  height: 26rem;
-  border: 0;
-}
-
-.demo-explain {
-  display: grid;
-  gap: 0.75rem;
-}
-
-/* `display: grid` would show a panel that has the hidden attribute. */
-.demo-explain[hidden] {
-  display: none;
-}
-
-.demo-explain h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.demo-explain p {
-  margin: 0;
-}
-
-.demo-source {
-  margin-top: 1.5rem;
-  color: var(--muted);
-}
-
-.demo-link {
-  margin-top: 0.75rem;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.demo-list {
-  margin: 1.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.demo-list h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.15rem;
-}
-
-/* The sub-heading after the cards of "What it adds": copy the source in. */
-#adds .container > h3 {
-  margin: 2.5rem 0 0.75rem;
-}
-
-/* The section about the patched ember-source. */
-/* The sub-headings of the section, not the headings in the step cards. */
-#ember-source .container > h3 {
-  margin: 2rem 0 0.75rem;
-}
-
-#ember-source .table-wrap {
-  margin-bottom: 1rem;
-}
-
-.patch-note {
-  margin-top: 1rem;
-  color: var(--muted);
-}
-
-/* The live part of a demo page: the frame, and the request log beside it on a wide screen. */
-.demo-live {
-  display: grid;
-  gap: 1rem;
-}
-
-@media (min-width: 1100px) {
-  .demo-live {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-}
-
-.demo-log {
-  display: flex;
-  flex-direction: column;
-  max-height: 28rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.demo-log h2 {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.85rem;
-}
-
-.demo-log-note {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.demo-log-list {
-  flex: 1;
-  margin: 0;
-  padding: 0 0.75rem 0.75rem;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.demo-log-entry {
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--line);
-  font-size: 0.8rem;
-}
-
-.demo-log-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.6rem;
-  align-items: baseline;
-}
-
-.demo-log-ends {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.demo-log-request-line {
-  overflow-wrap: anywhere;
-}
-
-.demo-log-status {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.demo-log-status[data-ok='false'] {
-  color: var(--foreground);
-  text-decoration: underline wavy;
-}
-
-.demo-log-ms {
-  margin-left: auto;
-  color: var(--muted);
-  font-family: var(--font-mono);
-}
-
-.demo-log details {
-  margin-top: 0.35rem;
-}
-
-.demo-log summary {
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.demo-log-label {
-  margin: 0.4rem 0 0.2rem;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.demo-log pre {
-  max-height: 14rem;
-  padding: 0.5rem 0.6rem;
-  font-size: 0.72rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* The guide pages (guide/<name>/): one column of prose and code, with a list of the sections. */
-.guide {
-  max-width: 56rem;
-}
-
-.guide > section {
-  margin-top: 3rem;
-}
-
-.guide h3 {
-  margin: 2rem 0 0.5rem;
-}
-
-.guide h4 {
-  margin: 1.25rem 0 0.5rem;
-  font-size: 0.95rem;
-}
-
-.guide h4 code {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.guide-toc ul,
-.guide-hosts ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  margin: 1.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.guide-toc a,
-.guide-hosts a {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.guide pre + pre {
-  margin-top: 0.75rem;
-}
-
-.guide-demo {
-  padding-left: 0;
-  list-style: none;
-}
-
-.guide-demo > li + li {
-  margin-top: 1.5rem;
-}
-
-/* At phone width, the search button of the Scribe palette takes the place of the GitHub link.
-   The footer also links to GitHub. */
-@media (max-width: 575px) {
-  .site-nav:has([data-scribe-palette]) li:has(> a[href^='https://github.com/']) {
-    display: none;
-  }
-}
-
 /*
- * The two variants of each code example, Veneer and stock Ember (docs/site/code-variants.js).
- * Veneer shows by default, also when the script does not run.
+ * The two variants of each code example, Veneer and stock Ember (code-variants.js). Veneer shows
+ * by default, also when the script does not run.
  */
-/* A grid or flex item: let its code scroll, as a bare pre does, and not widen the page. */
 .code-variants {
   min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #232427;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
 }
 
 .code-variants-toggle {
   display: flex;
-  margin-bottom: 0.4rem;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
 }
 
 .code-variants-toggle button {
-  padding: 0.15rem 0.7rem;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
-  font: 500 0.8rem/1.5 var(--font-sans);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #b5b7bc;
+  font:
+    500 13.5px/1.4 'Mona Sans',
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 
-.code-variants-toggle button:first-child {
-  border-radius: 999px 0 0 999px;
-}
-
-.code-variants-toggle button:last-child {
-  margin-left: -1px;
-  border-radius: 0 999px 999px 0;
+.code-variants-toggle button:hover {
+  color: #fff;
 }
 
 .code-variants-toggle button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--foreground);
+  background: #36383d;
+  color: #fff;
 }
 
 .code-variants-toggle button:focus-visible {
-  position: relative;
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 
-.code-variant-note {
-  margin: 0 0 0.4rem;
-  color: var(--muted);
-  font-size: 0.8rem;
+.code-variants .code-variant-note {
+  display: inline-block;
+  margin: 12px 0 0 18px;
+  color: #a0a3a9;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.code-variants .code-variant-note + .code-variant-note {
+  margin-left: 4px;
+}
+
+.code-variants .code-variant pre {
+  margin: 0;
+  padding: 14px 18px 18px;
+  overflow-x: auto;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #ededee;
+  font:
+    13px/1.7 'Geist Mono',
+    ui-monospace,
+    monospace;
+  tab-size: 2;
+}
+
+.code-variants .code-variant pre code {
+  font: inherit;
+  white-space: pre;
 }
 
 .code-variant[data-variant='stock'],
@@ -1199,11 +148,480 @@ body .site-nav :focus-visible {
   display: block;
 }
 
-/* The code of each card sits at the bottom, as the blocks did before they had variants. */
-.card .code-variants {
-  margin-top: auto;
+/* ---- the landing page --------------------------------------------------------------------- */
+
+main.wb-page {
+  padding-bottom: 112px;
 }
 
-.card .code-variants + .code-variants {
-  margin-top: 0.5rem;
+.wb-page .top h1 {
+  font-size: clamp(38px, 3.61cqw, 52px);
+}
+
+.wb-page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 20px;
+}
+
+.wb-page .state {
+  padding-top: 14px;
+  font-size: 15px;
+}
+
+/* A heading in the drawing: the drawing is one picture, so it has no heading element. */
+.wb-page .fg .fh {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.wb-page .after {
+  padding-top: 10px;
+}
+
+.wb-page .install {
+  padding: 0;
+  color: #ededee;
+}
+
+/* A link in a text has a line. A link in a panel of tools, and a button, do not. */
+.wb-page :is(p, td, li h2) a:not(.section-link) {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 3px;
+}
+
+.wb-page :is(p, td, li h2) a:hover,
+.wb-page .go:hover {
+  text-decoration-color: #fff;
+}
+
+.wb-page .go {
+  display: inline-block;
+  color: #fff;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 3px;
+}
+
+/* The direct texts and sub-headings of a section. */
+.wb-page .scn > p:not(.sub) {
+  max-width: 45em;
+  padding-top: 18px;
+  color: #b5b7bc;
+}
+
+.wb-page .scn > h3 {
+  padding-top: 56px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.wb-page .scn > h3 + p:not(.sub) {
+  padding-top: 8px;
+}
+
+.wb-page .scn > .code-variants {
+  margin-top: 24px;
+}
+
+.wb-page .scn > .tbl {
+  margin-top: 28px;
+}
+
+.wb-page .scn > h3 + .tbl {
+  margin-top: 14px;
+}
+
+.wb-page .scn > .compare-sources {
+  font-size: 14px;
+  color: #a0a3a9;
+}
+
+/* The eight changes: the text at the left and the code at the right. */
+.wb-page .feats {
+  padding-top: 40px;
+}
+
+.wb-page .feats > li {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: 20px 56px;
+  padding: 32px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.wb-page .feats h3 {
+  font-size: 18px;
+}
+
+.wb-page .feats p:not(.code-variant-note) {
+  padding: 8px 0 12px;
+  color: #b5b7bc;
+  font-size: 15.5px;
+}
+
+.wb-page .codes {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Two code examples side by side. */
+.wb-page .pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 28px;
+  padding-top: 28px;
+}
+
+.wb-page .pairs > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wb-page .pairs > li > p {
+  padding-top: 4px;
+  color: #b5b7bc;
+  font-size: 15.5px;
+}
+
+.wb-page .pairs .code-variants {
+  margin-top: 14px;
+}
+
+.wb-page .st5 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.wb-page .st5 code,
+.wb-page .pn p code {
+  overflow-wrap: anywhere;
+}
+
+.wb-page td {
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-page .compare td {
+  min-width: 13rem;
+}
+
+.wb-page #speed .ls {
+  padding-top: 24px;
+}
+
+.wb-page .ls h4 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+}
+
+.wb-page .ls h4 + p {
+  max-width: 48em;
+}
+
+/* The release steps go down the first column, then down the second one. */
+@container (min-width: 701px) {
+  .wb-page .stv {
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+  }
+}
+
+/* ---- the demo pages (demos/<name>/) ------------------------------------------------------- */
+
+.demo-page .demo {
+  padding-top: 64px;
+}
+
+.demo-page h1 {
+  font-size: clamp(34px, 4cqw, 46px);
+}
+
+.demo-page .sub {
+  max-width: 42em;
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 32px 40px;
+  margin-top: 40px;
+}
+
+.wb-page .demo-steps {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin-left: -12px;
+}
+
+.demo-steps button {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #ededee;
+  font:
+    500 15px/1.4 'Mona Sans',
+    system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.demo-steps button:hover {
+  background: #232427;
+}
+
+.demo-steps button[aria-current='step'] {
+  background: #2b2c30;
+}
+
+.demo-steps b,
+.demo-steps small {
+  display: block;
+  font-weight: inherit;
+}
+
+.demo-steps small {
+  color: #a9acb1;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.demo-stage,
+.demo-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  min-width: 0;
+}
+
+.demo-window,
+.demo-log {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #232427;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+.wb-page .demo-status,
+.wb-page .demo-log h2 {
+  padding: 11px 18px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  color: #b5b7bc;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.wb-page .demo-log h2 {
+  color: #ededee;
+}
+
+.demo-frame {
+  display: block;
+  width: 100%;
+  height: 26rem;
+  border: 0;
+  background: #1b1c1e;
+  /* An empty frame is then transparent, not white. The demo sets its own dark colours. */
+  color-scheme: light;
+}
+
+.demo-log {
+  display: flex;
+  flex-direction: column;
+  max-height: 22rem;
+}
+
+.wb-page .demo-log-note {
+  padding: 12px 18px;
+  color: #a9acb1;
+  font-size: 14px;
+}
+
+.wb-page .demo-log-list {
+  flex: 1;
+  padding: 0 18px 12px;
+  overflow-y: auto;
+}
+
+.demo-log-list:empty {
+  display: none;
+}
+
+.demo-log-entry {
+  padding: 10px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 13.5px;
+}
+
+.demo-log-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.demo-log-ends,
+.demo-log-ms,
+.wb-page .demo-log-label {
+  color: #a9acb1;
+}
+
+.demo-log-request-line {
+  overflow-wrap: anywhere;
+}
+
+.demo-log-status {
+  color: #7bcf9d;
+  font:
+    500 13px 'Geist Mono',
+    ui-monospace,
+    monospace;
+}
+
+.demo-log-status[data-ok='false'] {
+  color: #f49a8b;
+}
+
+.demo-log-ms {
+  margin-left: auto;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+}
+
+.demo-log details {
+  margin-top: 6px;
+}
+
+.demo-log summary {
+  cursor: pointer;
+}
+
+.wb-page .demo-log-label {
+  padding: 8px 0 4px;
+}
+
+.demo-log pre {
+  max-height: 14rem;
+  padding: 10px 12px !important;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: #1b1c1e;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.demo-explain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+/* `display: grid` would show a panel that has the hidden attribute. */
+.demo-explain[hidden] {
+  display: none;
+}
+
+.wb-page .demo-explain h2 {
+  padding-top: 12px;
+  font-size: 24px;
+}
+
+.wb-page .demo-explain p:not(.code-variant-note),
+.wb-page .demo-source {
+  color: #b5b7bc;
+}
+
+.wb-page .demo-source {
+  padding-top: 40px;
+}
+
+/* The host tabs of the server functions demo: one tab for each host. */
+.demo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.demo-tabs [role='tab'] {
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: #232427;
+  color: #c9cbcf;
+  font:
+    500 14px/1.4 'Mona Sans',
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.demo-tabs [role='tab']:hover {
+  color: #fff;
+}
+
+.demo-tabs [role='tab'][aria-selected='true'] {
+  background: #ededee;
+  color: #1b1c1e;
+}
+
+.wb-page .demo-tab-file {
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+/* The list of the demos. */
+.wb-page .demo-list {
+  padding-top: 40px;
+}
+
+.wb-page .demo-list li {
+  padding: 22px 0;
+}
+
+.wb-page .demo-list h2 {
+  font-size: 20px;
+  letter-spacing: -0.012em;
+}
+
+.wb-page .demo-list p {
+  max-width: 46em;
+  padding-top: 6px;
+}
+
+@container (max-width: 1100px) {
+  .wb-page .feats > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-page .st5 {
+    row-gap: 24px;
+  }
+}
+
+@container (max-width: 860px) {
+  .demo-grid,
+  .wb-page .pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-page .demo {
+    padding-top: 36px;
+  }
 }

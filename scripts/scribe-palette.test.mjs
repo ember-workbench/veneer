@@ -19,11 +19,12 @@ test('the index has the hand-written pages, not the knowledge base copy', () => 
   assert.ok(!urls.some(url => /^(docs|vendor)\/|^social-card/.test(url)))
 })
 
-test('each page loads the palette and has one target in its header', () => {
+test('each page loads the palette and has one target for it', () => {
   for (const file of ['palette.js', 'palette.css'])
     assert.ok(existsSync(join(SITE, 'vendor/scribe-palette', file)), `no vendor/${file}`)
   for (const { url, html } of pagesOf()) {
     assert.equal(html.match(/data-scribe-palette\b/g)?.length, 1, url)
+    assert.match(html, /<script src="(\.\.\/)*site\.js" defer><\/script>/, url)
     assert.match(html, /data-label="Search the guide"/, url)
     assert.match(html, /href="(\.\.\/)*vendor\/scribe-palette\/palette\.css"/, url)
     assert.match(

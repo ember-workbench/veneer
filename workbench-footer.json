@@ -1,8 +1,10 @@
 {
-  "name": "Veneer",
+  "slug": "veneer",
   "logo": "logo.svg",
   "indexFile": "index.html",
+  "header": true,
   "links": [
+    ["Guide", "guide/server-functions/"],
     ["Demo", "demos/"],
     ["GitHub", "https://github.com/ember-workbench/veneer"],
     ["Plan", "docs/"]
@@ -11,13 +13,17 @@
     {
       "type": "html",
       "root": "docs/site",
+      "guide": true,
       "pages": [
         "index.html",
         "demos/index.html",
         "demos/ssr-islands/index.html",
         "demos/template-syntax/index.html",
         "demos/typed-routing/index.html",
-        "demos/args-context/index.html"
+        "demos/args-context/index.html",
+        "demos/server-functions/index.html",
+        "guide/server-functions/index.html",
+        "guide/copy/index.html"
       ]
     }
   ]

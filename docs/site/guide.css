@@ -1,0 +1,202 @@
+/*
+ * The base of the guide pages: the layout, the text and the tables. workbench-guide.css loads after
+ * this file. It has the colours and the sizes of the Workbench guides. site.css has the code blocks.
+ */
+:root {
+  /* The light red of the Veneer gem. */
+  --wb-tool: #e6938e;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.65 var(--g-font);
+}
+
+.guide-prose a {
+  color: #fff;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 3px;
+}
+
+.guide-prose a:hover {
+  text-decoration-color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.guide-layout {
+  display: grid;
+  margin: 0 auto;
+}
+
+.guide-main {
+  min-width: 0;
+}
+
+/* The text has a readable width. The code and the tables take the whole column. */
+.guide-main.guide-prose {
+  max-width: none;
+}
+
+.guide-prose :is(p, ul, ol) {
+  max-width: 720px;
+}
+
+.guide-prose :is(p, li) {
+  color: #c9cbcf;
+}
+
+.guide-sidebar {
+  position: sticky;
+  align-self: start;
+  overflow-y: auto;
+  margin-left: -12px;
+}
+
+.guide-sidebar nav {
+  padding-left: 12px;
+}
+
+.guide-sidebar summary {
+  display: none;
+}
+
+.guide-sidebar ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-sidebar a {
+  display: block;
+  margin-right: 4px;
+  border-radius: 8px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.guide-prose :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.08);
+  font: 0.88em var(--g-mono);
+  overflow-wrap: anywhere;
+}
+
+.guide-prose h4 {
+  margin: 24px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.guide-prose .code-variants {
+  margin: 20px 0;
+}
+
+.guide-prose .guide-host {
+  margin-top: 48px;
+}
+
+.guide-hosts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-hosts a {
+  display: block;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: #2b2c30;
+  font-size: 14.5px;
+  text-decoration: none;
+}
+
+.guide-hosts a:hover {
+  background: #36383d;
+}
+
+.guide-prose .guide-demo {
+  max-width: none;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-demo > li + li {
+  margin-top: 24px;
+}
+
+.guide-prose :is(.patch-note, .compare-sources) {
+  color: var(--g-muted);
+  font-size: 14.5px;
+}
+
+/* A wide table scrolls inside its box, so the page does not scroll sideways on a phone. */
+.table-wrap {
+  max-width: 100%;
+  margin: 20px 0;
+  overflow-x: auto;
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.table-wrap :is(th, td) {
+  padding: 11px 20px 11px 0;
+  border-bottom: 1px solid var(--g-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-prose tbody th {
+  color: var(--g-fg);
+  font-size: 15px;
+}
+
+/* A name or a command in the first column stays in one piece. */
+.guide-prose td:first-child code {
+  white-space: nowrap;
+}
+
+.table-wrap td {
+  color: #c9cbcf;
+}
+
+@media (max-width: 860px) {
+  .guide-sidebar {
+    position: static;
+    margin-left: 0;
+  }
+
+  .guide-sidebar summary {
+    display: block;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #2b2c30;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .guide-sidebar nav {
+    padding-top: 20px;
+  }
+
+  .table-wrap table {
+    min-width: 560px;
+  }
+}
