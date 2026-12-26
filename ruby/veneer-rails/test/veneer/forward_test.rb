@@ -22,6 +22,7 @@ class ForwardTest < Minitest::Test
   }.freeze
 
   def setup
+    clear_log # a test of a different file can leave lines in it
     @forgery = ActionController::Base.allow_forgery_protection
     @dir = Dir.mktmpdir
     @sidecar = FakeSidecar.new
@@ -38,9 +39,13 @@ class ForwardTest < Minitest::Test
     @sidecar.stop
     FileUtils.remove_entry(@dir)
     ActionController::Base.allow_forgery_protection = @forgery
+    clear_log
+    super
+  end
+
+  def clear_log
     VeneerTestApp::LOG.truncate(0)
     VeneerTestApp::LOG.rewind
-    super
   end
 
   # The session cookie and the CSRF token of the state script of a page.
