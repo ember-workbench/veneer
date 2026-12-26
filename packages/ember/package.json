@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/ember",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Veneer service, <Head>, islands and rehydration for an Ember app: the props of the host, on the server and in the browser.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

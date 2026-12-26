@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/query-params",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Typed query params for Ember: codecs, defaults and helpers on the router service.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

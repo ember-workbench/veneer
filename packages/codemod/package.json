@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/codemod",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Moves an Ember app to Veneer and back, and writes a test for each file that it changes.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
