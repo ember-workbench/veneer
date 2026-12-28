@@ -135,6 +135,10 @@ template syntax yet. Each one fails, or gives a wrong result. For example, stock
 - The one-pager: [docs/one-pagers/2026-12-05-veneer/index.html](docs/one-pagers/2026-12-05-veneer/index.html)
 - The knowledge base: [docs/index.html](docs/index.html)
 
+## Contribute
+
+Follow the [Skillsaw setup](CONTRIBUTING.md#skillsaw-setup) in a fresh checkout.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
