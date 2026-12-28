@@ -14,6 +14,10 @@ playwright-report/
 # Copied into each package by its prepack (scripts/legal-files.mjs).
 packages/*/LICENSE
 
+# Local Skillsaw skills, rules, and procedures.
+/.agents/
+/.claude/
+
 # skillsaw: the publish copies, and the portable copy of a page (build --inline)
 .skillsaw/publish/
 docs/**/index.inline.html

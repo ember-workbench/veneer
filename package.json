@@ -44,7 +44,7 @@
     "@changesets/cli": "^3.0.3",
     "@eslint/js": "^10.0.1",
     "@glimmer/component": "2.2.1",
-    "@skillsaw/cli": "0.6.0",
+    "@skillsaw/cli": "0.27.0",
     "@types/node": "^26.6.3",
     "bun": "1.4.4",
     "deno": "2.9.6",

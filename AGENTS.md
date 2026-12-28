@@ -11,6 +11,24 @@ the change in the one-pager (see "Plans and decisions").
 ## Skillsaw
 
 When working in this repository, use the Skillsaw skills that apply to your task.
+Follow the [Skillsaw setup](CONTRIBUTING.md#skillsaw-setup) in a fresh checkout.
+
+<!-- prettier-ignore-start -->
+
+<!-- skillsaw:start -->
+## skillsaw skills
+
+This repo uses the skillsaw skills. Each skill is a folder with a `SKILL.md` file.
+
+- Skills: `.agents/skills/<name>/SKILL.md`. Read the file of a skill before you do its task.
+- Rules: `.agents/rules/*.md`. Obey each rule in all work.
+- Procedures: `.agents/procedures/*.md`. Read one only when a skill names it.
+- Each skill starts with an interview. Ask only the questions that the repo does not answer.
+- After an install, do the `.agents/skills/configure/SKILL.md` skill one time: it sets the
+  livery, the folders and the issue tracker of the repo.
+<!-- skillsaw:end -->
+
+<!-- prettier-ignore-end -->
 
 ## The gate
 
@@ -136,8 +154,8 @@ file. Add each new page to its `pages`. The kit also writes `workbench-footer.cs
 The one-pager is a skillsaw page: one HTML file, and the HTML is the source. `docs/index.html` is
 the knowledge base. Do not write a new plan in Markdown.
 
-- After you edit a page: `npx @skillsaw/cli one-pager build <file>`, then
-  `npx @skillsaw/cli tree build`. Do not edit `docs/one-pagers/index.html` or `docs/index.html`:
+- After you edit a page: `pnpm exec skillsaw one-pager build <file>`, then
+  `pnpm exec skillsaw tree build`. Do not edit `docs/one-pagers/index.html` or `docs/index.html`:
   the CLI writes them.
 - `docs/tree.json` places the pages in the knowledge base. Its `up` link goes to the Ember
   Workbench knowledge base.
