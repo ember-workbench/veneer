@@ -15,6 +15,14 @@ test('Go health has an effective minimum of 95', () => {
   )
 })
 
+test('missing Go threshold inputs fail closed', () => {
+  assert.throws(() => requireGoHealth({ packages: [go(94)] }), /margin/)
+  assert.throws(
+    () => requireGoHealth({ margin, packages: [{ path: 'go', health: 94 }] }),
+    /minimum/,
+  )
+})
+
 test('missing Go health fails', () => {
   for (const packages of [[], [go(null)]]) {
     assert.throws(() => requireGoHealth({ margin, packages }), /missing/)
