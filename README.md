@@ -41,6 +41,7 @@ Each package is built and tested. None is released yet.
 | `@veneer-ts/query-params`  | `packages/query-params` | Typed query params: codecs, defaults that stay out of the URL, a first list of Ember quirks.                           |
 | `@veneer-ts/router`        | `packages/router`       | The typed router: route types from `Router.map` (`veneer-routes`), and `typedRouter`.                                  |
 | `@veneer-ts/shims`         | `packages/shims`        | Shims on private Ember APIs, pinned to Ember versions: `withArgs` (an object as named args).                           |
+| `@veneer-ts/engines`       | `packages/engines`      | Lazy v2 Ember engines in one host app: `Engine`, `<LinkToExternal>`, a router service and test helpers.                |
 | `@veneer-ts/codemod`       | `packages/codemod`      | `veneer adopt` and `veneer eject` move an app to Veneer and back. `veneer add` copies the source of an item into it.   |
 | `@veneer-ts/ember-source`  | `ember-source`          | `ember-source` with `createContext()` (RFC 1200, ember.js #21450), and its build bot.                                  |
 | `@veneer-ts/test-support`  | `packages/test-support` | Request builders, and `renderToString` for fast component tests in Node.                                               |

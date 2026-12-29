@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guide: lazy engines · Veneer</title>
+    <meta
+      name="description"
+      content="The Veneer guide to @veneer-ts/engines: load each tool of a host app as a lazy v2 Ember engine, with links and services from the host."
+    />
+    <link rel="canonical" href="https://ember-workbench.dev/veneer/guide/engines/" />
+    <meta name="theme-color" content="#1b1c1e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
+    />
+    <link rel="stylesheet" href="../../site.css" />
+    <link rel="stylesheet" href="../../guide.css" />
+    <link rel="stylesheet" href="../../workbench-guide.css" />
+    <script src="../../site.js" defer></script>
+    <script src="../../code-variants.js"></script>
+    <link rel="stylesheet" href="../../workbench-footer.css" />
+    <link rel="stylesheet" href="../../vendor/scribe-palette/palette.css" />
+    <script type="module" src="../../vendor/scribe-palette/palette.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <!-- workbench-header: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <header class="wb-header">
+<div class="wb-bar">
+<a class="wb-home" href="https://ember-workbench.dev/" aria-label="Ember Workbench"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="26" height="26"><span>Ember Workbench</span></a>
+<a class="wb-tool" href="../../index.html"><img src="../../logo.svg" alt="" width="26" height="26">Veneer</a>
+<nav class="wb-nav" aria-label="Site">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+<a class="wb-search" data-workbench-search="header" href="https://ember-workbench.dev/?q=" aria-label="Search this site and the Workbench"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+<details class="wb-menu">
+<summary>Menu</summary>
+<nav aria-label="Site menu">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+</ul>
+</nav>
+</details>
+</div>
+</header>
+    <!-- /workbench-header -->
+
+    <!-- The Scribe palette of this site. On ember-workbench.dev the palette of the Workbench takes its place. -->
+    <div
+      data-scribe-palette
+      data-index="../../search-index.json"
+      data-label="Search the guide"
+      hidden
+    ></div>
+
+    <main id="main" class="guide-layout">
+      <details class="guide-sidebar" open>
+        <summary>Contents</summary>
+        <nav aria-label="Guide contents">
+          <ul>
+            <li>
+              Guide
+              <ul>
+                <li><a href="../server-functions/index.html">Server functions</a></li>
+                <li><a href="../copy/index.html">Copy the source</a></li>
+                <li><a href="index.html" class="active" aria-current="page">Lazy engines</a></li>
+              </ul>
+            </li>
+            <li>
+              On this page
+              <ul>
+                <li><a href="#engine">Make an engine</a></li>
+                <li><a href="#mount">Mount it in the host</a></li>
+                <li><a href="#links">Go to the host</a></li>
+                <li><a href="#test">Test an engine</a></li>
+                <li><a href="#limits">What it does not do</a></li>
+              </ul>
+            </li>
+          </ul>
+        </nav>
+      </details>
+      <div class="guide-main guide-prose">
+        <h1>Lazy engines</h1>
+        <p class="lead">
+          One host app can have many tools. Make each tool an Ember engine with
+          <code>@veneer-ts/engines</code>, and the host loads its code only when a person opens it.
+          The tool uses the services of the host, and links to its routes.
+        </p>
+        <p class="patch-note">
+          <strong>Status:</strong> built and tested, on ember-source 7.4.2 with Vite. No package is
+          released yet, so you cannot install it.
+        </p>
+        <section id="engine" aria-labelledby="engine-title">
+          <h2 id="engine-title">Make an engine</h2>
+          <p>
+            An engine is a v2 addon. Its <code>package.json</code> tells Embroider that it is a lazy
+            engine, and gives its routes to the host:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="json"
+              ><code><span class="line"><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#F49A8B">  "name"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"my-blog"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">  "keywords"</span><span style="color:#EDEDEE">: [</span><span style="color:#7BCF9D">"ember-addon"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"ember-engine"</span><span style="color:#EDEDEE">],</span></span>
+<span class="line"><span style="color:#F49A8B">  "exports"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "./engine"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/engine.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./engine.js"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/engine.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./routes"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/routes.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./routes.js"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/routes.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./addon-main.cjs"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./addon-main.cjs"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./package.json"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./package.json"</span></span>
+<span class="line"><span style="color:#EDEDEE">  },</span></span>
+<span class="line"><span style="color:#F49A8B">  "ember-addon"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "version"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">2</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"addon"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "main"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"addon-main.cjs"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "lazy-engine"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">true</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "implicit-modules"</span><span style="color:#EDEDEE">: [</span><span style="color:#7BCF9D">"./routes.js"</span><span style="color:#EDEDEE">]</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="json"
+              ><code><span class="line"><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#F49A8B">  "name"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"my-blog"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">  "keywords"</span><span style="color:#EDEDEE">: [</span><span style="color:#7BCF9D">"ember-addon"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"ember-engine"</span><span style="color:#EDEDEE">],</span></span>
+<span class="line"><span style="color:#F49A8B">  "exports"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "./engine"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/engine.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./engine.js"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/engine.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./routes"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/routes.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./routes.js"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./src/routes.js"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./addon-main.cjs"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./addon-main.cjs"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "./package.json"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"./package.json"</span></span>
+<span class="line"><span style="color:#EDEDEE">  },</span></span>
+<span class="line"><span style="color:#F49A8B">  "ember-addon"</span><span style="color:#EDEDEE">: {</span></span>
+<span class="line"><span style="color:#F49A8B">    "version"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">2</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"addon"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "main"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"addon-main.cjs"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "lazy-engine"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">true</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#F49A8B">    "implicit-modules"</span><span style="color:#EDEDEE">: [</span><span style="color:#7BCF9D">"./routes.js"</span><span style="color:#EDEDEE">]</span></span>
+<span class="line"><span style="color:#EDEDEE">  }</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            The class of the engine is in <code>src/engine.js</code>. It names the services and the
+            routes that the engine needs from its host:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { Engine } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> BlogEngine </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Engine</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  engineName </span><span style="color:#CF9BEE">=</span><span style="color:#7BCF9D"> 'blog'</span></span>
+<span class="line"><span style="color:#E6B962">  modules </span><span style="color:#CF9BEE">=</span><span style="color:#CF9BEE"> import</span><span style="color:#E6B962">.</span><span style="color:#E6B962">meta</span><span style="color:#E6B962">.</span><span style="color:#8FB7F0">glob</span><span style="color:#E6B962">(</span><span style="color:#7BCF9D">'./{controllers,routes,templates}/**/*.{js,gjs}'</span><span style="color:#E6B962">, { </span><span style="color:#EDEDEE">eager: </span><span style="color:#E6B962">true</span><span style="color:#E6B962"> })</span></span>
+<span class="line"><span style="color:#E6B962">  dependencies </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> { </span><span style="color:#EDEDEE">services: [</span><span style="color:#7BCF9D">'session'</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">, </span><span style="color:#EDEDEE">externalRoutes: [</span><span style="color:#7BCF9D">'home'</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">'item'</span><span style="color:#EDEDEE">] </span><span style="color:#E6B962">}</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { Engine } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> BlogEngine </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Engine</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  engineName </span><span style="color:#CF9BEE">=</span><span style="color:#7BCF9D"> 'blog'</span></span>
+<span class="line"><span style="color:#E6B962">  modules </span><span style="color:#CF9BEE">=</span><span style="color:#CF9BEE"> import</span><span style="color:#E6B962">.</span><span style="color:#E6B962">meta</span><span style="color:#E6B962">.</span><span style="color:#8FB7F0">glob</span><span style="color:#E6B962">(</span><span style="color:#7BCF9D">'./{controllers,routes,templates}/**/*.{js,gjs}'</span><span style="color:#E6B962">, { </span><span style="color:#EDEDEE">eager: </span><span style="color:#E6B962">true</span><span style="color:#E6B962"> })</span></span>
+<span class="line"><span style="color:#E6B962">  dependencies </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> { </span><span style="color:#EDEDEE">services: [</span><span style="color:#7BCF9D">'session'</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">, </span><span style="color:#EDEDEE">externalRoutes: [</span><span style="color:#7BCF9D">'home'</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">'item'</span><span style="color:#EDEDEE">] </span><span style="color:#E6B962">}</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            The routes of the engine are in <code>src/routes.js</code>. An engine can mount an
+            engine:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> function</span><span style="color:#E6B962"> () </span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">route</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post'</span><span style="color:#EDEDEE">, { path: </span><span style="color:#7BCF9D">'/posts/:post_id'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">mount</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'my-comments'</span><span style="color:#EDEDEE">, { as: </span><span style="color:#7BCF9D">'comments'</span><span style="color:#EDEDEE">, path: </span><span style="color:#7BCF9D">'/comments'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> function</span><span style="color:#E6B962"> () </span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">route</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'post'</span><span style="color:#EDEDEE">, { path: </span><span style="color:#7BCF9D">'/posts/:post_id'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">mount</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'my-comments'</span><span style="color:#EDEDEE">, { as: </span><span style="color:#7BCF9D">'comments'</span><span style="color:#EDEDEE">, path: </span><span style="color:#7BCF9D">'/comments'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+        </section>
+        <section id="mount" aria-labelledby="mount-title">
+          <h2 id="mount-title">Mount it in the host</h2>
+          <p>
+            The router of the host extends the router of Embroider, which loads the code of an
+            engine. <code>this.mount</code> takes the name of the package of the engine:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> EmbroiderRouter </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@embroider/router'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> Router </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> EmbroiderRouter</span><span style="color:#E6B962"> {}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">Router.</span><span style="color:#8FB7F0">map</span><span style="color:#EDEDEE">(</span><span style="color:#CF9BEE">function</span><span style="color:#EDEDEE"> () {</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">route</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'account'</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">route</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'item'</span><span style="color:#EDEDEE">, { path: </span><span style="color:#7BCF9D">'/items/:item_id'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">mount</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'my-blog'</span><span style="color:#EDEDEE">, { as: </span><span style="color:#7BCF9D">'blog'</span><span style="color:#EDEDEE">, path: </span><span style="color:#7BCF9D">'/blog'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#EDEDEE">})</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> EmbroiderRouter </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@embroider/router'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> Router </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> EmbroiderRouter</span><span style="color:#E6B962"> {}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">Router.</span><span style="color:#8FB7F0">map</span><span style="color:#EDEDEE">(</span><span style="color:#CF9BEE">function</span><span style="color:#EDEDEE"> () {</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">route</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'account'</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">route</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'item'</span><span style="color:#EDEDEE">, { path: </span><span style="color:#7BCF9D">'/items/:item_id'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#E6B962">  this</span><span style="color:#EDEDEE">.</span><span style="color:#8FB7F0">mount</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'my-blog'</span><span style="color:#EDEDEE">, { as: </span><span style="color:#7BCF9D">'blog'</span><span style="color:#EDEDEE">, path: </span><span style="color:#7BCF9D">'/blog'</span><span style="color:#EDEDEE"> })</span></span>
+<span class="line"><span style="color:#EDEDEE">})</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            The <code>engines</code> field of the app has what the host gives to each engine, by its
+            <code>engineName</code>:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#CF9BEE"> type</span><span style="color:#EDEDEE"> { HostEngines } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> App </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Application</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  engines</span><span style="color:#CF9BEE">:</span><span style="color:#E6B962"> HostEngines </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#EDEDEE">    blog: {</span></span>
+<span class="line"><span style="color:#EDEDEE">      dependencies: {</span></span>
+<span class="line"><span style="color:#EDEDEE">        services: [</span><span style="color:#7BCF9D">'session'</span><span style="color:#EDEDEE">],</span></span>
+<span class="line"><span style="color:#EDEDEE">        externalRoutes: { home: </span><span style="color:#7BCF9D">'account'</span><span style="color:#EDEDEE">, item: </span><span style="color:#7BCF9D">'item'</span><span style="color:#EDEDEE"> },</span></span>
+<span class="line"><span style="color:#EDEDEE">      },</span></span>
+<span class="line"><span style="color:#EDEDEE">    }</span><span style="color:#E6B962">,</span></span>
+<span class="line"><span style="color:#E6B962">  }</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#CF9BEE"> type</span><span style="color:#EDEDEE"> { HostEngines } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> App </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Application</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  engines</span><span style="color:#CF9BEE">:</span><span style="color:#E6B962"> HostEngines </span><span style="color:#CF9BEE">=</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#EDEDEE">    blog: {</span></span>
+<span class="line"><span style="color:#EDEDEE">      dependencies: {</span></span>
+<span class="line"><span style="color:#EDEDEE">        services: [</span><span style="color:#7BCF9D">'session'</span><span style="color:#EDEDEE">],</span></span>
+<span class="line"><span style="color:#EDEDEE">        externalRoutes: { home: </span><span style="color:#7BCF9D">'account'</span><span style="color:#EDEDEE">, item: </span><span style="color:#7BCF9D">'item'</span><span style="color:#EDEDEE"> },</span></span>
+<span class="line"><span style="color:#EDEDEE">      },</span></span>
+<span class="line"><span style="color:#EDEDEE">    }</span><span style="color:#E6B962">,</span></span>
+<span class="line"><span style="color:#E6B962">  }</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            When the host does not give a service or a route that the engine needs, the engine does
+            not start. The error names what is missing, also in a production build.
+          </p>
+        </section>
+        <section id="links" aria-labelledby="links-title">
+          <h2 id="links-title">Go to the host</h2>
+          <p>
+            <code>&lt;LinkToExternal&gt;</code> is a link from the engine to a route of the host.
+            The engine uses its own name for the route, and the host gives the route for that name:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { LinkToExternal } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span><span style="color:#EDEDEE">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">route</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"home"</span><span style="color:#EDEDEE">>Your account&#x3C;/</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">route</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"item"</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">model</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"42"</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">query</span><span style="color:#EDEDEE">=</span><span style="color:#CF9BEE">{{</span><span style="color:#E6B962"> { tab: </span><span style="color:#7BCF9D">"details"</span><span style="color:#E6B962"> } </span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE">>Item 42&#x3C;/</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { hash } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/helper'</span><span style="color:#EDEDEE">;</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { LinkToExternal } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span><span style="color:#EDEDEE">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">route</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"home"</span><span style="color:#EDEDEE">>Your account&#x3C;/</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">  &#x3C;</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">route</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"item"</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">model</span><span style="color:#EDEDEE">=</span><span style="color:#7BCF9D">"42"</span><span style="color:#EDEDEE;font-style:italic"> @</span><span style="color:#E6B962">query</span><span style="color:#EDEDEE">=</span><span style="color:#CF9BEE">{{hash </span><span style="color:#E6B962">tab</span><span style="color:#E6B962">=</span><span style="color:#7BCF9D">"details"</span><span style="color:#CF9BEE">}}</span><span style="color:#EDEDEE">>Item 42&#x3C;/</span><span style="color:#E6B962">LinkToExternal</span><span style="color:#EDEDEE">></span></span>
+<span class="line"><span style="color:#EDEDEE">&#x3C;/</span><span style="color:#F49A8B">template</span><span style="color:#EDEDEE">></span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+          <p>
+            In code, use the <code>router</code> service of the engine.
+            <code>transitionTo</code> goes to a route of the engine, and
+            <code>transitionToExternal</code> goes to a route of the host:
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { service } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/service'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#CF9BEE"> type</span><span style="color:#EDEDEE"> { EngineRouterService } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> Leave </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Component</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  @</span><span style="color:#EDEDEE">service</span><span style="color:#CF9BEE"> declare</span><span style="color:#E6B962"> router</span><span style="color:#CF9BEE">:</span><span style="color:#E6B962"> EngineRouterService</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#8FB7F0">  openPost</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> () </span><span style="color:#CF9BEE">=></span><span style="color:#E6B962"> this</span><span style="color:#E6B962">.</span><span style="color:#EDEDEE">router</span><span style="color:#E6B962">.</span><span style="color:#8FB7F0">transitionTo</span><span style="color:#E6B962">(</span><span style="color:#7BCF9D">'post'</span><span style="color:#E6B962">, </span><span style="color:#7BCF9D">'3'</span><span style="color:#E6B962">)</span></span>
+<span class="line"><span style="color:#8FB7F0">  leave</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> () </span><span style="color:#CF9BEE">=></span><span style="color:#E6B962"> this</span><span style="color:#E6B962">.</span><span style="color:#EDEDEE">router</span><span style="color:#E6B962">.</span><span style="color:#8FB7F0">transitionToExternal</span><span style="color:#E6B962">(</span><span style="color:#7BCF9D">'home'</span><span style="color:#E6B962">)</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { service } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@ember/service'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#CF9BEE"> type</span><span style="color:#EDEDEE"> { EngineRouterService } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">export</span><span style="color:#CF9BEE"> default</span><span style="color:#CF9BEE"> class</span><span style="color:#E6B962"> Leave </span><span style="color:#CF9BEE">extends</span><span style="color:#E6B962"> Component</span><span style="color:#E6B962"> {</span></span>
+<span class="line"><span style="color:#E6B962">  @</span><span style="color:#EDEDEE">service</span><span style="color:#CF9BEE"> declare</span><span style="color:#E6B962"> router</span><span style="color:#CF9BEE">:</span><span style="color:#E6B962"> EngineRouterService</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#8FB7F0">  openPost</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> () </span><span style="color:#CF9BEE">=></span><span style="color:#E6B962"> this</span><span style="color:#E6B962">.</span><span style="color:#EDEDEE">router</span><span style="color:#E6B962">.</span><span style="color:#8FB7F0">transitionTo</span><span style="color:#E6B962">(</span><span style="color:#7BCF9D">'post'</span><span style="color:#E6B962">, </span><span style="color:#7BCF9D">'3'</span><span style="color:#E6B962">)</span></span>
+<span class="line"><span style="color:#8FB7F0">  leave</span><span style="color:#CF9BEE"> =</span><span style="color:#E6B962"> () </span><span style="color:#CF9BEE">=></span><span style="color:#E6B962"> this</span><span style="color:#E6B962">.</span><span style="color:#EDEDEE">router</span><span style="color:#E6B962">.</span><span style="color:#8FB7F0">transitionToExternal</span><span style="color:#E6B962">(</span><span style="color:#7BCF9D">'home'</span><span style="color:#E6B962">)</span></span>
+<span class="line"><span style="color:#E6B962">}</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+        </section>
+        <section id="test" aria-labelledby="test-title">
+          <h2 id="test-title">Test an engine</h2>
+          <p>
+            <code>setupEngine</code> loads the engine before each test, and sets it as
+            <code>this.engine</code>. <code>loadEngine</code> loads one engine and gives a promise
+            of its instance.
+          </p>
+          <div class="code-variants">
+            <!-- code-variants -->
+            <div class="code-variants-toggle" role="group" aria-label="Code variant">
+              <button type="button" data-code-variant="veneer" aria-pressed="true">Veneer</button
+              ><button type="button" data-code-variant="stock" aria-pressed="false">
+                Stock Ember
+              </button>
+            </div>
+            <div class="code-variant" data-variant="veneer" data-source="codemod">
+              <p class="code-variant-note">Veneer is not released yet.</p>
+              <p class="code-variant-note">No change on Veneer.</p>
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { setupTest } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> 'ember-qunit'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { setupEngine } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines/test-support'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E6B962">module</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'Unit | blog'</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">function</span><span style="color:#EDEDEE"> (</span><span style="color:#E6B962">hooks</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#8FB7F0">  setupTest</span><span style="color:#EDEDEE">(hooks)</span></span>
+<span class="line"><span style="color:#8FB7F0">  setupEngine</span><span style="color:#EDEDEE">(hooks, </span><span style="color:#7BCF9D">'my-blog'</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#8FB7F0">  test</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'it has the session of the host'</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">function</span><span style="color:#EDEDEE"> (</span><span style="color:#E6B962">assert</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#EDEDEE">    assert.</span><span style="color:#8FB7F0">strictEqual</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.engine.</span><span style="color:#8FB7F0">lookup</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'service:session'</span><span style="color:#EDEDEE">).person, </span><span style="color:#7BCF9D">'Ada'</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#EDEDEE">  })</span></span>
+<span class="line"><span style="color:#EDEDEE">})</span></span></code></pre>
+            </div>
+            <div class="code-variant" data-variant="stock">
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { setupTest } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> 'ember-qunit'</span></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> { setupEngine } </span><span style="color:#CF9BEE">from</span><span style="color:#7BCF9D"> '@veneer-ts/engines/test-support'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E6B962">module</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'Unit | blog'</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">function</span><span style="color:#EDEDEE"> (</span><span style="color:#E6B962">hooks</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#8FB7F0">  setupTest</span><span style="color:#EDEDEE">(hooks)</span></span>
+<span class="line"><span style="color:#8FB7F0">  setupEngine</span><span style="color:#EDEDEE">(hooks, </span><span style="color:#7BCF9D">'my-blog'</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#8FB7F0">  test</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'it has the session of the host'</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">function</span><span style="color:#EDEDEE"> (</span><span style="color:#E6B962">assert</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#EDEDEE">    assert.</span><span style="color:#8FB7F0">strictEqual</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">this</span><span style="color:#EDEDEE">.engine.</span><span style="color:#8FB7F0">lookup</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">'service:session'</span><span style="color:#EDEDEE">).person, </span><span style="color:#7BCF9D">'Ada'</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#EDEDEE">  })</span></span>
+<span class="line"><span style="color:#EDEDEE">})</span></span></code></pre>
+            </div>
+            <!-- /code-variants -->
+          </div>
+        </section>
+        <section id="limits" aria-labelledby="limits-title">
+          <h2 id="limits-title">What it does not do</h2>
+          <ul>
+            <li>
+              <strong>No server rendering.</strong> The Veneer renderers do not load a lazy engine.
+            </li>
+            <li>
+              <strong>Only with <code>@embroider/compat</code> and Vite.</strong> The browser tests
+              use this build.
+            </li>
+            <li>
+              <strong>Only ember-source <code>&gt;=7.4.0 &lt;7.7.0</code>.</strong> The runtime uses
+              private APIs of Ember. On a different version, an engine stops with an error that
+              gives the range.
+            </li>
+            <li>
+              <strong>Not for ever.</strong> The runtime comes from
+              <a href="https://github.com/ember-engines/ember-engines/pull/924"
+                >ember-engines pull request 924</a
+              >. When ember-engines releases that work, change your imports to ember-engines.
+            </li>
+          </ul>
+          <p>
+            The
+            <a href="https://github.com/ember-workbench/veneer/tree/main/packages/engines"
+              >README of the package</a
+            >
+            has each argument, each method and the private APIs.
+          </p>
+        </section>
+      </div>
+    </main>
+    <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <footer class="wb-footer">
+<div class="wb-inner">
+<div class="wb-row">
+<a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="30" height="30">Veneer</a>
+<ul class="wb-links">
+<li><a href="../../index.html">Home</a></li>
+<li><a href="../../guide/server-functions/index.html">Guide</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/veneer">GitHub</a></li>
+<li><a href="../../docs/index.html">Plan</a></li>
+</ul>
+<a class="wb-search" data-workbench-search="footer" href="https://ember-workbench.dev/?q=" aria-label="Search all the tools"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+</div>
+<div class="wb-kinds">
+<div class="wb-kind"><span>Libraries</span>
+<ul class="wb-tools" data-kind="library">
+<li><a href="https://ember-workbench.dev/joinery/"><img src="https://ember-workbench.dev/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
+<li><a href="https://ember-workbench.dev/formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
+<li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
+<li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
+<li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ledger/"><img src="https://ember-workbench.dev/images/logos/ledger.svg" alt="" width="16" height="16">Ledger</a></li>
+<li><a href="https://ember-workbench.dev/inlay/"><img src="https://ember-workbench.dev/images/logos/inlay.svg" alt="" width="16" height="16">Inlay</a></li>
+<li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
+<li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
+<li><a href="https://ember-workbench.dev/veneer/" aria-current="page"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
+<li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
+<li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
+<li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
+<li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
+<li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/foreman/"><img src="https://ember-workbench.dev/images/logos/foreman.svg" alt="" width="16" height="16">Foreman</a></li>
+<li><a href="https://ember-workbench.dev/biscuit/"><img src="https://ember-workbench.dev/images/logos/biscuit.svg" alt="" width="16" height="16">Biscuit</a></li>
+</ul>
+</div>
+<div class="wb-kind"><span>Apps</span>
+<ul class="wb-tools" data-kind="app">
+<li><a href="https://ember-workbench.dev/benchdog/"><img src="https://ember-workbench.dev/images/logos/benchdog.svg" alt="" width="16" height="16">Benchdog</a></li>
+<li><a href="https://ember-workbench.dev/kiln/"><img src="https://ember-workbench.dev/images/logos/kiln.svg" alt="" width="16" height="16">Kiln</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="16" height="16">Lumberyard</a></li>
+</ul>
+</div>
+<div class="wb-kind"><span>Tooling</span>
+<ul class="wb-tools" data-kind="tooling">
+<li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/till/"><img src="https://ember-workbench.dev/images/logos/till.svg" alt="" width="16" height="16">Till</a></li>
+<li><a href="https://ember-workbench.dev/railyard/"><img src="https://ember-workbench.dev/images/logos/railyard.svg" alt="" width="16" height="16">Railyard</a></li>
+<li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
+</ul>
+</div>
+</div>
+<div class="wb-end">
+<p class="wb-brand">MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></p>
+<p class="wb-family"><a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a></p>
+<ul class="wb-links">
+<li><a href="https://ember-workbench.dev/status/">Status</a></li>
+<li><a href="https://ember-workbench.dev/knowledge-base/">Knowledge base</a></li>
+</ul>
+</div>
+</div>
+</footer>
+    <!-- /workbench-footer -->
+  </body>
+</html>

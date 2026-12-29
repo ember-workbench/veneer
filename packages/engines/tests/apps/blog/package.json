@@ -1,0 +1,36 @@
+{
+  "name": "fixture-blog",
+  "private": true,
+  "type": "module",
+  "keywords": [
+    "ember-addon",
+    "ember-engine"
+  ],
+  "exports": {
+    "./engine": "./src/engine.js",
+    "./engine.js": "./src/engine.js",
+    "./routes": "./src/routes.js",
+    "./routes.js": "./src/routes.js",
+    "./addon-main.cjs": "./addon-main.cjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@embroider/addon-shim": "^1.11.0",
+    "@veneer-ts/engines": "workspace:*",
+    "decorator-transforms": "^2.4.0",
+    "fixture-comments": "workspace:*"
+  },
+  "peerDependencies": {
+    "@glimmer/component": "2.2.1",
+    "ember-source": "7.4.2"
+  },
+  "ember-addon": {
+    "version": 2,
+    "type": "addon",
+    "main": "addon-main.cjs",
+    "lazy-engine": true,
+    "implicit-modules": [
+      "./routes.js"
+    ]
+  }
+}

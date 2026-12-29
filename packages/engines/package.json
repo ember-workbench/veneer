@@ -1,0 +1,86 @@
+{
+  "name": "@veneer-ts/engines",
+  "version": "0.0.0",
+  "description": "Lazy v2 Ember engines in one host app: the Engine base class, LinkToExternal, the router service of an engine, and test helpers.",
+  "license": "MIT",
+  "author": "Joe Gaudet <joe@joegaudet.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ember-workbench/veneer.git",
+    "directory": "packages/engines"
+  },
+  "homepage": "https://ember-workbench.dev/veneer/",
+  "bugs": "https://github.com/ember-workbench/veneer/issues",
+  "keywords": [
+    "ember-addon",
+    "ember",
+    "ember-engines",
+    "engines",
+    "lazy-loading"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test-support": {
+      "types": "./dist/test-support.d.ts",
+      "default": "./dist/test-support.js"
+    },
+    "./addon-main.cjs": "./addon-main.cjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "addon-main.cjs",
+    "dist",
+    "README.md",
+    "LICENSE",
+    "LICENSE-ember-engines"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc --build --force && tsup",
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+  },
+  "dependencies": {
+    "@embroider/addon-shim": "^1.11.0"
+  },
+  "peerDependencies": {
+    "@ember/test-helpers": ">=5.5.1",
+    "@glimmer/component": ">=2.0.0",
+    "ember-source": ">=7.4.0 <7.7.0"
+  },
+  "peerDependenciesMeta": {
+    "@ember/test-helpers": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ember/test-helpers": "5.8.1",
+    "@glimmer/component": "2.2.1",
+    "@harnessed-ts/core": "0.11.0",
+    "@harnessed-ts/dom": "0.11.0",
+    "@harnessed-ts/playwright": "0.11.0",
+    "@harnessed-ts/should": "0.11.0",
+    "@playwright/test": "1.63.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/user-event": "^14.6.14",
+    "ember-resolver": "13.3.0",
+    "ember-source": "7.4.2",
+    "happy-dom": "^21.0.4",
+    "tsup": "^8.5.1"
+  },
+  "ember-addon": {
+    "version": 2,
+    "type": "addon",
+    "main": "addon-main.cjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

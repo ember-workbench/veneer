@@ -40,8 +40,8 @@ volta run --node 24.11.1 pnpm gate
 ```
 
 `pnpm gate` runs each check that CI runs, in the same order: format, build, lint, typecheck,
-unit tests, the browser test (rehydration in Chromium, with Playwright), the runtime tests of
-Hono and Next.js (`pnpm test:edge`: Node, Bun, Deno, workerd and the Vercel Edge VM), the tests
+unit tests, the browser tests (rehydration and lazy engines in Chromium, with Playwright), the
+runtime tests of Hono and Next.js (`pnpm test:edge`: Node, Bun, Deno, workerd and the Vercel Edge VM), the tests
 of the Ruby gems, the Python packages and the Laravel package (Ruby 3.2 or later with Bundler,
 Python 3.10 or later, and PHP 8.2 or later with Composer must be on the machine), each host
 adapter against the real render sidecar (`pnpm test:hosts:e2e`), the docs check (skillsaw) and the site
@@ -75,6 +75,10 @@ CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a late
   CLI writes the route types, and `typedRouter` checks each call against them.
 - `@veneer-ts/shims`: a v2 addon of shims on private Ember APIs, each pinned to the Ember
   versions in its peer range. `withArgs` passes an object as the named args of a component.
+- `@veneer-ts/engines`: a v2 addon, the runtime of lazy v2 engines, from ember-engines pull
+  request 924. `Engine`, `<LinkToExternal>` and `EngineRouterService`, and `setupEngine` and
+  `loadEngine` in `@veneer-ts/engines/test-support`. It uses private APIs of Ember, pinned as in
+  `@veneer-ts/shims`. `tests/apps/` has the host app (compat and Vite) of its browser test.
 - `@veneer-ts/codemod`: the `veneer` CLI. `veneer adopt` moves an app to Veneer and writes a
   test for each file that it changes. `veneer eject` moves the app back.
 - `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`, and

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>loadEngine in the build of a host app</title>
+    {{content-for "head"}} {{content-for "head-footer"}}
+  </head>
+  <body>
+    {{content-for "body"}}
+    <div id="ember-testing"></div>
+    <output></output>
+    <script src="/@embroider/virtual/vendor.js"></script>
+    <script type="module">
+      import './load-engine'
+    </script>
+    {{content-for "body-footer"}}
+  </body>
+</html>
