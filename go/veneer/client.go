@@ -137,13 +137,16 @@ func (client *Client) call(
 		return 0, nil, transportError(ctx, err)
 	}
 	defer response.Body.Close()
-	if err := ctx.Err(); err != nil {
-		return 0, nil, err
+	if err := timed.Err(); err != nil {
+		return 0, nil, transportError(ctx, err)
 	}
 	if payload == nil || response.StatusCode != http.StatusOK && path != "/function" {
 		return response.StatusCode, nil, nil
 	}
 	body, err := io.ReadAll(response.Body)
+	if contextErr := timed.Err(); contextErr != nil {
+		return 0, nil, transportError(ctx, contextErr)
+	}
 	if err != nil {
 		return 0, nil, transportError(ctx, err)
 	}

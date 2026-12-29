@@ -80,6 +80,21 @@ func TestHealthTimeoutAndRedirect(t *testing.T) {
 	}
 }
 
+func TestHealthyRejectsHeadersAfterDeadline(t *testing.T) {
+	const timeout = 20 * time.Millisecond
+	transport := transportFunc(func(request *http.Request) (*http.Response, error) {
+		<-request.Context().Done()
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})
+	client := clientFor(t, veneer.Config{
+		HTTPClient: &http.Client{Transport: transport},
+		Timeout:    timeout,
+	})
+	if client.Healthy(context.Background()) {
+		t.Fatal("health accepted headers received after the deadline")
+	}
+}
+
 func deadline(t *testing.T, ctx context.Context) time.Time {
 	t.Helper()
 	value, ok := ctx.Deadline()
