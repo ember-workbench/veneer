@@ -53,5 +53,87 @@
   "up": {
     "title": "Ember Workbench",
     "url": "https://ember-workbench.dev/knowledge-base/"
+  },
+  "artifacts": {
+    "polish/feat-go-adapter-1-contract": {
+      "title": "WI-1: Define the Go host adapter contract",
+      "branch": "feat/go-adapter-1-contract",
+      "pr": 66,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/66",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-1",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-2-client": {
+      "title": "WI-2: Connect the Go host to the render sidecar",
+      "branch": "feat/go-adapter-2-client",
+      "pr": 67,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/67",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-2",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-3-pages": {
+      "title": "WI-3: Return page HTML, local redirects, and props JSON",
+      "branch": "feat/go-adapter-3-pages",
+      "pr": 68,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/68",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-3",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-4-islands": {
+      "title": "WI-4: Return render sidecar island markup",
+      "branch": "feat/go-adapter-4-islands",
+      "pr": 69,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/69",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-4",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-5-functions": {
+      "title": "WI-5: Dispatch Go functions through a checked registry",
+      "branch": "feat/go-adapter-5-functions",
+      "pr": 70,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/70",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-5",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-6-forward": {
+      "title": "WI-6: Forward checked JavaScript function calls",
+      "branch": "feat/go-adapter-6-forward",
+      "pr": 71,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/71",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-6",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-7-integration": {
+      "title": "WI-7: Integrate, test, and document the Go host",
+      "branch": "feat/go-adapter-7-integration",
+      "pr": 72,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/72",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-7",
+      "parentFrom": "flag",
+      "rungs": []
+    },
+    "polish/feat-go-adapter-8-release": {
+      "title": "WI-8: Verify independent Go release tags",
+      "branch": "feat/go-adapter-8-release",
+      "pr": 73,
+      "prUrl": "https://github.com/ember-workbench/veneer/pull/73",
+      "state": "open",
+      "parent": "prd/2026-12-29-go-adapter#WI-8",
+      "parentFrom": "flag",
+      "rungs": []
+    }
   }
 }
