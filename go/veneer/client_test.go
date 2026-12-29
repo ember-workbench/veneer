@@ -26,10 +26,10 @@ func TestHealthy(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet || request.URL.Path != "/health" || request.Header.Get("Authorization") != "" {
 			t.Error("health sent an unexpected request")
-			writer.WriteHeader(400)
+			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		writer.WriteHeader(200)
+		writer.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
 	client := clientFor(t, veneer.Config{SidecarURL: server.URL, Token: "test-secret"})

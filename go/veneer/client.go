@@ -172,7 +172,7 @@ func (client *Client) render(ctx context.Context, path string, payload any, repl
 		return err
 	}
 	switch {
-	case status >= 400 && status < 500:
+	case status >= http.StatusBadRequest && status < http.StatusInternalServerError:
 		return &RenderError{StatusCode: status}
 	case status != http.StatusOK || json.Unmarshal(response, reply) != nil:
 		return ErrUnavailable
