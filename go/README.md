@@ -103,4 +103,4 @@ The Go module has its own version. An npm release does not need a Go tag. A Go t
 3. If the tag does not exist, create `go/vX.Y.Z` at the selected commit and push only that tag. The `go/` prefix is required because `go.mod` is in the `go/` directory. Do not create an npm tag for this release.
 4. In a clean Go project, run `go get github.com/ember-workbench/veneer/go@vX.Y.Z`. Import `github.com/ember-workbench/veneer/go/veneer` without an alias and build a call to `veneer.NewClient`.
 
-`go test ./... -run TestIndependentGoRelease` checks this process in a local Git fixture. It does not push tags or contact a module registry.
+From the `go/` directory, run `go test ./... -run '^TestIndependentGoRelease$'` to check this process in a local Git fixture. It does not push tags or contact a module registry.

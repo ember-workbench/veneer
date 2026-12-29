@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ import "github.com/ember-workbench/veneer/go/veneer"
 func main() {
  if _, err := veneer.NewClient(veneer.Config{}); err != nil { panic(err) }
 }`)
-	runCommand(t, repo, nil, "git", "init", "--quiet")
+	runCommand(t, repo, nil, "git", "init", "--quiet", "--template=")
 	runCommand(t, repo, nil, "git", "add", "go")
 	gitCommit(t, repo, "Go adapter")
 	commit := runCommand(t, repo, nil, "git", "rev-parse", "HEAD")
@@ -39,7 +40,8 @@ func main() {
 		t.Fatalf("Go tag matched npm filter: %s", tags)
 	}
 	env := []string{
-		"GOPATH=" + filepath.Join(root, "gopath"), "GOPROXY=direct", "GOSUMDB=off", "GOWORK=off", "GOFLAGS=-modcacherw", "GOTOOLCHAIN=local",
+		"GOPATH=" + filepath.Join(root, "gopath"), "GOMODCACHE=" + filepath.Join(root, "modcache"),
+		"GOENV=off", "GOPROXY=direct", "GOSUMDB=off", "GOWORK=off", "GOFLAGS=-modcacherw", "GOTOOLCHAIN=local",
 		"GIT_ALLOW_PROTOCOL=file", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url.file://" + repo + ".insteadOf", "GIT_CONFIG_VALUE_0=https://github.com/ember-workbench/veneer",
 	}
 	runCommand(t, consumer, env, "go", "mod", "init", "example.com/consumer")
@@ -57,8 +59,16 @@ func main() {
 		t.Fatalf("unexpected Go tags: %s", got)
 	}
 	workflow, err := os.ReadFile("../../.github/workflows/release.yml")
-	if err != nil || !strings.Contains(string(workflow), "tags: ['v*']") {
-		t.Fatal("npm workflow does not use the v* tag filter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	filter := regexp.MustCompile(`(?m)^on:\r?\n  push:\r?\n    branches: \[main\]\r?\n    tags: \['(v\*)'\][ \t\r]*$`)
+	match := filter.FindStringSubmatch(string(workflow))
+	if match == nil {
+		t.Fatal("generated npm workflow does not use the v* filter on push")
+	}
+	if got := runCommand(t, repo, nil, "git", "tag", "--list", match[1]); got != "v99.0.0" {
+		t.Fatalf("unexpected tags for npm workflow: %s", got)
 	}
 }
 
@@ -80,7 +90,13 @@ func runCommand(t *testing.T, dir string, env []string, name string, args ...str
 	defer cancel()
 	command := exec.CommandContext(ctx, name, args...)
 	command.Dir = dir
-	command.Env = append(os.Environ(), env...)
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, "GIT_") {
+			command.Env = append(command.Env, entry)
+		}
+	}
+	command.Env = append(command.Env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
+	command.Env = append(command.Env, env...)
 	out, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s %v: %v\n%s", name, args, err, out)
