@@ -24,7 +24,7 @@
     "test:demos": "pnpm --filter veneer-demos build && node --test demos/tests/*.e2e.mjs",
     "test:edge": "node --test --test-reporter=spec packages/hono/tests/runtimes/*.test.mjs packages/next/tests/runtimes/*.test.mjs",
     "docs:check": "skillsaw one-pager check docs/one-pagers/*/index.html && skillsaw tree check --strict",
-    "site:build": "rm -rf docs/site/docs && mkdir -p docs/site/docs && cp docs/index.html docs/site/docs/ && cp -R docs/one-pagers docs/site/docs/",
+    "site:build": "rm -rf docs/site/docs && mkdir -p docs/site/docs && cp docs/index.html docs/site/docs/ && cp -R docs/one-pagers docs/ideas docs/prd docs/site/docs/",
     "site:highlight": "node scripts/site-highlight.mjs && prettier --write docs/site/index.html 'docs/site/demos/**/*.html' 'docs/site/guide/**/*.html'",
     "site:check": "node scripts/site-links.mjs",
     "site:gate": "pnpm site:build && pnpm site:check",

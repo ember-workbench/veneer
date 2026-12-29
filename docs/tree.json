@@ -9,6 +9,12 @@
     }
   ],
   "place": {
+    "prd/2026-12-29-go-adapter": {
+      "group": "plan"
+    },
+    "idea/2026-12-29-go-adapter": {
+      "group": "plan"
+    },
     "one-pager/2026-12-05-veneer": {
       "group": "plan"
     },

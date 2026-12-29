@@ -1,6 +1,166 @@
 {
   "issues": {},
-  "items": {},
+  "items": {
+    "prd/2026-12-29-go-adapter#WI-1": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-1",
+        "FR-2",
+        "FR-4",
+        "NFR-4"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Define the Go host contract"
+    },
+    "prd/2026-12-29-go-adapter#WI-2": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-3",
+        "FR-7",
+        "NFR-1",
+        "NFR-2"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Implement the sidecar client"
+    },
+    "prd/2026-12-29-go-adapter#WI-3": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-1",
+        "FR-3",
+        "FR-6"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Build page and props results"
+    },
+    "prd/2026-12-29-go-adapter#WI-4": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-2",
+        "FR-3"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Return island markup"
+    },
+    "prd/2026-12-29-go-adapter#WI-5": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-4",
+        "NFR-3"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Dispatch Go functions"
+    },
+    "prd/2026-12-29-go-adapter#WI-6": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-2",
+        "WI-5"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-5",
+        "NFR-1",
+        "NFR-2"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Forward calls to JavaScript"
+    },
+    "prd/2026-12-29-go-adapter#WI-7": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-3",
+        "WI-4",
+        "WI-6"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-1",
+        "FR-2",
+        "FR-3",
+        "FR-4",
+        "FR-5",
+        "FR-6",
+        "FR-9",
+        "NFR-1",
+        "NFR-2",
+        "NFR-3",
+        "NFR-4"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Integrate, test and document the Go host"
+    },
+    "prd/2026-12-29-go-adapter#WI-8": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-7"
+      ],
+      "issue": null,
+      "max": null,
+      "median": 0,
+      "min": null,
+      "reqs": [
+        "FR-8"
+      ],
+      "state": null,
+      "team": "Veneer",
+      "title": "Document and verify the Go release tags"
+    }
+  },
   "pages": {
     "one-pager/2026-12-05-veneer": {
       "kind": "one-pager",
@@ -28,6 +188,13 @@
       "onePager": null,
       "path": "docs/one-pagers/2026-12-29-engines-runtime/index.html",
       "title": "🧩 engines: lazy engines in one shell app",
+      "tracker": null
+    },
+    "prd/2026-12-29-go-adapter": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-29-go-adapter/index.html",
+      "title": "Go host adapter",
       "tracker": null
     }
   },

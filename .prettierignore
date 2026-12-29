@@ -6,7 +6,10 @@ coverage/
 tmp/
 # The skillsaw CLI writes these pages and their assets. The HTML is the source of each page.
 docs/index.html
+docs/links.json
 docs/one-pagers/
+docs/ideas/
+docs/prd/
 .skillsaw/
 # The kits are copies. A formatter that changes a copy makes its check fail.
 scripts/release-kit/
