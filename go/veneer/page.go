@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"golang.org/x/net/http/httpguts"
 )
 
 const (
@@ -66,7 +69,7 @@ func (client *Client) Page(request *http.Request, props Props) (*Result, error) 
 		return nil, err
 	}
 	if err != nil {
-		return client.pageResult(http.StatusOK, make(http.Header), "", "", encoded), nil
+		return client.pageResult(http.StatusOK, make(http.Header), "", "", encoded)
 	}
 	return client.renderedPage(reply)
 }
@@ -106,25 +109,21 @@ func (client *Client) renderedPage(reply pageReply) (*Result, error) {
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	return client.pageResult(reply.Status, headers, *reply.Head, *reply.Body, state), nil
+	return client.pageResult(reply.Status, headers, *reply.Head, *reply.Body, state)
 }
 
-func (client *Client) pageResult(status int, headers http.Header, head, body string, state []byte) *Result {
+func (client *Client) pageResult(status int, headers http.Header, head, body string, state []byte) (*Result, error) {
 	headers.Set(headerContentType, "text/html; charset=utf-8")
-	vary := strings.Join(headers.Values(headerVary), ", ")
-	if !hasToken(vary, headerAccept) && !hasToken(vary, "*") {
-		headers.Set(headerVary, strings.TrimPrefix(vary+", "+headerAccept, ", "))
+	vary := headers.Values(headerVary)
+	if !httpguts.HeaderValuesContainsToken(vary, headerAccept) &&
+		!httpguts.HeaderValuesContainsToken(vary, "*") {
+		headers.Set(headerVary, strings.TrimPrefix(strings.Join(vary, ", ")+", "+headerAccept, ", "))
 	}
-	return &Result{StatusCode: status, Header: headers, Body: []byte(client.document(head, body, string(state)))}
-}
-
-func hasToken(list, token string) bool {
-	for _, part := range strings.Split(list, ",") {
-		if strings.EqualFold(strings.TrimSpace(part), token) {
-			return true
-		}
+	document, err := client.document(head, body, state)
+	if err != nil {
+		return nil, fmt.Errorf("veneer: render page template: %w", err)
 	}
-	return false
+	return &Result{StatusCode: status, Header: headers, Body: document}, nil
 }
 
 func wantsProps(headers []string) bool {
@@ -170,24 +169,20 @@ func (client *Client) fallback(ctx context.Context, operation string, err error)
 
 func pageHeaders(values map[string]json.RawMessage) (http.Header, string) {
 	headers := make(http.Header)
-	var location, connection string
 	for name, raw := range values {
-		if strings.EqualFold(name, headerConnection) {
-			_ = json.Unmarshal(raw, &connection)
+		var value *string
+		if !httpguts.ValidHeaderFieldName(name) || json.Unmarshal(raw, &value) != nil ||
+			value == nil || !httpguts.ValidHeaderFieldValue(*value) {
+			continue
 		}
+		headers.Add(name, *value)
 	}
-	for name, raw := range values {
-		name = http.CanonicalHeaderKey(name)
-		var value string
-		if json.Unmarshal(raw, &value) != nil || !validHeader(name, value) {
-			continue
-		}
-		if name == headerLocation {
-			location = value
-			continue
-		}
-		if !hasToken(connection, name) && !ownedHeader(name) {
-			headers.Add(name, value)
+	location := headers.Get(headerLocation)
+	headers.Del(headerLocation)
+	connection := headers.Values(headerConnection)
+	for name := range headers {
+		if ownedHeader(name) || httpguts.HeaderValuesContainsToken(connection, name) {
+			headers.Del(name)
 		}
 	}
 	return headers, location
@@ -202,53 +197,4 @@ func ownedHeader(name string) bool {
 	default:
 		return false
 	}
-}
-
-func validHeader(name, value string) bool {
-	const token = "!#$%&'*+-.^_`|~"
-	if name == "" || strings.ContainsFunc(name, func(char rune) bool {
-		letter := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z'
-		digit := char >= '0' && char <= '9'
-		return !(letter || digit || strings.ContainsRune(token, char))
-	}) {
-		return false
-	}
-	return !strings.ContainsFunc(value, func(char rune) bool { return char < 32 && char != '\t' || char == 127 })
-}
-
-var attribute = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">", "&gt;")
-
-func (client *Client) document(head, body, state string) string {
-	var html strings.Builder
-	html.WriteString("<!DOCTYPE html>\n<html")
-	if client.cfg.Lang != "" {
-		html.WriteString(` lang="` + attribute.Replace(client.cfg.Lang) + `"`)
-	}
-	html.WriteString(">\n  <head>\n" +
-		"    <meta charset=\"utf-8\">\n" +
-		"    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-	writeHead := func(part string) {
-		if part != "" {
-			html.WriteString("    " + part + "\n")
-		}
-	}
-	writeHead(head)
-	for _, style := range client.cfg.Assets.Styles {
-		writeHead(`<link rel="stylesheet" href="` + attribute.Replace(style) + `">`)
-	}
-	for _, script := range client.cfg.Assets.Scripts {
-		writeHead(`<script type="module" src="` + attribute.Replace(script) + `"></script>`)
-	}
-	writeHead(client.cfg.Assets.Head)
-	if client.cfg.RootID != "" {
-		body = `<div id="` + attribute.Replace(client.cfg.RootID) + `">` + body + `</div>`
-	}
-	html.WriteString("  </head>\n  <body>")
-	html.WriteString(body)
-	html.WriteString(`<script type="application/json" id="veneer-state">`)
-	html.WriteString(state)
-	html.WriteString(`</script>`)
-	html.WriteString(client.cfg.Assets.Body)
-	html.WriteString("</body>\n</html>\n")
-	return html.String()
 }

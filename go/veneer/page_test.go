@@ -44,11 +44,19 @@ func TestPageFixtures(t *testing.T) {
 					t.Errorf("wrong render request: %v", decodeErr)
 				}
 				json.NewEncoder(writer).Encode(map[string]any{
-					"status":  http.StatusNotFound,
-					"head":    sample.Page.Head,
-					"body":    sample.Page.Body,
-					"headers": map[string]string{"content-length": "0", "Connection": "close"},
-					"state":   sample.Page.State,
+					"status": http.StatusNotFound,
+					"head":   sample.Page.Head,
+					"body":   sample.Page.Body,
+					"headers": map[string]any{
+						"content-length": "0",
+						"Connection":     "close, x-hop",
+						"X-Hop":          "internal",
+						"Bad Field":      "invalid name",
+						"X-Bad-Value":    "invalid\r\nvalue",
+						"X-Null":         nil,
+						"vary":           "Accept-Language",
+					},
+					"state": sample.Page.State,
 				})
 			}))
 			defer server.Close()
@@ -68,9 +76,13 @@ func TestPageFixtures(t *testing.T) {
 			if string(result.Body) != sample.HTML {
 				t.Fatalf("got:\n%s\nwant:\n%s", result.Body, sample.HTML)
 			}
-			if result.StatusCode != http.StatusNotFound ||
-				result.Header.Get("Content-Length") != "" || result.Header.Get("Connection") != "" {
+			if result.StatusCode != http.StatusNotFound || result.Header.Get("Vary") != "Accept-Language, Accept" {
 				t.Fatalf("wrong page response: %d %v", result.StatusCode, result.Header)
+			}
+			for _, name := range []string{"Content-Length", "Connection", "X-Hop", "Bad Field", "X-Bad-Value", "X-Null"} {
+				if len(result.Header.Values(name)) != 0 {
+					t.Errorf("unexpected %s header: %q", name, result.Header.Values(name))
+				}
 			}
 		})
 	}
