@@ -2,6 +2,7 @@ package veneer
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,12 +38,12 @@ func (client Client) Format(out fmt.State, verb rune) { fmt.Fprint(out, "veneer.
 
 // NewClient validates the configuration and applies defaults.
 func NewClient(cfg Config) (*Client, error) {
-	cfg.SidecarURL = first(cfg.SidecarURL, os.Getenv("VENEER_URL"), defaultSidecarURL)
+	cfg.SidecarURL = cmp.Or(cfg.SidecarURL, os.Getenv("VENEER_URL"), defaultSidecarURL)
 	base, err := url.Parse(cfg.SidecarURL)
 	if err != nil || !validSidecarURL(base) {
 		return nil, errors.New("veneer: invalid sidecar URL")
 	}
-	cfg.Token = first(cfg.Token, os.Getenv("VENEER_TOKEN"))
+	cfg.Token = cmp.Or(cfg.Token, os.Getenv("VENEER_TOKEN"))
 	if strings.ContainsFunc(cfg.Token, func(char rune) bool { return char < 33 || char > 126 }) {
 		return nil, errors.New("veneer: invalid sidecar token")
 	}
@@ -52,19 +53,9 @@ func NewClient(cfg Config) (*Client, error) {
 	if cfg.Timeout < 0 || cfg.FunctionTimeout < 0 {
 		return nil, errors.New("veneer: negative timeout")
 	}
-	cfg.Timeout = first(cfg.Timeout, defaultTimeout)
-	cfg.FunctionTimeout = first(cfg.FunctionTimeout, defaultFunctionTimeout)
+	cfg.Timeout = cmp.Or(cfg.Timeout, defaultTimeout)
+	cfg.FunctionTimeout = cmp.Or(cfg.FunctionTimeout, defaultFunctionTimeout)
 	return &Client{cfg: copyConfig(cfg), base: strings.TrimRight(base.String(), "/"), http: sidecarHTTPClient(cfg.HTTPClient)}, nil
-}
-
-func first[Value comparable](values ...Value) Value {
-	var zero Value
-	for _, value := range values {
-		if value != zero {
-			return value
-		}
-	}
-	return zero
 }
 
 func validSidecarURL(base *url.URL) bool {
