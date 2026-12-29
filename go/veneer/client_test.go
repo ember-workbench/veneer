@@ -24,7 +24,8 @@ func clientFor(t *testing.T, cfg veneer.Config) *veneer.Client {
 
 func TestHealthy(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodGet || request.URL.Path != "/health" || request.Header.Get("Authorization") != "" {
+		if request.Method != http.MethodGet || request.URL.Path != "/health" ||
+			request.Header.Get("Authorization") != "" {
 			t.Error("health sent an unexpected request")
 			writer.WriteHeader(http.StatusBadRequest)
 			return
@@ -90,7 +91,13 @@ func deadline(t *testing.T, ctx context.Context) time.Time {
 
 func TestInvalidClientConfig(t *testing.T) {
 	t.Setenv("VENEER_TOKEN", "")
-	for _, cfg := range []veneer.Config{{SidecarURL: "http://example.test"}, {SidecarURL: "file:///tmp"}, {Timeout: -time.Second}, {Token: "invalid\nsecret"}} {
+	configs := []veneer.Config{
+		{SidecarURL: "http://example.test"},
+		{SidecarURL: "file:///tmp"},
+		{Timeout: -time.Second},
+		{Token: "invalid\nsecret"},
+	}
+	for _, cfg := range configs {
 		if _, err := veneer.NewClient(cfg); err == nil || errors.Is(err, veneer.ErrUnavailable) {
 			t.Fatalf("want configuration error for %v, got %v", cfg, err)
 		}

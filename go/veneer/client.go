@@ -19,12 +19,23 @@ import (
 )
 
 const (
+	headerContentType = "Content-Type"
+	jsonMediaType     = "application/json"
+
 	defaultSidecarURL      = "http://127.0.0.1:4300"
 	defaultTimeout         = 2 * time.Second
 	defaultFunctionTimeout = 12 * time.Second
 )
 
-var sidecarTransport = &http.Transport{DialContext: (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext, ForceAttemptHTTP2: true, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second}
+var sidecarTransport = &http.Transport{
+	DialContext: (&net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}).DialContext,
+	ForceAttemptHTTP2:   true,
+	IdleConnTimeout:     90 * time.Second,
+	TLSHandshakeTimeout: 10 * time.Second,
+}
 
 // Client connects to a sidecar and is safe for concurrent requests.
 type Client struct {
@@ -55,11 +66,19 @@ func NewClient(cfg Config) (*Client, error) {
 	}
 	cfg.Timeout = cmp.Or(cfg.Timeout, defaultTimeout)
 	cfg.FunctionTimeout = cmp.Or(cfg.FunctionTimeout, defaultFunctionTimeout)
-	return &Client{cfg: copyConfig(cfg), base: strings.TrimRight(base.String(), "/"), http: sidecarHTTPClient(cfg.HTTPClient)}, nil
+	return &Client{
+		cfg:  copyConfig(cfg),
+		base: strings.TrimRight(base.String(), "/"),
+		http: sidecarHTTPClient(cfg.HTTPClient),
+	}, nil
 }
 
 func validSidecarURL(base *url.URL) bool {
-	return (base.Scheme == "http" || base.Scheme == "https") && base.Hostname() != "" && base.User == nil && base.RawQuery == "" && !base.ForceQuery && base.Fragment == ""
+	if base.Scheme != "http" && base.Scheme != "https" {
+		return false
+	}
+	return base.Hostname() != "" && base.User == nil &&
+		base.RawQuery == "" && !base.ForceQuery && base.Fragment == ""
 }
 
 func loopback(host string) bool {
@@ -94,7 +113,9 @@ func (client *Client) Healthy(ctx context.Context) bool {
 	return err == nil && status == http.StatusOK
 }
 
-func (client *Client) call(ctx context.Context, path string, payload []byte, limit time.Duration) (int, []byte, error) {
+func (client *Client) call(
+	ctx context.Context, path string, payload []byte, limit time.Duration,
+) (int, []byte, error) {
 	timed, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	request, err := client.sidecarRequest(timed, path, payload)
@@ -132,7 +153,7 @@ func (client *Client) sidecarRequest(ctx context.Context, path string, payload [
 		return nil, errors.New("veneer: cannot build sidecar request")
 	}
 	if payload != nil {
-		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set(headerContentType, jsonMediaType)
 		if client.cfg.Token != "" {
 			request.Header.Set("Authorization", "Bearer "+client.cfg.Token)
 		}
