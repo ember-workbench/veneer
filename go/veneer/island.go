@@ -37,5 +37,7 @@ func (client *Client) Island(request *http.Request, name string, props Props) (s
 	if !client.fallback(request.Context(), "island", err) {
 		return "", err
 	}
-	return `<div data-veneer-island="` + name + `"><script type="application/json" data-veneer-props>` + string(encoded) + `</script><div data-veneer-root></div></div>`, nil
+	return `<div data-veneer-island="` + name + `">` +
+		`<script type="application/json" data-veneer-props>` + string(encoded) + `</script>` +
+		`<div data-veneer-root></div></div>`, nil
 }
