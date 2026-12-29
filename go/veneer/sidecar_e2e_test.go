@@ -75,6 +75,9 @@ func TestRealSidecar(t *testing.T) {
 	if err != nil || page.StatusCode != http.StatusOK || !strings.Contains(string(page.Body), "<h1>From Go</h1>") {
 		t.Fatalf("post render failed: %v", err)
 	}
+	t.Run("failed form state in SSR", func(t *testing.T) {
+		assertRenderedForm(t, client, props)
+	})
 	markup, err := client.Island(request, "PostCard", props)
 	if err != nil || !strings.Contains(markup, `data-veneer-root><article class="post-card"><h2>From Go</h2>`) {
 		t.Fatalf("island render failed: %v", err)
@@ -111,4 +114,50 @@ func TestRealSidecar(t *testing.T) {
 	if writer.Code != http.StatusOK || writer.Body.String() != `{"ok":true,"value":null,"refresh":true}` {
 		t.Fatalf("wrong JS reply: %d %s", writer.Code, writer.Body.String())
 	}
+}
+
+func assertRenderedForm(t *testing.T, client *veneer.Client, props veneer.Props) {
+	t.Helper()
+	data := fixture[struct {
+		DeleteCookie string
+		PageCookie   []struct {
+			Name, Cookie string
+			Form         json.RawMessage
+		}
+	}](t, "form-calls")
+	for _, sample := range data.PageCookie {
+		if sample.Name != "the cookie of a form post that failed" {
+			continue
+		}
+		request := httptest.NewRequest(http.MethodGet, "/posts/3", nil)
+		request.Header.Set("Cookie", sample.Cookie)
+		page, err := client.Page(request, props)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writer := httptest.NewRecorder()
+		if err := page.WriteResponse(writer); err != nil {
+			t.Fatal(err)
+		}
+		body := writer.Body.String()
+		if writer.Code != http.StatusOK || !strings.Contains(body, "<h1>From Go</h1>") {
+			t.Fatalf("expected a server-rendered page, got %d %s", writer.Code, body)
+		}
+		_, script, _ := strings.Cut(body, `<script type="application/json" id="veneer-state">`)
+		state, _, _ := strings.Cut(script, "</script>")
+		var got struct{ Form json.RawMessage }
+		wantForm, err := json.Marshal(sample.Form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(state), &got); err != nil || string(got.Form) != string(wantForm) {
+			t.Fatalf("form state = %s (%v), want %s", got.Form, err, wantForm)
+		}
+		assertFormCookie(t, writer.Header().Values("Set-Cookie"), data.DeleteCookie)
+		if got := writer.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("Cache-Control = %q, want no-store", got)
+		}
+		return
+	}
+	t.Fatal("missing failed form cookie fixture")
 }

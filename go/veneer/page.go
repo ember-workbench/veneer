@@ -81,7 +81,7 @@ func (client *Client) buildPage(request *http.Request, state pageState) (*Result
 	if err != nil {
 		return client.pageResult(http.StatusOK, make(http.Header), "", "", encoded)
 	}
-	return client.renderedPage(reply)
+	return client.renderedPage(reply, state.Form)
 }
 
 func (client *Client) renderPage(request *http.Request, state pageState) (pageReply, error) {
@@ -106,7 +106,7 @@ func (reply pageReply) valid() bool {
 	return json.Unmarshal(reply.State, &state) == nil && localPath(state.URL) && state.Props != nil
 }
 
-func (client *Client) renderedPage(reply pageReply) (*Result, error) {
+func (client *Client) renderedPage(reply pageReply, form json.RawMessage) (*Result, error) {
 	headers, location := pageHeaders(reply.Headers)
 	if location != "" && reply.Status >= http.StatusMultipleChoices && reply.Status < http.StatusBadRequest {
 		if !localPath(location) {
@@ -115,11 +115,27 @@ func (client *Client) renderedPage(reply pageReply) (*Result, error) {
 		headers.Set(headerLocation, location)
 		return &Result{StatusCode: reply.Status, Header: headers}, nil
 	}
-	state, err := json.Marshal(reply.State)
+	state, err := reply.documentState(form)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
 	return client.pageResult(reply.Status, headers, *reply.Head, *reply.Body, state)
+}
+
+func (reply pageReply) documentState(form json.RawMessage) ([]byte, error) {
+	if len(form) == 0 {
+		return json.Marshal(reply.State)
+	}
+	state := struct {
+		URL   string          `json:"url"`
+		Props json.RawMessage `json:"props"`
+		Form  json.RawMessage `json:"form"`
+	}{}
+	if err := json.Unmarshal(reply.State, &state); err != nil {
+		return nil, err
+	}
+	state.Form = form
+	return json.Marshal(state)
 }
 
 func (client *Client) pageResult(status int, headers http.Header, head, body string, state []byte) (*Result, error) {
