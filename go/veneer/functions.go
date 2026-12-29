@@ -58,7 +58,13 @@ func (client *Client) handleFunction(
 		return errorReply(http.StatusMethodNotAllowed, invalid, nil)
 	}
 	media, _, _ := mime.ParseMediaType(request.Header.Get(headerContentType))
-	if !client.allowedOrigin(request) || media != formMediaType && request.Header.Get(headerVeneerFunction) != "1" {
+	if !client.allowedOrigin(request) {
+		return errorReply(http.StatusForbidden, forbidden, nil)
+	}
+	if media == multipartMediaType {
+		return errorReply(http.StatusUnsupportedMediaType, invalid, nil)
+	}
+	if media != formMediaType && request.Header.Get(headerVeneerFunction) != "1" {
 		return errorReply(http.StatusForbidden, forbidden, nil)
 	}
 	if media == formMediaType {

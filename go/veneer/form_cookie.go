@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -44,19 +45,32 @@ func encodeFormCookie(request *http.Request, state formState) string {
 }
 
 func takeFormCookie(request *http.Request) (json.RawMessage, string) {
-	cookie, err := request.Cookie(formCookieName(request))
-	if err != nil {
+	value, found := rawFormCookie(request)
+	if !found {
 		return nil, ""
 	}
 	deletion := formCookieHeader(request, "", "0")
-	if len(cookie.Value) > base64.RawURLEncoding.EncodedLen(maxCookieJSON) {
+	if len(value) > base64.RawURLEncoding.EncodedLen(maxCookieJSON) {
 		return nil, deletion
 	}
-	data, err := base64.RawURLEncoding.Strict().DecodeString(cookie.Value)
-	if err != nil || base64.RawURLEncoding.EncodeToString(data) != cookie.Value || !validFormState(data) {
+	data, err := base64.RawURLEncoding.Strict().DecodeString(value)
+	if err != nil || base64.RawURLEncoding.EncodeToString(data) != value || !validFormState(data) {
 		return nil, deletion
 	}
 	return data, deletion
+}
+
+func rawFormCookie(request *http.Request) (string, bool) {
+	name := formCookieName(request)
+	for _, header := range request.Header.Values("Cookie") {
+		for _, part := range strings.Split(header, ";") {
+			key, value, found := strings.Cut(part, "=")
+			if found && strings.TrimSpace(key) == name {
+				return strings.TrimSpace(value), true
+			}
+		}
+	}
+	return "", false
 }
 
 func validFormState(data []byte) bool {

@@ -228,6 +228,11 @@
             only trusted markup in <code>Assets.Head</code> and <code>Assets.Body</code>.
           </p>
           <p>
+            The Go server must receive TLS requests to use secure form cookies on HTTPS. If a
+            reverse proxy terminates TLS, use TLS from the proxy to the Go server too. The adapter
+            does not read forwarded scheme headers.
+          </p>
+          <p>
             A render outage gives a browser-only result by default. Set
             <code>DisableFallback</code> to return the error instead. Check
             <code>errors.Is(err, veneer.ErrUnavailable)</code> for an outage and

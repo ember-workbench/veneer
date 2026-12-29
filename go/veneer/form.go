@@ -12,7 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-const formMediaType = "application/x-www-form-urlencoded"
+const (
+	formMediaType      = "application/x-www-form-urlencoded"
+	multipartMediaType = "multipart/form-data"
+)
 
 var (
 	integerText  = regexp.MustCompile(`^-?(0|[1-9][0-9]*)$`)
@@ -112,10 +115,10 @@ func setFormField(object *orderedObject, keys []string, leaf Node, optional bool
 	existing, exists := object.values[key]
 	if len(keys) > 1 {
 		child, ok := existing.(orderedObject)
-		if exists && !ok {
-			return false
-		}
-		if !exists {
+		if !ok {
+			if exists && existing != nil {
+				return false
+			}
 			child = newObject()
 		}
 		ok = setFormField(&child, keys[1:], leaf, optional, texts)
@@ -159,12 +162,7 @@ func defaultsForBoxes(node Node, object *orderedObject) {
 
 func formValue(schema Node, text string) any {
 	if items, ok := schema["enum"].([]any); ok {
-		for _, item := range items {
-			if number, ok := item.(float64); ok && strconv.FormatFloat(number, 'f', -1, 64) == text {
-				return number
-			}
-		}
-		return text
+		return formEnumValue(items, text)
 	}
 	kind, nullable := schemaType(schema)
 	if text == "" && (nullable || kind == kindNull) {
@@ -193,6 +191,15 @@ func formValue(schema Node, text string) any {
 	return text
 }
 
+func formEnumValue(items []any, text string) any {
+	for _, item := range items {
+		if number, ok := item.(float64); ok && strconv.FormatFloat(number, 'f', -1, 64) == text {
+			return number
+		}
+	}
+	return text
+}
+
 func (client *Client) postForm(request *http.Request, reg *Registry, data []byte) functionReply {
 	fields, err := readForm(data)
 	if err != nil {
@@ -203,7 +210,7 @@ func (client *Client) postForm(request *http.Request, reg *Registry, data []byte
 		return errorReply(http.StatusNotFound, notFound, nil)
 	}
 	reply := client.dispatch(request, entry, readFormArgs(entry.Args, fields))
-	if request.Header.Get("Veneer-Function") == "1" {
+	if reply.status == http.StatusNotFound || request.Header.Get("Veneer-Function") == "1" {
 		return reply
 	}
 	return formRedirect(request, entry, fields, reply)

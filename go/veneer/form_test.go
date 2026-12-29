@@ -1,7 +1,10 @@
 package veneer_test
 
 import (
+	"context"
+	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -56,6 +59,68 @@ func TestFormFixtures(t *testing.T) {
 				t.Error("wrong cookie")
 			}
 		})
+	}
+}
+
+func TestNativeFormCompatibility(t *testing.T) {
+	manifest := fixture[struct{ Manifest json.RawMessage }](t, "function-forward").Manifest
+	reg, err := veneer.NewRegistry(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := veneer.Schema{
+		Args: veneer.Node{"type": "object", "additionalProperties": false, "required": []string{"details"}, "properties": map[string]any{
+			"details": veneer.Node{"type": []string{"object", "null"}, "additionalProperties": false, "required": []string{"name"}, "properties": map[string]any{"name": veneer.Node{"type": "string"}}},
+		}},
+		Result: veneer.Node{"type": "null"},
+	}
+	var details any
+	if err := reg.Register("save-profile", schema, func(_ context.Context, args veneer.Props) (veneer.FunctionResult, error) {
+		details = args["details"]
+		return veneer.FunctionResult{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	client := clientFor(t, veneer.Config{Token: "test-token", HTTPClient: &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"ok":false,"error":{"kind":"not-found"}}`))}, nil
+	})}})
+	for _, sample := range []struct {
+		name, path, contentType, body string
+		status                        int
+	}{
+		{"multipart", "save-profile", "multipart/form-data; boundary=form", "", http.StatusUnsupportedMediaType},
+		{"sidecar not found", "echo-js", "application/x-www-form-urlencoded", "text=veneer", http.StatusNotFound},
+		{"nullable object", "save-profile", "application/x-www-form-urlencoded", "details=&details.name=Veneer", http.StatusSeeOther},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "http://app.test/_veneer/fn/"+sample.path, strings.NewReader(sample.body))
+			request.Header.Set("Origin", "http://app.test")
+			request.Header.Set("Content-Type", sample.contentType)
+			response := httptest.NewRecorder()
+			client.FunctionHandler(reg).ServeHTTP(response, request)
+			if response.Code != sample.status || response.Header().Get("Set-Cookie") != "" {
+				t.Fatalf("status %d, cookie %q; want status %d without a cookie", response.Code, response.Header().Get("Set-Cookie"), sample.status)
+			}
+		})
+	}
+	if !reflect.DeepEqual(details, veneer.Props{"name": "Veneer"}) {
+		t.Fatalf("wrong details: %v", details)
+	}
+}
+
+func TestPageDeletesInvalidFirstFormCookie(t *testing.T) {
+	valid := base64.RawURLEncoding.EncodeToString([]byte(`{"name":"save-profile","error":{"kind":"invalid"}}`))
+	for _, first := range []string{`"` + valid + `"`, "bad value"} {
+		request := httptest.NewRequest(http.MethodGet, "http://app.test/posts", nil)
+		request.Header.Set("Accept", "application/vnd.veneer.props+json")
+		request.Header.Set("Cookie", "veneer-form="+first+"; veneer-form="+valid)
+		result, err := clientFor(t, veneer.Config{}).Page(request, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(result.Body), `"form"`) || !strings.Contains(result.Header.Get("Set-Cookie"), "Max-Age=0") {
+			t.Fatalf("expected no form state and a deletion cookie; got %s and %q", result.Body, result.Header.Get("Set-Cookie"))
+		}
 	}
 }
 
