@@ -85,22 +85,3 @@ func (err *RenderError) Error() string {
 }
 
 var errNotReady = errors.New("veneer: operation not ready")
-
-// Registry stores Go and JavaScript function declarations.
-type Registry struct{}
-
-// NewRegistry creates a registry from an optional JavaScript manifest.
-func NewRegistry(jsManifest []byte) (*Registry, error) { return nil, errNotReady }
-
-// Register adds a Go function before the app serves requests.
-func (*Registry) Register(name string, schema Schema, handler Handler) error { return errNotReady }
-
-// Manifest gives the manifest for the browser and sidecar.
-func (*Registry) Manifest() ([]byte, error) { return nil, errNotReady }
-
-// FunctionHandler serves declared functions under /_veneer/fn/.
-func (*Client) FunctionHandler(reg *Registry) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		http.Error(writer, "Function handler not ready", http.StatusNotImplemented)
-	})
-}

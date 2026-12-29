@@ -1,0 +1,182 @@
+package veneer
+
+import (
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+)
+
+const (
+	functionPrefix  = "/_veneer/fn/"
+	maxFunctionBody = 65_536
+	jsonMediaType   = "application/json"
+)
+
+type errorKind string
+
+const (
+	invalid   errorKind = "invalid"
+	forbidden errorKind = "forbidden"
+	notFound  errorKind = "not-found"
+	failed    errorKind = "failed"
+)
+
+type functionError struct {
+	Kind   errorKind     `json:"kind"`
+	Fields orderedFields `json:"fields,omitempty"`
+}
+
+type functionReply struct {
+	status int
+	body   []byte
+}
+
+// FunctionHandler serves declared functions under /_veneer/fn/.
+func (client *Client) FunctionHandler(reg *Registry) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		reply := client.handleFunction(writer, request, reg)
+		writer.Header().Set("Content-Type", jsonMediaType)
+		writer.Header().Set("Cache-Control", "no-store")
+		writer.WriteHeader(reply.status)
+		_, _ = writer.Write(reply.body)
+	})
+}
+
+func (client *Client) handleFunction(writer http.ResponseWriter, request *http.Request, reg *Registry) functionReply {
+	if request.Method != http.MethodPost {
+		return errorReply(http.StatusMethodNotAllowed, invalid, nil)
+	}
+	if !client.allowedOrigin(request) || request.Header.Get("Veneer-Function") != "1" {
+		return errorReply(http.StatusForbidden, forbidden, nil)
+	}
+	entry, found := findFunction(reg, request.URL.Path)
+	if !found {
+		return errorReply(http.StatusNotFound, notFound, nil)
+	}
+	media, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if media != jsonMediaType {
+		return errorReply(http.StatusUnsupportedMediaType, invalid, nil)
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(writer, request.Body, maxFunctionBody))
+	if err != nil {
+		return bodyError(err)
+	}
+	args, ok := readArgs(data)
+	if !ok {
+		return errorReply(http.StatusBadRequest, invalid, nil)
+	}
+	return client.dispatch(request, entry, args)
+}
+
+func findFunction(reg *Registry, path string) (functionEntry, bool) {
+	name, ok := strings.CutPrefix(path, functionPrefix)
+	if !ok || reg == nil || !functionName.MatchString(name) {
+		return functionEntry{}, false
+	}
+	return reg.lookup(name)
+}
+
+func (client *Client) allowedOrigin(request *http.Request) bool {
+	origins := request.Header.Values("Origin")
+	if len(origins) != 1 {
+		return false
+	}
+	origin, err := url.Parse(origins[0])
+	if err != nil || !validSidecarURL(origin) || origin.Path != "" {
+		return false
+	}
+	same := requestScheme(request) + "://" + request.Host
+	return strings.EqualFold(same, origin.String()) || slices.Contains(client.cfg.AllowedOrigins, origin.String())
+}
+
+func requestScheme(request *http.Request) string {
+	if request.TLS != nil {
+		return "https"
+	}
+	return "http"
+}
+
+func bodyError(err error) functionReply {
+	var limit *http.MaxBytesError
+	if errors.As(err, &limit) {
+		return errorReply(http.StatusRequestEntityTooLarge, invalid, nil)
+	}
+	return errorReply(http.StatusBadRequest, invalid, nil)
+}
+
+func readArgs(data []byte) (orderedObject, bool) {
+	value, err := readValue(data)
+	body, ok := value.(orderedObject)
+	if err != nil || !ok || len(body.keys) != 1 {
+		return orderedObject{}, false
+	}
+	args, ok := body.values["args"].(orderedObject)
+	return args, ok
+}
+
+func (client *Client) dispatch(request *http.Request, entry functionEntry, input orderedObject) functionReply {
+	var check validation
+	args := check.object(entry.Args, input, "")
+	if len(check.issues) != 0 {
+		return errorReply(http.StatusUnprocessableEntity, invalid, check.issues)
+	}
+	return runGo(request, entry, args)
+}
+
+func runGo(request *http.Request, entry functionEntry, args Props) (reply functionReply) {
+	defer func() {
+		if recover() != nil {
+			reply = failureReply()
+		}
+	}()
+	result, err := entry.handler(request.Context(), args)
+	if err != nil {
+		return failureReply()
+	}
+	value, ok := shapeResult(entry.Result, result.Value)
+	if !ok {
+		return failureReply()
+	}
+	return encodeReply(http.StatusOK, struct {
+		OK      bool `json:"ok"`
+		Value   any  `json:"value"`
+		Refresh bool `json:"refresh"`
+	}{true, value, result.Refresh})
+}
+
+func shapeResult(schema Node, input any) (any, bool) {
+	encoded, err := wireJSON(input)
+	if err != nil {
+		return nil, false
+	}
+	value, err := readValue(encoded)
+	if err != nil {
+		return nil, false
+	}
+	check := validation{shape: true}
+	out := check.value(schema, value, "")
+	return out, len(check.issues) == 0
+}
+
+func errorReply(status int, kind errorKind, fields []issue) functionReply {
+	return encodeReply(status, struct {
+		OK    bool          `json:"ok"`
+		Error functionError `json:"error"`
+	}{Error: functionError{Kind: kind, Fields: fields}})
+}
+
+func encodeReply(status int, value any) functionReply {
+	encoded, err := wireJSON(value)
+	if err != nil {
+		return failureReply()
+	}
+	return functionReply{status: status, body: encoded}
+}
+
+func failureReply() functionReply {
+	return functionReply{status: http.StatusInternalServerError, body: []byte(`{"ok":false,"error":{"kind":"failed"}}`)}
+}
