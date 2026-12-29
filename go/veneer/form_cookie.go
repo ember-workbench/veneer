@@ -36,10 +36,12 @@ func formCookieHeader(request *http.Request, value string, maxAge int) string {
 		Path:     "/",
 		MaxAge:   maxAge,
 		SameSite: http.SameSiteLaxMode,
-		HttpOnly: true,
-		Secure:   request.TLS != nil,
 	}
-	return cookie.String()
+	header := cookie.String() + "; HttpOnly"
+	if request.TLS != nil {
+		header += "; Secure"
+	}
+	return header
 }
 
 func encodeFormCookie(request *http.Request, state formState) string {
@@ -74,11 +76,18 @@ func takeFormCookie(request *http.Request) (json.RawMessage, string) {
 func rawFormCookie(request *http.Request) (string, bool) {
 	name := formCookieName(request)
 	for _, header := range request.Header.Values("Cookie") {
-		for _, part := range strings.Split(header, ";") {
+		for header != "" {
+			part, rest, _ := strings.Cut(header, ";")
+			header = rest
 			key, value, found := strings.Cut(part, "=")
-			if found && strings.TrimSpace(key) == name {
-				return strings.TrimSpace(value), true
+			if !found || strings.TrimSpace(key) != name {
+				continue
 			}
+			cookies, err := http.ParseCookie(name + "=" + strings.TrimSpace(value))
+			if err != nil || cookies[0].Quoted {
+				return "", true
+			}
+			return cookies[0].Value, true
 		}
 	}
 	return "", false

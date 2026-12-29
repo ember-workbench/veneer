@@ -155,9 +155,15 @@ func TestFormCookieOnPropsRefresh(t *testing.T) {
 	client := clientFor(t, veneer.Config{})
 	for _, sample := range data.PageCookie {
 		t.Run(sample.Name, func(t *testing.T) {
-			origin, name, deletion := "http://app.test", "veneer-form", data.DeleteCookie
+			origin, deletion := "http://app.test", data.DeleteCookie
 			if sample.Secure {
-				origin, name, deletion = "https://app.test", "__Host-veneer-form", data.DeleteCookieSecure
+				origin, deletion = "https://app.test", data.DeleteCookieSecure
+			}
+			switch sample.Name {
+			case "no veneer-form cookie",
+				"on HTTPS, a plain veneer-form cookie: no state",
+				"on HTTP, a __Host-veneer-form cookie: no state":
+				deletion = ""
 			}
 			request := httptest.NewRequest(http.MethodGet, origin+"/posts/1", nil)
 			request.Header.Set("Accept", "application/vnd.veneer.props+json")
@@ -169,9 +175,6 @@ func TestFormCookieOnPropsRefresh(t *testing.T) {
 			var state struct{ Form any }
 			if err := json.Unmarshal(result.Body, &state); err != nil || !reflect.DeepEqual(state.Form, sample.Form) {
 				t.Fatalf("wrong form state: %s, %v", result.Body, err)
-			}
-			if _, err := request.Cookie(name); err != nil {
-				deletion = ""
 			}
 			assertFormCookie(t, result.Header.Values("Set-Cookie"), deletion)
 		})
@@ -189,16 +192,7 @@ func assertFormCookie(t *testing.T, values []string, expected string) {
 	if len(values) != 1 {
 		t.Fatalf("expected one cookie, got %d", len(values))
 	}
-	got, err := http.ParseSetCookie(values[0])
-	if err != nil {
-		t.Fatalf("invalid response cookie: %v", err)
-	}
-	want, err := http.ParseSetCookie(expected)
-	if err != nil {
-		t.Fatalf("invalid fixture cookie: %v", err)
-	}
-	got.Raw, want.Raw = "", ""
-	if !reflect.DeepEqual(got, want) {
+	if values[0] != expected {
 		t.Fatalf("cookie = %q, want %q", values[0], expected)
 	}
 }

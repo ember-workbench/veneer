@@ -25,12 +25,14 @@ var (
 
 type formFields struct {
 	names  []string
-	values map[string][]string
+	values url.Values
 }
 
 func readForm(data []byte) (formFields, error) {
-	fields := formFields{values: make(map[string][]string)}
-	for _, part := range strings.Split(string(data), "&") {
+	fields := formFields{values: make(url.Values)}
+	for remaining := string(data); remaining != ""; {
+		part, rest, _ := strings.Cut(remaining, "&")
+		remaining = rest
 		if part == "" {
 			continue
 		}
@@ -43,7 +45,7 @@ func readForm(data []byte) (formFields, error) {
 		if _, ok := fields.values[name]; !ok {
 			fields.names = append(fields.names, name)
 		}
-		fields.values[name] = append(fields.values[name], text)
+		fields.values.Add(name, text)
 	}
 	return fields, nil
 }
@@ -129,9 +131,9 @@ func setFormField(object *orderedObject, keys []string, leaf Node, optional bool
 		return false
 	}
 	if items, ok := leaf["items"].(map[string]any); ok {
-		values := make([]any, 0, len(texts))
-		for _, text := range texts {
-			values = append(values, formValue(items, text))
+		values := make([]any, len(texts))
+		for index, text := range texts {
+			values[index] = formValue(items, text)
 		}
 		object.set(key, values)
 	} else {
