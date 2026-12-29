@@ -23,7 +23,8 @@
         "demos/args-context/index.html",
         "demos/server-functions/index.html",
         "guide/server-functions/index.html",
-        "guide/copy/index.html"
+        "guide/copy/index.html",
+        "guide/engines/index.html"
       ]
     }
   ]

@@ -34,7 +34,7 @@ export interface EngineDependencies {
 }
 
 /**
- * What a host gives to its engines, by the name of the engine. It is the `engines` field of the
+ * What a host gives to its engines, by the `engineName` of the engine. It is the `engines` field of the
  * app:
  *
  * ```ts
@@ -173,7 +173,10 @@ class HostedEngineInstance extends EngineInstance implements ExternalRoutes {
  * an error that names it. An engine with no `dependencies` needs no entry in the host.
  */
 export class Engine extends EmberEngine {
-  /** The name of the engine: the name in `this.mount()` and in the `engines` map of the host. */
+  /**
+   * The name of the engine in the `engines` map of the host. `this.mount()` of the host takes the
+   * name of the package of the engine, which can be different.
+   */
   declare engineName: string
   /** The services and the routes that the engine needs from its host. */
   declare dependencies?: EngineDependencies
