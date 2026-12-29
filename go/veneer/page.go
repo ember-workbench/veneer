@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
-const propsMediaType = "application/vnd.veneer.props+json"
+const (
+	propsMediaType = "application/vnd.veneer.props+json"
+	maxPageStatus  = 599
+)
 
 type pageState struct {
 	URL   string          `json:"url"`
@@ -67,7 +70,7 @@ func (client *Client) renderPage(request *http.Request, state pageState) (pageRe
 }
 
 func (reply pageReply) valid() bool {
-	if reply.Status < 200 || reply.Status > 599 || reply.Head == nil || reply.Body == nil || reply.Headers == nil {
+	if reply.Status < http.StatusOK || reply.Status > maxPageStatus || reply.Head == nil || reply.Body == nil || reply.Headers == nil {
 		return false
 	}
 	var state pageState
@@ -76,7 +79,7 @@ func (reply pageReply) valid() bool {
 
 func (client *Client) renderedPage(reply pageReply) (*Result, error) {
 	headers, location := pageHeaders(reply.Headers)
-	if location != "" && reply.Status >= 300 && reply.Status < 400 {
+	if location != "" && reply.Status >= http.StatusMultipleChoices && reply.Status < http.StatusBadRequest {
 		if !localPath(location) {
 			return nil, ErrUnsafeRedirect
 		}
