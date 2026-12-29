@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/nestjs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Veneer for NestJS: a module and a service that render an Ember page or an island.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
