@@ -26,6 +26,9 @@
       "path": "./packages/shims"
     },
     {
+      "path": "./packages/engines"
+    },
+    {
       "path": "./packages/express"
     },
     {

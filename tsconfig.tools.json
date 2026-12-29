@@ -6,6 +6,7 @@
     "allowJs": true,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@veneer-ts/engines/test-support": ["./packages/engines/src/test-support.ts"],
       "@veneer-ts/ssr/ember": ["./packages/ssr/src/ember.ts"],
       "@veneer-ts/ssr/fetch": ["./packages/ssr/src/fetch.ts"],
       "@veneer-ts/test-support/ember": ["./packages/test-support/src/ember.ts"],

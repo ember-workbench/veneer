@@ -186,6 +186,52 @@ importers:
         specifier: ^8.5.1
         version: 8.5.1(postcss@8.5.34)(supports-color@10.2.2)(typescript@6.0.3)(yaml@2.9.1)
 
+  packages/engines:
+    dependencies:
+      '@embroider/addon-shim':
+        specifier: ^1.11.0
+        version: 1.11.0
+    devDependencies:
+      '@ember/test-helpers':
+        specifier: 5.8.1
+        version: 5.8.1(@babel/core@7.29.17(supports-color@10.2.2))
+      '@glimmer/component':
+        specifier: 2.2.1
+        version: 2.2.1
+      '@harnessed-ts/core':
+        specifier: 0.11.0
+        version: 0.11.0(@babel/core@7.29.17(supports-color@10.2.2))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17(supports-color@10.2.2))(supports-color@10.2.2))(esbuild@0.27.7)(typescript@6.0.3)
+      '@harnessed-ts/dom':
+        specifier: 0.11.0
+        version: 0.11.0(@babel/core@7.29.17(supports-color@10.2.2))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17(supports-color@10.2.2))(supports-color@10.2.2))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(yaml@2.9.1)))
+      '@harnessed-ts/playwright':
+        specifier: 0.11.0
+        version: 0.11.0(@babel/core@7.29.17(supports-color@10.2.2))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17(supports-color@10.2.2))(supports-color@10.2.2))(@playwright/test@1.63.0)(esbuild@0.27.7)(typescript@6.0.3)(vitest@5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(yaml@2.9.1)))
+      '@harnessed-ts/should':
+        specifier: 0.11.0
+        version: 0.11.0(@babel/core@7.29.17(supports-color@10.2.2))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17(supports-color@10.2.2))(supports-color@10.2.2))(esbuild@0.27.7)(typescript@6.0.3)
+      '@playwright/test':
+        specifier: 1.63.0
+        version: 1.63.0
+      '@testing-library/dom':
+        specifier: ^10.4.2
+        version: 10.4.2
+      '@testing-library/user-event':
+        specifier: ^14.6.14
+        version: 14.6.14(@testing-library/dom@10.4.2)
+      ember-resolver:
+        specifier: 13.3.0
+        version: 13.3.0
+      ember-source:
+        specifier: 7.4.2
+        version: 7.4.2(@glimmer/component@2.2.1)(supports-color@10.2.2)
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(postcss@8.5.34)(supports-color@10.2.2)(typescript@6.0.3)(yaml@2.9.1)
+
   packages/express:
     dependencies:
       '@veneer-ts/ssr':
@@ -680,6 +726,12 @@ packages:
   '@edge-runtime/vm@5.0.0':
     resolution: {integrity: sha512-NKBGBSIKUG584qrS1tyxVpX/AKJKQw5HgjYEnPLC0QsTw79JrGn+qUr8CXFb955Iy7GUdiiUv1rJ6JBGvaKb6w==}
     engines: {node: '>=18'}
+
+  '@ember/test-helpers@5.8.1':
+    resolution: {integrity: sha512-Evows+qT/hbqPOT/LehKgNc7miVnMoHz84haOOnsr8iAK3MT+CCVUcpJ8BgHMr8GPn1HFtHt++Y296Bj0myoyQ==}
+
+  '@ember/test-waiters@4.1.2':
+    resolution: {integrity: sha512-zJwFaHLHjJn6mKoXYVM1SEyMT+U1JpaaSKg3JBmxHJwiIoJRI5djJ/CE33Z7N09mk5JfXd2xdhbd9LBWdlvAzg==}
 
   '@embroider/addon-shim@1.11.0':
     resolution: {integrity: sha512-vXjhIOtvrns9IBFlgEN1imSeXtuVIlLypaDexu7xzsvB4Ef6yruhH33DNd9OmO0nXIB4SbwdkIwEsLYnhrujqA==}
@@ -2329,6 +2381,10 @@ packages:
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
 
+  babel-import-util@3.0.1:
+    resolution: {integrity: sha512-2copPaWQFUrzooJVIVZA/Oppx/S/KOoZ4Uhr+XWEQDMZ8Rvq/0SNQpbdIyMBJ8IELWt10dewuJw+tX4XjOo7Rg==}
+    engines: {node: '>= 12.*'}
+
   backburner.js@2.8.0:
     resolution: {integrity: sha512-zYXY0KvpD7/CWeOLF576mV8S+bQsaIoj/GNLXXB+Eb8SJcQy5lqSjkRrZ0MZhdKUs9QoqmGNIEIe3NQfGiiscQ==}
 
@@ -2704,6 +2760,11 @@ packages:
       supports-color:
         optional: true
 
+  decorator-transforms@2.4.0:
+    resolution: {integrity: sha512-IB+0RqnJpuS7ndH4dVY5dfWTZsrCzN3avWFdjSiET0uT2U24jKywjpVEK97TflnZkZgiSRfmeqc1WfS+1CI23w==}
+    peerDependencies:
+      '@babel/core': ^7.23.0 || ^8.0.0
+
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
 
@@ -2731,6 +2792,9 @@ packages:
 
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
+
+  dom-element-descriptors@0.5.1:
+    resolution: {integrity: sha512-DLayMRQ+yJaziF4JJX1FMjwjdr7wdTr1y9XvZ+NfHELfOMcYDnCHneAYXAS4FT1gLILh4V0juMZohhH1N5FsoQ==}
 
   dompurify@3.5.1:
     resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
@@ -2767,6 +2831,9 @@ packages:
 
   ember-cli-typescript-blueprint-polyfill@0.1.0:
     resolution: {integrity: sha512-g0weUTOnHmPGqVZzkQTl3Nbk9fzEdFkEXydCs5mT1qBjXh8eQ6VlmjjGD5/998UXKuA0pLSCVVMbSp/linLzGA==}
+
+  ember-resolver@13.3.0:
+    resolution: {integrity: sha512-UbZJWf81XFmiGJGDpTV3R0mCdcJ88bMoPXdgbRrFK+pdnfAnLAb49XQjYFdmEotYTBjCTL9/2DdUltbqex/88w==}
 
   ember-router-generator@2.0.0:
     resolution: {integrity: sha512-89oVHVJwmLDvGvAUWgS87KpBoRhy3aZ6U0Ql6HOmU4TrPkyaa8pM0W81wj9cIwjYprcQtN9EwzZMHnq46+oUyw==}
@@ -4727,6 +4794,20 @@ snapshots:
     dependencies:
       '@edge-runtime/primitives': 6.0.0
 
+  '@ember/test-helpers@5.8.1(@babel/core@7.29.17(supports-color@10.2.2))':
+    dependencies:
+      '@ember/test-waiters': 4.1.2
+      '@embroider/addon-shim': 1.11.0
+      '@simple-dom/interface': 1.4.0
+      decorator-transforms: 2.4.0(@babel/core@7.29.17(supports-color@10.2.2))
+      dom-element-descriptors: 0.5.1
+    transitivePeerDependencies:
+      - '@babel/core'
+
+  '@ember/test-waiters@4.1.2':
+    dependencies:
+      '@embroider/addon-shim': 1.11.0
+
   '@embroider/addon-shim@1.11.0': {}
 
   '@emnapi/runtime@1.11.3':
@@ -6076,6 +6157,8 @@ snapshots:
       '@fastify/error': 4.3.0
       fastq: 1.20.3
 
+  babel-import-util@3.0.1: {}
+
   backburner.js@2.8.0: {}
 
   balanced-match@1.0.2: {}
@@ -6490,6 +6573,11 @@ snapshots:
     optionalDependencies:
       supports-color: 7.2.0
 
+  decorator-transforms@2.4.0(@babel/core@7.29.17(supports-color@10.2.2)):
+    dependencies:
+      '@babel/core': 7.29.17(supports-color@10.2.2)
+      babel-import-util: 3.0.1
+
   deep-is@0.1.4: {}
 
   delaunator@5.1.0:
@@ -6516,6 +6604,8 @@ snapshots:
       dequal: 2.0.3
 
   dom-accessibility-api@0.5.16: {}
+
+  dom-element-descriptors@0.5.1: {}
 
   dompurify@3.5.1:
     optionalDependencies:
@@ -6563,6 +6653,8 @@ snapshots:
       remove-types: 1.0.0(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
+
+  ember-resolver@13.3.0: {}
 
   ember-router-generator@2.0.0(supports-color@10.2.2):
     dependencies:
