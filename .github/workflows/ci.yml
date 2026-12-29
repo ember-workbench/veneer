@@ -37,6 +37,10 @@ jobs:
         with:
           php-version: '8.3'
           tools: composer:v2
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm gate

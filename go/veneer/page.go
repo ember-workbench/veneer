@@ -45,7 +45,17 @@ func (client *Client) Page(request *http.Request, props Props) (*Result, error) 
 	if !localPath(path) {
 		return nil, ErrUnsafeRedirect
 	}
-	state := pageState{URL: path, Props: objectOrEmpty(props)}
+	form, deletion := takeFormCookie(request)
+	state := pageState{URL: path, Props: objectOrEmpty(props), Form: form}
+	result, err := client.buildPage(request, state)
+	if err == nil && deletion != "" {
+		result.Header.Add("Set-Cookie", deletion)
+		result.Header.Set("Cache-Control", "no-store")
+	}
+	return result, err
+}
+
+func (client *Client) buildPage(request *http.Request, state pageState) (*Result, error) {
 	encoded, err := json.Marshal(state)
 	if err != nil {
 		return nil, errors.New("veneer: props must contain JSON values")

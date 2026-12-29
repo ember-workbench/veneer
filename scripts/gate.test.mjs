@@ -20,6 +20,7 @@ test('the gate runs each check of CI, format first and the site last', () => {
       'ruby',
       'python',
       'laravel',
+      'go',
       'hosts-e2e',
       'docs',
       'site',
