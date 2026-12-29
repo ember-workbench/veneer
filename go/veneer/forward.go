@@ -120,12 +120,21 @@ func validFailure(object map[string]json.RawMessage, kind errorKind) bool {
 	if kind == notFound {
 		return len(detail) == 1
 	}
-	var fields map[string][]string
+	var fields map[string][]any
 	if len(detail) != 2 || json.Unmarshal(detail["fields"], &fields) != nil || fields == nil {
 		return false
 	}
 	for _, messages := range fields {
-		if len(messages) == 0 {
+		if len(messages) == 0 || !isTextArray(messages) {
+			return false
+		}
+	}
+	return true
+}
+
+func isTextArray(list []any) bool {
+	for _, item := range list {
+		if _, ok := item.(string); !ok {
 			return false
 		}
 	}
