@@ -13,10 +13,17 @@ import (
 func TestIslandFixtures(t *testing.T) {
 	type islandCase struct {
 		Name, Body, Markup string
-		Props              veneer.Props
+		Props              map[string]json.RawMessage
 	}
+	fallbackCovered := false
 	for _, sample := range fixture[[]islandCase](t, "island-markup") {
-		t.Run(sample.Name, func(t *testing.T) {
+		fallback := sample.Name == "PostCard" && sample.Body == ""
+		name := sample.Name
+		if fallback {
+			fallbackCovered = true
+			name += " fallback"
+		}
+		t.Run(name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				if request.Method != http.MethodPost || request.URL.Path != "/island" {
 					t.Error("wrong island endpoint")
@@ -25,16 +32,23 @@ func TestIslandFixtures(t *testing.T) {
 				if err := json.NewDecoder(request.Body).Decode(&sent); err != nil || sent.Name != sample.Name {
 					t.Error("wrong island request")
 				}
+				if fallback {
+					writer.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
 				_ = json.NewEncoder(writer).Encode(map[string]any{"status": http.StatusOK, "html": sample.Markup})
 			}))
 			defer server.Close()
 			client := clientFor(t, veneer.Config{SidecarURL: server.URL})
 			request := httptest.NewRequest(http.MethodGet, "/", nil)
-			got, err := client.Island(request, sample.Name, sample.Props)
+			got, err := client.Island(request, sample.Name, fixtureProps(sample.Props))
 			if err != nil || got != sample.Markup {
 				t.Fatalf("got %q, %v; want %q", got, err, sample.Markup)
 			}
 		})
+	}
+	if !fallbackCovered {
+		t.Fatal("missing browser-only PostCard fixture")
 	}
 }
 
