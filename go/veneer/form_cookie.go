@@ -147,13 +147,8 @@ func textObject(raw json.RawMessage, allowString bool) bool {
 			continue
 		}
 		list, ok := value.([]any)
-		if !ok {
+		if !ok || !isTextArray(list) {
 			return false
-		}
-		for _, item := range list {
-			if _, ok := item.(string); !ok {
-				return false
-			}
 		}
 	}
 	return true
