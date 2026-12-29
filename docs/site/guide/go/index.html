@@ -93,7 +93,9 @@
             Use Go 1.23 or later. Select a tested version from the repository tags after the first
             Go release.
           </p>
-          <pre><code>go get github.com/ember-workbench/veneer/go@vX.Y.Z</code></pre>
+          <pre
+            data-lang="sh"
+          ><code><span class="line"><span style="color:#E6B962">go</span><span style="color:#7BCF9D"> get</span><span style="color:#7BCF9D"> github.com/ember-workbench/veneer/go@vX.Y.Z</span></span></code></pre>
           <p>
             Import <code>github.com/ember-workbench/veneer/go/veneer</code>. Build the Ember app and
             start the Veneer sidecar with its render module.
@@ -105,39 +107,41 @@
             Call <code>Page</code> with the current request and the props that the user can see.
             Edit the result before you write it. A local route redirect or 404 is a valid result.
           </p>
-          <pre><code>package example
-
-import (
-    "log"
-    "net/http"
-
-    "github.com/ember-workbench/veneer/go/veneer"
-)
-
-func routes() (http.Handler, error) {
-    client, err := veneer.NewClient(veneer.Config{
-        Assets: veneer.Assets{Scripts: []string{"/assets/app.js"}},
-        RootID: "veneer-root",
-    })
-    if err != nil {
-        return nil, err
-    }
-    mux := http.NewServeMux()
-    mux.HandleFunc("/posts/1", func(w http.ResponseWriter, r *http.Request) {
-        result, err := client.Page(r, veneer.Props{
-            "post": veneer.Props{"title": "Hello", "tags": []string{"ember"}},
-        })
-        if err != nil {
-            http.Error(w, "Render failed", http.StatusBadGateway)
-            return
-        }
-        result.Header.Set("Cache-Control", "private, no-store")
-        if err := result.WriteResponse(w); err != nil {
-            log.Print("Page response failed")
-        }
-    })
-    return mux, nil
-}</code></pre>
+          <pre
+            data-lang="go"
+          ><code><span class="line"><span style="color:#CF9BEE">package</span><span style="color:#E6B962"> example</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> (</span></span>
+<span class="line"><span style="color:#7BCF9D">    "</span><span style="color:#E6B962">log</span><span style="color:#7BCF9D">"</span></span>
+<span class="line"><span style="color:#7BCF9D">    "</span><span style="color:#E6B962">net/http</span><span style="color:#7BCF9D">"</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7BCF9D">    "</span><span style="color:#E6B962">github.com/ember-workbench/veneer/go/veneer</span><span style="color:#7BCF9D">"</span></span>
+<span class="line"><span style="color:#EDEDEE">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">func</span><span style="color:#8FB7F0"> routes</span><span style="color:#EDEDEE">() (</span><span style="color:#E6B962">http</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Handler</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">error</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#EDEDEE">    client, err </span><span style="color:#CF9BEE">:=</span><span style="color:#EDEDEE"> veneer.</span><span style="color:#8FB7F0">NewClient</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Config</span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#EDEDEE">        Assets: </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Assets</span><span style="color:#EDEDEE">{Scripts: []</span><span style="color:#CF9BEE">string</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"/assets/app.js"</span><span style="color:#EDEDEE">}},</span></span>
+<span class="line"><span style="color:#EDEDEE">        RootID: </span><span style="color:#7BCF9D">"veneer-root"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#EDEDEE">    })</span></span>
+<span class="line"><span style="color:#CF9BEE">    if</span><span style="color:#EDEDEE"> err </span><span style="color:#CF9BEE">!=</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#CF9BEE">        return</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE">, err</span></span>
+<span class="line"><span style="color:#EDEDEE">    }</span></span>
+<span class="line"><span style="color:#EDEDEE">    mux </span><span style="color:#CF9BEE">:=</span><span style="color:#EDEDEE"> http.</span><span style="color:#8FB7F0">NewServeMux</span><span style="color:#EDEDEE">()</span></span>
+<span class="line"><span style="color:#EDEDEE">    mux.</span><span style="color:#8FB7F0">HandleFunc</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"/posts/1"</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">func</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">w</span><span style="color:#E6B962"> http</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">ResponseWriter</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">r</span><span style="color:#CF9BEE"> *</span><span style="color:#E6B962">http</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Request</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#EDEDEE">        result, err </span><span style="color:#CF9BEE">:=</span><span style="color:#EDEDEE"> client.</span><span style="color:#8FB7F0">Page</span><span style="color:#EDEDEE">(r, </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Props</span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#7BCF9D">            "post"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Props</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"title"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"Hello"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"tags"</span><span style="color:#EDEDEE">: []</span><span style="color:#CF9BEE">string</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"ember"</span><span style="color:#EDEDEE">}},</span></span>
+<span class="line"><span style="color:#EDEDEE">        })</span></span>
+<span class="line"><span style="color:#CF9BEE">        if</span><span style="color:#EDEDEE"> err </span><span style="color:#CF9BEE">!=</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#EDEDEE">            http.</span><span style="color:#8FB7F0">Error</span><span style="color:#EDEDEE">(w, </span><span style="color:#7BCF9D">"Render failed"</span><span style="color:#EDEDEE">, http.StatusBadGateway)</span></span>
+<span class="line"><span style="color:#CF9BEE">            return</span></span>
+<span class="line"><span style="color:#EDEDEE">        }</span></span>
+<span class="line"><span style="color:#EDEDEE">        result.Header.</span><span style="color:#8FB7F0">Set</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"Cache-Control"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"private, no-store"</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#CF9BEE">        if</span><span style="color:#EDEDEE"> err </span><span style="color:#CF9BEE">:=</span><span style="color:#EDEDEE"> result.</span><span style="color:#8FB7F0">WriteResponse</span><span style="color:#EDEDEE">(w); err </span><span style="color:#CF9BEE">!=</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#EDEDEE">            log.</span><span style="color:#8FB7F0">Print</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"Page response failed"</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#EDEDEE">        }</span></span>
+<span class="line"><span style="color:#EDEDEE">    })</span></span>
+<span class="line"><span style="color:#CF9BEE">    return</span><span style="color:#EDEDEE"> mux, </span><span style="color:#E6B962">nil</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
           <p>
             To embed one component, call <code>client.Island(r, "PostCard", props)</code>. Put the
             returned markup into a trusted HTML slot and load the island boot script.
@@ -156,22 +160,24 @@ func routes() (http.Handler, error) {
             <code>required</code>, and <code>additionalProperties: false</code>. The handler
             receives the request context and checked arguments.
           </p>
-          <pre><code>schema := veneer.Schema{
-    Args: veneer.Node{
-        "type": "object", "additionalProperties": false,
-        "properties": map[string]veneer.Node{"text": {"type": "string"}},
-        "required": []string{"text"},
-    },
-    Result: veneer.Node{"type": "string"},
-}
-err = reg.Register("echo", schema,
-    func(ctx context.Context, args veneer.Props) (veneer.FunctionResult, error) {
-        return veneer.FunctionResult{Value: args["text"]}, nil
-    })
-if err != nil {
-    return nil, err
-}
-mux.Handle("/_veneer/fn/", client.FunctionHandler(reg))</code></pre>
+          <pre
+            data-lang="go"
+          ><code><span class="line"><span style="color:#EDEDEE">schema </span><span style="color:#CF9BEE">:=</span><span style="color:#E6B962"> veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Schema</span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#EDEDEE">    Args: </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Node</span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#7BCF9D">        "type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"object"</span><span style="color:#EDEDEE">, </span><span style="color:#7BCF9D">"additionalProperties"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">false</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#7BCF9D">        "properties"</span><span style="color:#EDEDEE">: </span><span style="color:#CF9BEE">map</span><span style="color:#EDEDEE">[</span><span style="color:#CF9BEE">string</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Node</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"text"</span><span style="color:#EDEDEE">: {</span><span style="color:#7BCF9D">"type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"string"</span><span style="color:#EDEDEE">}},</span></span>
+<span class="line"><span style="color:#7BCF9D">        "required"</span><span style="color:#EDEDEE">: []</span><span style="color:#CF9BEE">string</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"text"</span><span style="color:#EDEDEE">},</span></span>
+<span class="line"><span style="color:#EDEDEE">    },</span></span>
+<span class="line"><span style="color:#EDEDEE">    Result: </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Node</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"string"</span><span style="color:#EDEDEE">},</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span>
+<span class="line"><span style="color:#EDEDEE">err </span><span style="color:#CF9BEE">=</span><span style="color:#EDEDEE"> reg.</span><span style="color:#8FB7F0">Register</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"echo"</span><span style="color:#EDEDEE">, schema,</span></span>
+<span class="line"><span style="color:#CF9BEE">    func</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">ctx</span><span style="color:#E6B962"> context</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Context</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">args</span><span style="color:#E6B962"> veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Props</span><span style="color:#EDEDEE">) (</span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">FunctionResult</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">error</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#CF9BEE">        return</span><span style="color:#E6B962"> veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">FunctionResult</span><span style="color:#EDEDEE">{Value: args[</span><span style="color:#7BCF9D">"text"</span><span style="color:#EDEDEE">]}, </span><span style="color:#E6B962">nil</span></span>
+<span class="line"><span style="color:#EDEDEE">    })</span></span>
+<span class="line"><span style="color:#CF9BEE">if</span><span style="color:#EDEDEE"> err </span><span style="color:#CF9BEE">!=</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#CF9BEE">    return</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE">, err</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span>
+<span class="line"><span style="color:#EDEDEE">mux.</span><span style="color:#8FB7F0">Handle</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"/_veneer/fn/"</span><span style="color:#EDEDEE">, client.</span><span style="color:#8FB7F0">FunctionHandler</span><span style="color:#EDEDEE">(reg))</span></span></code></pre>
           <p>
             For JavaScript functions, pass the JS manifest to <code>NewRegistry</code> and start the
             sidecar with <code>--functions</code>. Export the combined manifest with
@@ -195,6 +201,11 @@ mux.Handle("/_veneer/fn/", client.FunctionHandler(reg))</code></pre>
             <code>Page</code> to answer refreshes.
           </p>
         </section>
+        <p>
+          To adopt the adapter, start with one page. Check the sidecar, then enable islands and
+          function routes. To roll back, restore the previous app and browser assets together, and
+          remove routes that the app no longer uses.
+        </p>
         <section id="configure">
           <h2>Configuration and errors</h2>
           <p>
