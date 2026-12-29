@@ -1,7 +1,7 @@
 {
   "name": "@veneer-ts/engines",
   "version": "0.0.0",
-  "description": "Lazy v2 Ember engines in one shell app: the Engine base class, LinkToExternal, the router service of an engine, and test helpers.",
+  "description": "Lazy v2 Ember engines in one host app: the Engine base class, LinkToExternal, the router service of an engine, and test helpers.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
@@ -48,7 +48,7 @@
     "@embroider/addon-shim": "^1.11.0"
   },
   "peerDependencies": {
-    "@ember/test-helpers": ">=4.0.0",
+    "@ember/test-helpers": ">=5.5.1",
     "@glimmer/component": ">=2.0.0",
     "ember-source": ">=7.4.0 <7.7.0"
   },

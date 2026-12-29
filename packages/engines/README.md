@@ -107,8 +107,14 @@ export default class App extends Application {
 - A service can have a different name in the engine: `services: [{ person: 'session' }]` gives the
   service `session` of the host as `person`. The engine and the host use the same instance.
 - When the host does not give a service or a route that the engine needs, the boot of the engine
-  stops with an error. The error names what is missing. It also occurs in a production build.
+  stops with an error. The error names what is missing. It also occurs in a production build. Each
+  `<LinkTo>` of the host to that engine then throws it too, so the host shows no other page until a
+  reload. Open each engine in a test of the host, to find this error before a release.
 - An engine with no `dependencies` needs no entry in `engines`.
+- An engine in an engine has its own entry. With `this.mount`, the entry is in the `engines` field
+  of the app. With `{{mount}}`, it is in the `engines` field of the outer engine. On ember-source
+  7.6, an inner engine that the outer engine registers must have its entry in the outer engine, also
+  with `this.mount`.
 
 ## Go to the host
 
@@ -167,7 +173,7 @@ service. An engine that has a `router` service of its own keeps it.
 ## Test an engine
 
 `setupEngine` and `loadEngine` start one engine from the app of the test. They need
-`@ember/test-helpers`. They load the code of a lazy engine first.
+`@ember/test-helpers` 5.5.1 or later. They load the code of a lazy engine first.
 
 ```js
 import { setupTest } from 'ember-qunit'
@@ -220,9 +226,17 @@ the file that uses it, when the API is absent or different.
   a lazy engine.
 - A host with no `@embroider/compat` is not supported. The spike has a Vite plugin for it, and this
   package does not.
-- An engine with no route (`{{mount}}`) loads with its host. No browser test covers it.
+- An engine with no route (`{{mount}}`) loads with its host. No browser test covers it. On
+  ember-source 7.4, its `application` template cannot be a component (`.gjs`).
+- When the code of an engine does not load, the host stays usable. But some browsers keep the
+  failed module, and then a second try fails until a reload. Vite sends the event
+  `vite:preloadError` to `window`, so the host can reload the page.
 - `<LinkToExternal>` does not have `@disabled`, `@activeClass` and `@preventDefault` of `<LinkTo>`,
   or its `loading` and transition classes.
+- The URL of a `<LinkToExternal>` does not show the query params that the route of the host keeps
+  from the last visit. A click opens the route with them.
+- `loadEngine` mounts the engine at the name of its package. When the host mounts it with `as`, the
+  routes of the engine have no URL in the test.
 - A loose-mode `.hbs` template cannot use the name `LinkToExternal`. Import the component.
 - The browser tests use engines with no build of their own: the Vite build of the host compiles
   their source. No test uses an engine from npm.
