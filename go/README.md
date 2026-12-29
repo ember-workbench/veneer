@@ -94,6 +94,13 @@ routes. To roll back, restore the previous app and browser assets together and r
 
 From the repository root, run `pnpm test:go`. Build the Node packages with `pnpm build`, then run `pnpm test:go:e2e` to test the adapter against the real render sidecar.
 
+## Cross-host compatibility
+
+- `html/template` renders pages and island fallbacks. The page template keeps the shared attribute spellings (`&quot;` and literal apostrophes) and the original asset URL bytes. It inserts trusted app and sidecar markup, and only inserts state into a script after `encoding/json` has escaped it.
+- The adapter uses Go HTTP types and `httpguts` for headers. Veneer decides which headers belong to the host response, accepts only local redirect paths, and recognizes an explicit props media type without weighting it against HTML.
+- Go decodes the individual form fields and cookies. Veneer keeps form field order because it affects dotted field conflicts and validation errors. The adapter also consumes the first matching form cookie even if it is invalid, and writes the cookie attributes in the order used by the other hosts.
+- The function helpers enforce Veneer's schema and response envelopes. Ordered JSON preserves field order and JavaScript string bytes where `encoding/json` would sort keys or escape line separators.
+
 ## Release the Go module
 
 The Go module has its own version. An npm release does not need a Go tag. A Go tag does not match the `v*` tag filter of the npm release workflow. A push to `main` can still start that workflow.
@@ -101,6 +108,6 @@ The Go module has its own version. An npm release does not need a Go tag. A Go t
 1. Select the tested commit and a Go module version. Run the shared tests and the sidecar test before you release.
 2. Check whether `go/vX.Y.Z` exists on the remote. If it does, verify that it points to the selected commit. Stop if it points to a different commit. Do not move it.
 3. If the tag does not exist, create `go/vX.Y.Z` at the selected commit and push only that tag. The `go/` prefix is required because `go.mod` is in the `go/` directory. Do not create an npm tag for this release.
-4. In a clean Go project, run `go get github.com/ember-workbench/veneer/go@vX.Y.Z`. Import `github.com/ember-workbench/veneer/go/veneer` without an alias and build a call to `veneer.NewClient`.
+4. In a clean Go project, run `go get github.com/ember-workbench/veneer/go@vX.Y.Z`. Import `github.com/ember-workbench/veneer/go/veneer` without an alias, run `go mod tidy`, and build a call to `veneer.NewClient`.
 
 From the `go/` directory, run `go test ./... -run '^TestIndependentGoRelease$'` to check this process in a local Git fixture. It does not push tags or contact a module registry.

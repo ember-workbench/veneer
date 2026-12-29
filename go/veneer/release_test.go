@@ -2,6 +2,7 @@ package veneer_test
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,14 +40,23 @@ func main() {
 	if tags := runCommand(t, repo, nil, "git", "tag", "--list", "v*"); tags != "" {
 		t.Fatalf("Go tag matched npm filter: %s", tags)
 	}
+	const repository = "github.com/ember-workbench/veneer"
+	cache := runCommand(t, repo, nil, "go", "env", "GOMODCACHE")
+	proxy := url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(cache, "cache", "download"))}
 	env := []string{
-		"GOPATH=" + filepath.Join(root, "gopath"), "GOMODCACHE=" + filepath.Join(root, "modcache"),
-		"GOENV=off", "GOPROXY=direct", "GOSUMDB=off", "GOWORK=off", "GOFLAGS=-modcacherw", "GOTOOLCHAIN=local",
-		"GIT_ALLOW_PROTOCOL=file", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url.file://" + repo + ".insteadOf", "GIT_CONFIG_VALUE_0=https://github.com/ember-workbench/veneer",
+		"GOPATH=" + filepath.Join(root, "gopath"),
+		"GOMODCACHE=" + filepath.Join(root, "modcache"),
+		"GOPROXY=" + proxy.String(),
+		"GONOPROXY=" + repository,
+		"GOENV=off", "GOSUMDB=off", "GOWORK=off", "GOFLAGS=-modcacherw", "GOTOOLCHAIN=local",
+		"GIT_ALLOW_PROTOCOL=file", "GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=url.file://" + repo + ".insteadOf",
+		"GIT_CONFIG_VALUE_0=https://" + repository,
 	}
 	runCommand(t, consumer, env, "go", "mod", "init", "example.com/consumer")
 	module := "github.com/ember-workbench/veneer/go"
 	runCommand(t, consumer, env, "go", "get", module+"@v0.2.0")
+	runCommand(t, consumer, env, "go", "mod", "tidy")
 	runCommand(t, consumer, env, "go", "build", ".")
 	writeFile(t, filepath.Join(repo, "package.json"), `{"private":true,"version":"99.0.0"}`)
 	runCommand(t, repo, nil, "git", "add", "package.json")
