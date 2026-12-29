@@ -1,0 +1,38 @@
+{
+  "name": "fixture-host",
+  "private": true,
+  "scripts": {
+    "build": "vite build"
+  },
+  "exports": {
+    "./tests/*": "./tests/*",
+    "./*": "./app/*"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.17",
+    "@babel/plugin-transform-runtime": "^7.29.17",
+    "@babel/runtime": "^7.29.17",
+    "@ember/optional-features": "^3.0.0",
+    "@ember/test-helpers": "5.8.1",
+    "@embroider/compat": "4.1.30",
+    "@embroider/config-meta-loader": "^1.0.1",
+    "@embroider/core": "4.6.11",
+    "@embroider/macros": "^1.21.4",
+    "@embroider/router": "4.1.0",
+    "@embroider/vite": "1.8.6",
+    "@glimmer/component": "2.2.1",
+    "@rollup/plugin-babel": "^7.2.0",
+    "@veneer-ts/engines": "workspace:*",
+    "babel-plugin-ember-template-compilation": "^4.0.2",
+    "decorator-transforms": "^2.4.0",
+    "ember-cli": "~7.4.0",
+    "ember-resolver": "13.3.0",
+    "ember-source": "7.4.2",
+    "fixture-blog": "workspace:*",
+    "@fixture/shop": "workspace:*",
+    "vite": "^8.4.1"
+  },
+  "ember": {
+    "edition": "octane"
+  }
+}

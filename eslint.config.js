@@ -104,6 +104,29 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
+    // The host app and the engines of the browser tests of @veneer-ts/engines. The Vite build of
+    // the host compiles them (Babel), so no TypeScript project has them.
+    files: ['packages/engines/tests/apps/**/*.js', 'packages/engines/tests/apps/**/*.mjs'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: null },
+      globals: globals.browser,
+    },
+  },
+  {
+    // ember-cli loads the config of the host app with `require`: it is CommonJS.
+    files: ['packages/engines/tests/apps/host/config/*.js'],
+    languageOptions: { sourceType: 'commonjs' },
+  },
+  {
+    files: ['packages/engines/tests/apps/*/addon-main.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      parserOptions: { projectService: false, project: null },
+      globals: globals.node,
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // The benchmark (bench/): plain Node modules, and the classic ember-cli app of the
     // FastBoot variant. No TypeScript project has them.
     files: ['bench/**/*.js', 'bench/**/*.mjs'],

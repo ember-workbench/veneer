@@ -23,5 +23,7 @@
     "packages/*/tests/**/*.mjs",
     "packages/*/bench/**/*.mjs",
     "packages/*/app/**/*.js"
-  ]
+  ],
+  // The Vite build of the host compiles the apps of the browser tests.
+  "exclude": ["**/node_modules", "packages/engines/tests/apps"]
 }

@@ -38,3 +38,39 @@ export class LinkHarness extends ComponentHarness {
   }
 }
 host({ host: role('link') })(LinkHarness)
+
+/** A page of the host app in `tests/apps/host`, with the engine that is open in it. */
+export class AppPage extends ComponentHarness {
+  /** The heading of the open page: a page of the host, or an engine. */
+  async title(): Promise<string> {
+    return this.elementBy(role('heading', { level: 1 })).text()
+  }
+
+  /** The heading of the open route of an engine. */
+  async section(): Promise<string> {
+    return this.elementBy(role('heading', { level: 2 })).text()
+  }
+
+  /** What the engine shows from the service of the host. */
+  async person(): Promise<string> {
+    return this.elementBy(role('status')).text()
+  }
+
+  /** The URL of the link `name`. */
+  async href(name: string): Promise<string | null> {
+    return this.#link(name).attribute('href')
+  }
+
+  async follow(name: string): Promise<void> {
+    await this.#link(name).click()
+  }
+
+  async press(name: string): Promise<void> {
+    await this.elementBy(role('button', { name })).click()
+  }
+
+  #link(name: string) {
+    return this.elementBy(role('link', { name, exact: true }))
+  }
+}
+host({ host: role('document') })(AppPage)

@@ -2,6 +2,8 @@ packages:
   - 'packages/*'
   # The live demos of the site. Private: the release kit does not publish them.
   - demos
+  # The host app and the engines of the browser tests of @veneer-ts/engines. Private.
+  - packages/engines/tests/apps/*
 
 allowBuilds:
   bun: true
