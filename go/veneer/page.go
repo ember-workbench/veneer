@@ -13,6 +13,13 @@ import (
 const (
 	propsMediaType = "application/vnd.veneer.props+json"
 	maxPageStatus  = 599
+
+	headerAccept       = "Accept"
+	headerCacheControl = "Cache-Control"
+	headerConnection   = "Connection"
+	headerLocation     = "Location"
+	headerVary         = "Vary"
+	cacheNoStore       = "no-store"
 )
 
 type pageState struct {
@@ -43,8 +50,16 @@ func (client *Client) Page(request *http.Request, props Props) (*Result, error) 
 	if err := request.Context().Err(); err != nil {
 		return nil, err
 	}
-	if wantsProps(request.Header.Values("Accept")) {
-		return &Result{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}, "Cache-Control": {"no-store"}, "Vary": {"Accept"}}, Body: encoded}, nil
+	if wantsProps(request.Header.Values(headerAccept)) {
+		return &Result{
+			StatusCode: http.StatusOK,
+			Header: http.Header{
+				headerContentType:  {jsonMediaType},
+				headerCacheControl: {cacheNoStore},
+				headerVary:         {headerAccept},
+			},
+			Body: encoded,
+		}, nil
 	}
 	reply, err := client.renderPage(request, state)
 	if err != nil && !client.fallback(request.Context(), "page", err) {
@@ -70,7 +85,8 @@ func (client *Client) renderPage(request *http.Request, state pageState) (pageRe
 }
 
 func (reply pageReply) valid() bool {
-	if reply.Status < http.StatusOK || reply.Status > maxPageStatus || reply.Head == nil || reply.Body == nil || reply.Headers == nil {
+	if reply.Status < http.StatusOK || reply.Status > maxPageStatus ||
+		reply.Head == nil || reply.Body == nil || reply.Headers == nil {
 		return false
 	}
 	var state pageState
@@ -83,7 +99,7 @@ func (client *Client) renderedPage(reply pageReply) (*Result, error) {
 		if !localPath(location) {
 			return nil, ErrUnsafeRedirect
 		}
-		headers.Set("Location", location)
+		headers.Set(headerLocation, location)
 		return &Result{StatusCode: reply.Status, Header: headers}, nil
 	}
 	state, err := json.Marshal(reply.State)
@@ -94,10 +110,10 @@ func (client *Client) renderedPage(reply pageReply) (*Result, error) {
 }
 
 func (client *Client) pageResult(status int, headers http.Header, head, body string, state []byte) *Result {
-	headers.Set("Content-Type", "text/html; charset=utf-8")
-	vary := strings.Join(headers.Values("Vary"), ", ")
-	if !hasToken(vary, "Accept") && !hasToken(vary, "*") {
-		headers.Set("Vary", strings.TrimPrefix(vary+", Accept", ", "))
+	headers.Set(headerContentType, "text/html; charset=utf-8")
+	vary := strings.Join(headers.Values(headerVary), ", ")
+	if !hasToken(vary, headerAccept) && !hasToken(vary, "*") {
+		headers.Set(headerVary, strings.TrimPrefix(vary+", "+headerAccept, ", "))
 	}
 	return &Result{StatusCode: status, Header: headers, Body: []byte(client.document(head, body, string(state)))}
 }
@@ -140,7 +156,8 @@ func localPath(value string) bool {
 }
 
 func unsafePath(value string) bool {
-	return strings.HasPrefix(value, "//") || strings.Contains(value, "\\") || strings.ContainsFunc(value, func(char rune) bool { return char < 32 || char == 127 })
+	return strings.HasPrefix(value, "//") || strings.Contains(value, "\\") ||
+		strings.ContainsFunc(value, func(char rune) bool { return char < 32 || char == 127 })
 }
 
 func (client *Client) fallback(ctx context.Context, operation string, err error) bool {
@@ -155,7 +172,7 @@ func pageHeaders(values map[string]json.RawMessage) (http.Header, string) {
 	headers := make(http.Header)
 	var location, connection string
 	for name, raw := range values {
-		if strings.EqualFold(name, "connection") {
+		if strings.EqualFold(name, headerConnection) {
 			_ = json.Unmarshal(raw, &connection)
 		}
 	}
@@ -165,7 +182,7 @@ func pageHeaders(values map[string]json.RawMessage) (http.Header, string) {
 		if json.Unmarshal(raw, &value) != nil || !validHeader(name, value) {
 			continue
 		}
-		if name == "Location" {
+		if name == headerLocation {
 			location = value
 			continue
 		}
@@ -178,7 +195,9 @@ func pageHeaders(values map[string]json.RawMessage) (http.Header, string) {
 
 func ownedHeader(name string) bool {
 	switch name {
-	case "Content-Length", "Content-Type", "Content-Encoding", "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Te", "Trailer", "Transfer-Encoding", "Upgrade":
+	case "Content-Length", headerContentType, "Content-Encoding",
+		headerConnection, "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
+		"Te", "Trailer", "Transfer-Encoding", "Upgrade":
 		return true
 	default:
 		return false
@@ -188,7 +207,9 @@ func ownedHeader(name string) bool {
 func validHeader(name, value string) bool {
 	const token = "!#$%&'*+-.^_`|~"
 	if name == "" || strings.ContainsFunc(name, func(char rune) bool {
-		return !(char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' || strings.ContainsRune(token, char))
+		letter := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z'
+		digit := char >= '0' && char <= '9'
+		return !(letter || digit || strings.ContainsRune(token, char))
 	}) {
 		return false
 	}
@@ -203,7 +224,9 @@ func (client *Client) document(head, body, state string) string {
 	if client.cfg.Lang != "" {
 		html.WriteString(` lang="` + attribute.Replace(client.cfg.Lang) + `"`)
 	}
-	html.WriteString(">\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+	html.WriteString(">\n  <head>\n" +
+		"    <meta charset=\"utf-8\">\n" +
+		"    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
 	writeHead := func(part string) {
 		if part != "" {
 			html.WriteString("    " + part + "\n")
@@ -220,6 +243,12 @@ func (client *Client) document(head, body, state string) string {
 	if client.cfg.RootID != "" {
 		body = `<div id="` + attribute.Replace(client.cfg.RootID) + `">` + body + `</div>`
 	}
-	html.WriteString("  </head>\n  <body>" + body + `<script type="application/json" id="veneer-state">` + state + `</script>` + client.cfg.Assets.Body + "</body>\n</html>\n")
+	html.WriteString("  </head>\n  <body>")
+	html.WriteString(body)
+	html.WriteString(`<script type="application/json" id="veneer-state">`)
+	html.WriteString(state)
+	html.WriteString(`</script>`)
+	html.WriteString(client.cfg.Assets.Body)
+	html.WriteString("</body>\n</html>\n")
 	return html.String()
 }
