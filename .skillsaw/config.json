@@ -26,7 +26,8 @@
         "bench": 88,
         "demos": 83,
         "spikes/tooling": 79,
-        "spikes/tooling/editors": 81
+        "spikes/tooling/editors": 81,
+        "go": 96
       }
     }
   }

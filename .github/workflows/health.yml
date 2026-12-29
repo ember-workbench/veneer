@@ -27,4 +27,9 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: pipx install lizard==1.26.2
-      - run: npx -y @skillsaw/cli@0.26.0 quality gate
+      - run: |
+          status=0
+          npx -y @skillsaw/cli@0.26.0 quality gate --json > "$RUNNER_TEMP/health.json" || status=$?
+          cat "$RUNNER_TEMP/health.json"
+          node scripts/go-health.mjs "$RUNNER_TEMP/health.json"
+          exit "$status"
