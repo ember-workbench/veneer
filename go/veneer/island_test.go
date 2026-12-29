@@ -25,7 +25,7 @@ func TestIslandFixtures(t *testing.T) {
 				if err := json.NewDecoder(request.Body).Decode(&sent); err != nil || sent.Name != sample.Name {
 					t.Error("wrong island request")
 				}
-				_ = json.NewEncoder(writer).Encode(map[string]any{"status": 200, "html": sample.Markup})
+				_ = json.NewEncoder(writer).Encode(map[string]any{"status": http.StatusOK, "html": sample.Markup})
 			}))
 			defer server.Close()
 			client := clientFor(t, veneer.Config{SidecarURL: server.URL})
@@ -61,11 +61,11 @@ func TestIslandFallbackAndRefusal(t *testing.T) {
 	if _, err := client.Island(request, "Example", veneer.Props{"value": func() {}}); err == nil {
 		t.Error("accepted non-JSON props")
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { writer.WriteHeader(404) }))
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { writer.WriteHeader(http.StatusNotFound) }))
 	defer server.Close()
 	client = clientFor(t, veneer.Config{SidecarURL: server.URL})
 	var refusal *veneer.RenderError
-	if _, err := client.Island(request, "Unknown", nil); !errors.As(err, &refusal) || refusal.StatusCode != 404 {
+	if _, err := client.Island(request, "Unknown", nil); !errors.As(err, &refusal) || refusal.StatusCode != http.StatusNotFound {
 		t.Fatalf("wrong unknown-island error: %v", err)
 	}
 }
