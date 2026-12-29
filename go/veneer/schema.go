@@ -33,7 +33,13 @@ var limits = map[schemaKind]bounds{
 }
 
 var schemaNouns = map[schemaKind]string{
-	kindString: "a string", kindInteger: "an integer", kindNumber: "a number", kindBoolean: "true or false", kindNull: "null", kindArray: "a list", kindObject: "an object",
+	kindString:  "a string",
+	kindInteger: "an integer",
+	kindNumber:  "a number",
+	kindBoolean: "true or false",
+	kindNull:    "null",
+	kindArray:   "a list",
+	kindObject:  "an object",
 }
 
 func schemaType(node Node) (schemaKind, bool) {

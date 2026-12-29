@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	functionPrefix  = "/_veneer/fn/"
-	maxFunctionBody = 65_536
-	jsonMediaType   = "application/json"
+	functionPrefix       = "/_veneer/fn/"
+	maxFunctionBody      = 65_536
+	headerVeneerFunction = "Veneer-Function"
 )
 
 type errorKind string
@@ -39,25 +39,27 @@ type functionReply struct {
 func (client *Client) FunctionHandler(reg *Registry) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		reply := client.handleFunction(writer, request, reg)
-		writer.Header().Set("Content-Type", jsonMediaType)
-		writer.Header().Set("Cache-Control", "no-store")
-		writer.WriteHeader(reply.status)
-		_, _ = writer.Write(reply.body)
+		writer.Header().Set(headerContentType, jsonMediaType)
+		writer.Header().Set(headerCacheControl, cacheNoStore)
+		result := Result{StatusCode: reply.status, Body: reply.body}
+		_ = result.WriteResponse(writer)
 	})
 }
 
-func (client *Client) handleFunction(writer http.ResponseWriter, request *http.Request, reg *Registry) functionReply {
+func (client *Client) handleFunction(
+	writer http.ResponseWriter, request *http.Request, reg *Registry,
+) functionReply {
 	if request.Method != http.MethodPost {
 		return errorReply(http.StatusMethodNotAllowed, invalid, nil)
 	}
-	if !client.allowedOrigin(request) || request.Header.Get("Veneer-Function") != "1" {
+	if !client.allowedOrigin(request) || request.Header.Get(headerVeneerFunction) != "1" {
 		return errorReply(http.StatusForbidden, forbidden, nil)
 	}
 	entry, found := findFunction(reg, request.URL.Path)
 	if !found {
 		return errorReply(http.StatusNotFound, notFound, nil)
 	}
-	media, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	media, _, _ := mime.ParseMediaType(request.Header.Get(headerContentType))
 	if media != jsonMediaType {
 		return errorReply(http.StatusUnsupportedMediaType, invalid, nil)
 	}
@@ -178,5 +180,8 @@ func encodeReply(status int, value any) functionReply {
 }
 
 func failureReply() functionReply {
-	return functionReply{status: http.StatusInternalServerError, body: []byte(`{"ok":false,"error":{"kind":"failed"}}`)}
+	return functionReply{
+		status: http.StatusInternalServerError,
+		body:   []byte(`{"ok":false,"error":{"kind":"failed"}}`),
+	}
 }

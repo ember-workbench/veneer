@@ -92,7 +92,12 @@ func (reg *Registry) Manifest() ([]byte, error) {
 	entries := make([]map[string]any, 0, len(reg.entries))
 	for _, name := range slices.Sorted(maps.Keys(reg.entries)) {
 		entry := reg.entries[name]
-		entries = append(entries, map[string]any{"name": entry.Name, "runtime": entry.Runtime, "args": entry.Args, "result": entry.Result})
+		entries = append(entries, map[string]any{
+			"name":    entry.Name,
+			"runtime": entry.Runtime,
+			"args":    entry.Args,
+			"result":  entry.Result,
+		})
 	}
 	var data bytes.Buffer
 	enc := json.NewEncoder(&data)
