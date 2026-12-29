@@ -67,7 +67,7 @@ func TestRealSidecar(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/posts/3", nil)
 	props := veneer.Props{"post": veneer.Props{"title": "From Go", "tags": []string{"a", "b"}}}
 	page, err := client.Page(request, props)
-	if err != nil || page.StatusCode != 200 || !strings.Contains(string(page.Body), "<h1>From Go</h1>") {
+	if err != nil || page.StatusCode != http.StatusOK || !strings.Contains(string(page.Body), "<h1>From Go</h1>") {
 		t.Fatalf("post render failed: %v", err)
 	}
 	markup, err := client.Island(request, "PostCard", props)
@@ -76,10 +76,10 @@ func TestRealSidecar(t *testing.T) {
 	}
 	refused := clientFor(t, veneer.Config{SidecarURL: address, Token: "wrong-token"})
 	var refusal *veneer.RenderError
-	if _, err := refused.Page(request, props); !errors.As(err, &refusal) || refusal.StatusCode != 401 {
+	if _, err := refused.Page(request, props); !errors.As(err, &refusal) || refusal.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wanted 401, got %v", err)
 	}
-	if _, err := refused.Island(request, "PostCard", props); !errors.As(err, &refusal) || refusal.StatusCode != 401 {
+	if _, err := refused.Island(request, "PostCard", props); !errors.As(err, &refusal) || refusal.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wanted 401, got %v", err)
 	}
 	fallback, err := client.Page(httptest.NewRequest(http.MethodGet, "/broken", nil), props)
@@ -93,7 +93,7 @@ func TestRealSidecar(t *testing.T) {
 	}
 	writer := httptest.NewRecorder()
 	client.FunctionHandler(reg).ServeHTTP(writer, fixtureHTTP(fixtureRequest{Method: http.MethodPost, Path: "/_veneer/fn/refresh-js", Body: `{"args":{}}`, Headers: map[string]string{"Origin": "http://app.test", "Content-Type": "application/json", "Veneer-Function": "1"}}))
-	if writer.Code != 200 || writer.Body.String() != `{"ok":true,"value":null,"refresh":true}` {
+	if writer.Code != http.StatusOK || writer.Body.String() != `{"ok":true,"value":null,"refresh":true}` {
 		t.Fatalf("wrong JS reply: %d %s", writer.Code, writer.Body.String())
 	}
 }
