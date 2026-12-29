@@ -6,7 +6,7 @@
     <title>Guide: server functions · Veneer</title>
     <meta
       name="description"
-      content="The Veneer guide to server functions: declare a function in Rails, Django, Laravel or Node, and call it from an Ember component with a typed import."
+      content="The Veneer guide to server functions: declare a function in Rails, Django, Laravel, Node or Go, and call it from an Ember component with a typed import."
     />
     <link rel="canonical" href="https://ember-workbench.dev/veneer/guide/server-functions/" />
     <meta name="theme-color" content="#1b1c1e" />
@@ -365,6 +365,7 @@
               <li><a href="#host-hono">Hono</a></li>
               <li><a href="#host-nestjs">NestJS</a></li>
               <li><a href="#host-next">Next.js</a></li>
+              <li><a href="#host-go">Go with net/http</a></li>
             </ul>
           </nav>
 
@@ -1926,6 +1927,16 @@
               </div>
               <!-- /code-variants -->
             </div>
+          </section>
+
+          <section class="guide-host" id="host-go" aria-labelledby="host-go-title">
+            <h3 id="host-go-title">Go with net/http <span class="tag">Built</span></h3>
+            <p>
+              Register the function and its schema with <code>Registry.Register</code>, serve
+              <code>client.FunctionHandler(registry)</code> at <code>/_veneer/fn/</code>, and export
+              the manifest with <code>registry.Manifest()</code>.
+              <a href="../go/index.html#functions">See the Go server-function example</a>.
+            </p>
           </section>
         </section>
 

@@ -147,6 +147,12 @@
             returned markup into a trusted HTML slot and load the island boot script.
           </p>
           <p>
+            Go's JSON encoder sorts map keys. For a nested prop whose JSON key order matters, use a
+            struct with fields in the desired order or pass existing JSON as
+            <code>json.RawMessage</code>. This applies to both <code>Page</code> and
+            <code>Island</code>.
+          </p>
+          <p>
             The <a href="../../demos/ssr-islands/index.html">SSR and islands demo</a> uses Hono as
             the live host. The equivalent Go calls are <code>Page</code> and <code>Island</code>.
           </p>
