@@ -148,8 +148,9 @@ export class EngineRouterService extends Service {
    * Runs the model hooks of an active route of the engine again, and those of its child routes.
    * With no name, it refreshes each active route of the engine.
    */
-  refresh(name = 'application'): Transition {
-    if (isUrl(name)) return this.#host.refresh(name)
+  refresh(name?: string): Transition {
+    // As in `RouterService` of Ember, an empty name is no name.
+    name ||= 'application'
     // `refresh` of the host looks the route up in the host, and the host has no route of the
     // engine. So the route refreshes itself.
     const route = this.#engine.lookup(`route:${name}`) as Route | undefined

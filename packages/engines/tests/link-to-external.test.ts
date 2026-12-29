@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type ApplicationInstance from '@ember/application/instance'
 import { destroy } from '@ember/destroyable'
 import { array, hash } from '@ember/helper'
-import { renderSettled } from '@ember/renderer'
+import { renderComponent, renderSettled } from '@ember/renderer'
 import { trackedObject } from '@ember/reactive/collections'
 import { template } from '@ember/template-compiler/runtime'
 import { dom } from '@harnessed-ts/dom'
@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event'
 import { LinkToExternal } from '@veneer-ts/engines'
 import { openPage, type Page } from '../../ember/tests/support/dom'
 import { LinkHarness } from './support/harnesses'
-import { bootHost, engineClass, hostRouter } from './support/host'
+import { bootHost, engineClass, hostRouter, mount } from './support/host'
 
 let page: Page
 let host: ApplicationInstance
@@ -27,8 +27,8 @@ afterEach(async () => {
   await page.close()
 })
 
-/** Opens `url` in a host that mounts an engine at two places. The engine renders `source`. */
-async function open(source: string, url = '/blog'): Promise<LinkHarness> {
+/** Boots a host that mounts an engine at two places. The engine renders `source`. */
+async function start(source: string): Promise<void> {
   const scope = () => ({ LinkToExternal, array, hash, state })
   host = await bootHost(
     {
@@ -58,6 +58,11 @@ async function open(source: string, url = '/blog'): Promise<LinkHarness> {
     },
     page.document,
   )
+}
+
+/** Opens `url` in the host of `start`. */
+async function open(source: string, url = '/blog'): Promise<LinkHarness> {
+  await start(source)
   await host.visit(url)
   await renderSettled()
   return new LinkHarness(
@@ -117,6 +122,25 @@ describe('the URL', () => {
     state.model = '7'
     await renderSettled()
     await link.href.should.equal('/items/7')
+  })
+
+  it('is absent before the first transition when the route needs a model', async () => {
+    await start('')
+    const engine = mount(host, 'blog')
+    await engine.boot()
+    const links = template(
+      '<LinkToExternal @route="home">Home</LinkToExternal>' +
+        '<LinkToExternal @route="item">Item</LinkToExternal>',
+      { scope: () => ({ LinkToExternal }) },
+    )
+    renderComponent(links, {
+      owner: engine,
+      into: page.document.body,
+      env: { document: page.document, isInteractive: true, hasDOM: true },
+    })
+    await renderSettled()
+    const urls = [...page.document.querySelectorAll('a')].map(link => link.getAttribute('href'))
+    expect(urls).toEqual(['/account', null])
   })
 
   it('takes the name of a host route in a template of the host', async () => {
@@ -181,6 +205,17 @@ describe('a click', () => {
     await open('<LinkToExternal @route="item" @model={{state.model}}>Item</LinkToExternal>')
     const transitionTo = vi.spyOn(hostRouter(host), 'transitionTo')
     expect(click('Item')).toBe(false)
+    expect(transitionTo).not.toHaveBeenCalled()
+  })
+
+  it('that a listener of the page stopped does nothing', async () => {
+    await open('<LinkToExternal @route="home">Home</LinkToExternal>')
+    const transitionTo = vi.spyOn(hostRouter(host), 'transitionTo')
+    page.document.addEventListener('click', event => event.preventDefault(), {
+      capture: true,
+      once: true,
+    })
+    click('Home')
     expect(transitionTo).not.toHaveBeenCalled()
   })
 

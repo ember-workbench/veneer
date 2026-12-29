@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type ApplicationInstance from '@ember/application/instance'
 import { destroy } from '@ember/destroyable'
 import type EngineInstance from '@ember/engine/instance'
+import EmberObject, { computed, get } from '@ember/object'
 import { renderSettled } from '@ember/renderer'
 import Route from '@ember/routing/route'
 import type RouterService from '@ember/routing/router-service'
@@ -128,7 +129,8 @@ describe('the names of the routes', () => {
     const asked = calls('isActive')
     expect(router.isActive('post', 1)).toBe(true)
     expect(router.isActiveExternal('home')).toBe(true)
-    expect(asked).toEqual([['blog.post', 1], ['account']])
+    expect(router.isActiveExternal('item', 42)).toBe(true)
+    expect(asked).toEqual([['blog.post', 1], ['account'], ['item', 42]])
   })
 
   it('refreshes an external route', () => {
@@ -167,6 +169,16 @@ describe('the current route', () => {
     expect(router.currentRouteName).toBeNull()
   })
 
+  it('is a dependency of a classic computed property', async () => {
+    const page = EmberObject.extend({
+      router,
+      route: computed('router.currentRouteName', () => router.currentRouteName),
+    }).create()
+    expect(get(page, 'route')).toBeNull()
+    await host.visit('/blog/post/7')
+    expect(get(page, 'route')).toBe('post')
+  })
+
   it('is "application" when the route of the mount point is current', () => {
     vi.spyOn(external, 'currentRouteName', 'get').mockReturnValue('blog')
     expect(router.currentRouteName).toBe('application')
@@ -202,6 +214,13 @@ describe('refresh', () => {
   it('refreshes all the routes of the engine with no name', async () => {
     await mounted().refresh()
     expect(models).toEqual(['7', '7'])
+  })
+
+  it('reads an empty name as no name, and does not refresh the host', async () => {
+    const refresh = vi.spyOn(external, 'refresh')
+    await mounted().refresh('')
+    expect(models).toEqual(['7', '7'])
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('refuses a route that is not active, and a route that does not exist', async () => {
@@ -264,6 +283,15 @@ describe('the route events', () => {
     expect(target.add).not.toHaveBeenCalled()
   })
 
+  it('reach a second target after `off` for the first target', async () => {
+    const [first, second] = [{ add: vi.fn() }, { add: vi.fn() }]
+    router.on('routeDidChange', first, 'add').on('routeDidChange', second, 'add')
+    router.off('routeDidChange', first, 'add')
+    await host.visit('/account')
+    expect(first.add).not.toHaveBeenCalled()
+    expect(second.add).toHaveBeenCalledTimes(1)
+  })
+
   it('reach a listener of `one` one time', async () => {
     const listener = vi.fn()
     router.one('routeDidChange', listener)
@@ -289,5 +317,13 @@ describe('the route events', () => {
     await host.visit('/account')
     expect(inEngine).not.toHaveBeenCalled()
     expect(inHost).toHaveBeenCalledTimes(1)
+  })
+
+  it('leave no listener on the host when Ember destroys the engine', async () => {
+    const onHost = () => [external.has('routeWillChange'), external.has('routeDidChange')]
+    expect(onHost()).toEqual([true, true])
+    destroy(engine)
+    await renderSettled()
+    expect(onHost()).toEqual([false, false])
   })
 })

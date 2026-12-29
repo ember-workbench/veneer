@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type ApplicationInstance from '@ember/application/instance'
 import EngineInstance from '@ember/engine/instance'
 import Service from '@ember/service'
-import { EngineRouterService } from '@veneer-ts/engines'
-import { bootHost, engineClass, type HostOptions } from './support/host'
+import { EngineRouterService, type HostEngines } from '@veneer-ts/engines'
+import { bootHost, engineClass, engineRouter, hostRouter, type HostOptions } from './support/host'
 
 class Session extends Service {
   user = 'ada'
@@ -141,6 +141,36 @@ describe('Engine', () => {
     const engine = await build('blog')
     expect(engine.boot()).toBe(engine.boot())
     expect(engine.hasRegistration('service:router')).toBe(true)
+  })
+
+  it('wires the engine one time for two boots', async () => {
+    const engine = await build(
+      'blog',
+      { services: ['session'] },
+      { blog: { dependencies: { services: ['session'] } } },
+    )
+    await engine.boot()
+    // Ember refuses to register a service again after its first lookup.
+    expect(engine.lookup('service:session')).toBeInstanceOf(Session)
+    expect(() => engine.boot()).not.toThrow()
+  })
+
+  it('takes its needs from the engine that builds it, and has the router of the app', async () => {
+    const needs = { services: ['session'] }
+    const Inner = engineClass('inner', needs)
+    class Outer extends engineClass('outer', needs, { './engines/inner': Inner }) {
+      engines: HostEngines = { inner: { dependencies: needs } }
+    }
+    host = await bootHost({
+      engines: { outer: { dependencies: needs } },
+      modules: { './services/session': Session, './engines/outer': Outer },
+    })
+    const outer = host.buildChildEngineInstance('outer')
+    await outer.boot()
+    const inner = outer.buildChildEngineInstance('inner')
+    await inner.boot()
+    expect(inner.lookup('service:session')).toBe(host.lookup('service:session'))
+    expect(engineRouter(inner).externalRouter).toBe(hostRouter(host))
   })
 
   it('keeps a router service that the engine has', async () => {
