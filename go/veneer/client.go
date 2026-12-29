@@ -25,16 +25,24 @@ const (
 	defaultSidecarURL      = "http://127.0.0.1:4300"
 	defaultTimeout         = 2 * time.Second
 	defaultFunctionTimeout = 12 * time.Second
+
+	sidecarDialTimeout         = 30 * time.Second
+	sidecarKeepAliveInterval   = 30 * time.Second
+	sidecarIdleConnTimeout     = 90 * time.Second
+	sidecarTLSHandshakeTimeout = 10 * time.Second
+
+	firstVisibleASCII = '!'
+	lastVisibleASCII  = '~'
 )
 
 var sidecarTransport = &http.Transport{
 	DialContext: (&net.Dialer{
-		Timeout:   30 * time.Second,
-		KeepAlive: 30 * time.Second,
+		Timeout:   sidecarDialTimeout,
+		KeepAlive: sidecarKeepAliveInterval,
 	}).DialContext,
 	ForceAttemptHTTP2:   true,
-	IdleConnTimeout:     90 * time.Second,
-	TLSHandshakeTimeout: 10 * time.Second,
+	IdleConnTimeout:     sidecarIdleConnTimeout,
+	TLSHandshakeTimeout: sidecarTLSHandshakeTimeout,
 }
 
 // Client connects to a sidecar and is safe for concurrent requests.
@@ -55,7 +63,9 @@ func NewClient(cfg Config) (*Client, error) {
 		return nil, errors.New("veneer: invalid sidecar URL")
 	}
 	cfg.Token = cmp.Or(cfg.Token, os.Getenv("VENEER_TOKEN"))
-	if strings.ContainsFunc(cfg.Token, func(char rune) bool { return char < 33 || char > 126 }) {
+	if strings.ContainsFunc(cfg.Token, func(char rune) bool {
+		return char < firstVisibleASCII || char > lastVisibleASCII
+	}) {
 		return nil, errors.New("veneer: invalid sidecar token")
 	}
 	if cfg.Token == "" && !loopback(base.Hostname()) {
