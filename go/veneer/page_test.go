@@ -1,6 +1,7 @@
 package veneer_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -172,6 +173,100 @@ func TestPropsAcceptFixtures(t *testing.T) {
 			t.Errorf("wrong props answer for %q: %v", sample.Accept, err)
 		}
 	}
+}
+
+func TestPropsAnswerFixtures(t *testing.T) {
+	type propsFixture struct {
+		MediaType string
+		Headers   map[string]string
+		Answers   []struct {
+			Name, Body string
+			Status     int
+			State      struct {
+				URL, CSRF string
+				Props     map[string]json.RawMessage
+			}
+		}
+	}
+	data := fixture[propsFixture](t, "props-answers")
+	transport := transportFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("props refresh must not call the sidecar")
+	})
+	client := clientFor(t, veneer.Config{
+		SidecarURL: "http://127.0.0.1",
+		HTTPClient: &http.Client{Transport: transport},
+	})
+	for _, sample := range data.Answers {
+		t.Run(sample.Name, func(t *testing.T) {
+			if sample.State.CSRF != "" {
+				t.Skip("fixture is for hosts that issue CSRF tokens")
+			}
+			request := httptest.NewRequest(http.MethodGet, sample.State.URL, nil)
+			request.Header.Set("Accept", data.MediaType)
+			result, err := client.Page(request, fixtureProps(sample.State.Props))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.StatusCode != http.StatusOK {
+				t.Fatalf("default status = %d, want %d", result.StatusCode, http.StatusOK)
+			}
+			result.StatusCode = sample.Status
+			writer := httptest.NewRecorder()
+			if err := result.WriteResponse(writer); err != nil {
+				t.Fatal(err)
+			}
+			if writer.Code != sample.Status || writer.Body.String() != sample.Body {
+				t.Errorf("got %d %s, want %d %s", writer.Code, writer.Body, sample.Status, sample.Body)
+			}
+			if len(writer.Header()) != len(data.Headers) {
+				t.Errorf("unexpected response headers: %v", writer.Header())
+			}
+			for name, expected := range data.Headers {
+				if values := writer.Header().Values(name); len(values) != 1 || values[0] != expected {
+					t.Errorf("%s = %q, want %q", name, values, expected)
+				}
+			}
+		})
+	}
+}
+
+func fixtureProps(values map[string]json.RawMessage) veneer.Props {
+	props := make(veneer.Props, len(values))
+	for name, value := range values {
+		props[name] = value
+	}
+	return props
+}
+
+func TestPageRejectsCancellationDuringBodyRead(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	body := `{"status":200,"head":"","body":"rendered","state":{"url":"/","props":{}}}`
+	transport := transportFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(cancelOnRead{Reader: strings.NewReader(body), cancel: cancel}),
+		}, nil
+	})
+	client := clientFor(t, veneer.Config{
+		SidecarURL: "http://127.0.0.1",
+		HTTPClient: &http.Client{Transport: transport},
+	})
+	request := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	result, err := client.Page(request, nil)
+	if result != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Page() = %v, %v; want nil, context.Canceled", result, err)
+	}
+}
+
+type cancelOnRead struct {
+	io.Reader
+	cancel context.CancelFunc
+}
+
+func (reader cancelOnRead) Read(buffer []byte) (int, error) {
+	reader.cancel()
+	return reader.Reader.Read(buffer)
 }
 
 type failingWriter struct{ *httptest.ResponseRecorder }
