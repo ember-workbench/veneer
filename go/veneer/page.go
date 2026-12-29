@@ -49,7 +49,7 @@ func (client *Client) Page(request *http.Request, props Props) (*Result, error) 
 	state := pageState{URL: path, Props: objectOrEmpty(props), Form: form}
 	result, err := client.buildPage(request, state)
 	if err == nil && deletion != "" {
-		result.Header.Add("Set-Cookie", deletion)
+		result.Header.Add(headerSetCookie, deletion)
 		result.Header.Set("Cache-Control", "no-store")
 	}
 	return result, err

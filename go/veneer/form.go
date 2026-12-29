@@ -210,13 +210,15 @@ func (client *Client) postForm(request *http.Request, reg *Registry, data []byte
 		return errorReply(http.StatusNotFound, notFound, nil)
 	}
 	reply := client.dispatch(request, entry, readFormArgs(entry.Args, fields))
-	if reply.status == http.StatusNotFound || request.Header.Get("Veneer-Function") == "1" {
+	if reply.status == http.StatusNotFound || request.Header.Get(headerVeneerFunction) == "1" {
 		return reply
 	}
 	return formRedirect(request, entry, fields, reply)
 }
 
-func formRedirect(request *http.Request, entry functionEntry, fields formFields, reply functionReply) functionReply {
+func formRedirect(
+	request *http.Request, entry functionEntry, fields formFields, reply functionReply,
+) functionReply {
 	path := "/"
 	if parts := fields.values["_veneer_return"]; len(parts) > 0 {
 		back := parts[len(parts)-1]
@@ -224,7 +226,7 @@ func formRedirect(request *http.Request, entry functionEntry, fields formFields,
 			path = back
 		}
 	}
-	headers := http.Header{"Location": {path}}
+	headers := http.Header{headerLocation: {path}}
 	if reply.status != http.StatusOK {
 		var outcome struct {
 			Error json.RawMessage `json:"error"`
@@ -233,7 +235,7 @@ func formRedirect(request *http.Request, entry functionEntry, fields formFields,
 			state := formState{Name: entry.Name, Error: outcome.Error}
 			values := cookieValues(entry.Args, fields)
 			state.Values, _ = wireJSON(values)
-			headers.Set("Set-Cookie", encodeFormCookie(request, state))
+			headers.Set(headerSetCookie, encodeFormCookie(request, state))
 		}
 	}
 	return functionReply{status: http.StatusSeeOther, headers: headers}

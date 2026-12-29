@@ -9,7 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-const maxCookieJSON = 3000
+const (
+	headerSetCookie = "Set-Cookie"
+	maxCookieJSON   = 3000
+	formCookieAge   = 60
+	deleteCookieAge = -1
+)
 
 type formState struct {
 	Name   string          `json:"name"`
@@ -24,12 +29,17 @@ func formCookieName(request *http.Request) string {
 	return "veneer-form"
 }
 
-func formCookieHeader(request *http.Request, value, age string) string {
-	suffix := ""
-	if request.TLS != nil {
-		suffix = "; Secure"
+func formCookieHeader(request *http.Request, value string, maxAge int) string {
+	cookie := http.Cookie{
+		Name:     formCookieName(request),
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		SameSite: http.SameSiteLaxMode,
+		HttpOnly: true,
+		Secure:   request.TLS != nil,
 	}
-	return formCookieName(request) + "=" + value + "; Path=/; Max-Age=" + age + "; SameSite=Lax; HttpOnly" + suffix
+	return cookie.String()
 }
 
 func encodeFormCookie(request *http.Request, state formState) string {
@@ -42,7 +52,7 @@ func encodeFormCookie(request *http.Request, state formState) string {
 		state.Error = json.RawMessage(`{"kind":"invalid"}`)
 		data, _ = wireJSON(state)
 	}
-	return formCookieHeader(request, base64.RawURLEncoding.EncodeToString(data), "60")
+	return formCookieHeader(request, base64.RawURLEncoding.EncodeToString(data), formCookieAge)
 }
 
 func takeFormCookie(request *http.Request) (json.RawMessage, string) {
@@ -50,7 +60,7 @@ func takeFormCookie(request *http.Request) (json.RawMessage, string) {
 	if !found {
 		return nil, ""
 	}
-	deletion := formCookieHeader(request, "", "0")
+	deletion := formCookieHeader(request, "", deleteCookieAge)
 	if len(value) > base64.RawURLEncoding.EncodedLen(maxCookieJSON) {
 		return nil, deletion
 	}
@@ -83,7 +93,8 @@ func validFormState(data []byte) bool {
 		return false
 	}
 	var name string
-	if json.Unmarshal(fields["name"], &name) != nil || !functionName.MatchString(name) || !validFormError(fields["error"]) {
+	if json.Unmarshal(fields["name"], &name) != nil ||
+		!functionName.MatchString(name) || !validFormError(fields["error"]) {
 		return false
 	}
 	return fields["values"] == nil || textObject(fields["values"], true)

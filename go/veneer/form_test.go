@@ -51,13 +51,14 @@ func TestFormFixtures(t *testing.T) {
 				t.Fatalf("got %d %s; want %d %s", writer.Code, writer.Body.String(), sample.Response.Status, sample.Response.Body)
 			}
 			for key, value := range sample.Response.Headers {
+				if strings.EqualFold(key, "Set-Cookie") {
+					continue
+				}
 				if got := writer.Header().Get(key); got != value {
 					t.Fatalf("header %s differs: got %q, want %q", key, got, value)
 				}
 			}
-			if writer.Header().Get("Set-Cookie") != sample.Response.Headers["set-cookie"] {
-				t.Error("wrong cookie")
-			}
+			assertFormCookie(t, writer.Header().Values("Set-Cookie"), sample.Response.Headers["set-cookie"])
 		})
 	}
 }
@@ -154,9 +155,32 @@ func TestFormCookieOnPropsRefresh(t *testing.T) {
 			if _, err := request.Cookie(name); err != nil {
 				deletion = ""
 			}
-			if got := result.Header.Get("Set-Cookie"); got != deletion {
-				t.Errorf("got %q; want %q", got, deletion)
-			}
+			assertFormCookie(t, result.Header.Values("Set-Cookie"), deletion)
 		})
+	}
+}
+
+func assertFormCookie(t *testing.T, values []string, expected string) {
+	t.Helper()
+	if expected == "" {
+		if len(values) != 0 {
+			t.Fatalf("expected no cookie, got %d", len(values))
+		}
+		return
+	}
+	if len(values) != 1 {
+		t.Fatalf("expected one cookie, got %d", len(values))
+	}
+	got, err := http.ParseSetCookie(values[0])
+	if err != nil {
+		t.Fatalf("invalid response cookie: %v", err)
+	}
+	want, err := http.ParseSetCookie(expected)
+	if err != nil {
+		t.Fatalf("invalid fixture cookie: %v", err)
+	}
+	got.Raw, want.Raw = "", ""
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("cookie = %q, want %q", values[0], expected)
 	}
 }
