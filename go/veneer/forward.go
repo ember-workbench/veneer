@@ -1,0 +1,131 @@
+package veneer
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"reflect"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+func readManifest(data []byte, reg *Registry) error {
+	var manifest struct {
+		Version   int             `json:"version"`
+		Functions []functionEntry `json:"functions"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if !json.Valid(data) || decoder.Decode(&manifest) != nil || manifest.Version != 1 || manifest.Functions == nil {
+		return errors.New("veneer: invalid JavaScript manifest")
+	}
+	for _, entry := range manifest.Functions {
+		if entry.Runtime != runtimeJS || !functionName.MatchString(entry.Name) {
+			return errors.New("veneer: invalid JavaScript function declaration")
+		}
+		validators, err := compileSchema(entry.Schema)
+		if err != nil {
+			return errors.New("veneer: invalid JavaScript function declaration")
+		}
+		entry.validators = validators
+		if err := reg.add(entry); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (client *Client) forward(request *http.Request, entry functionEntry, args Props) functionReply {
+	if client.cfg.Token == "" {
+		return failureReply()
+	}
+	props, err := client.functionContext(request)
+	if err != nil {
+		return failureReply()
+	}
+	data, err := json.Marshal(struct {
+		Name    string `json:"name"`
+		Args    Props  `json:"args"`
+		Context Props  `json:"context"`
+	}{entry.Name, args, props})
+	if err != nil {
+		return failureReply()
+	}
+	status, body, err := client.call(request.Context(), "/function", data, client.cfg.FunctionTimeout)
+	if err != nil || bytes.Contains(body, []byte(client.cfg.Token)) {
+		return failureReply()
+	}
+	return forwardedReply(status, body, entry.validators.result)
+}
+
+func (client *Client) functionContext(request *http.Request) (Props, error) {
+	if client.cfg.FunctionContext == nil {
+		return Props{}, nil
+	}
+	props, err := client.cfg.FunctionContext(request)
+	return objectOrEmpty(props), err
+}
+
+func forwardedReply(status int, body []byte, schema *jsonschema.Schema) functionReply {
+	var object map[string]json.RawMessage
+	if json.Unmarshal(body, &object) != nil {
+		return failureReply()
+	}
+	switch status {
+	case http.StatusOK:
+		return forwardedSuccess(object, body, schema)
+	case http.StatusUnprocessableEntity:
+		if validFailure(object, invalid) {
+			return functionReply{status: status, body: body}
+		}
+	case http.StatusNotFound:
+		if validFailure(object, notFound) {
+			return functionReply{status: status, body: body}
+		}
+	}
+	return failureReply()
+}
+
+func forwardedSuccess(object map[string]json.RawMessage, body []byte, schema *jsonschema.Schema) functionReply {
+	var refresh *bool
+	var value any
+	if len(object) != 3 || string(object["ok"]) != "true" || json.Unmarshal(object["refresh"], &refresh) != nil || refresh == nil || json.Unmarshal(object["value"], &value) != nil {
+		return failureReply()
+	}
+	shaped, ok := shapeResult(schema, value)
+	if !ok {
+		return failureReply()
+	}
+	if reflect.DeepEqual(shaped, value) {
+		return functionReply{status: http.StatusOK, body: body}
+	}
+	return successReply(shaped, *refresh)
+}
+
+func validFailure(object map[string]json.RawMessage, kind errorKind) bool {
+	if len(object) != 2 || string(object["ok"]) != "false" {
+		return false
+	}
+	var detail map[string]json.RawMessage
+	if json.Unmarshal(object["error"], &detail) != nil {
+		return false
+	}
+	var got errorKind
+	if json.Unmarshal(detail["kind"], &got) != nil || got != kind {
+		return false
+	}
+	if kind == notFound {
+		return len(detail) == 1
+	}
+	var fields map[string][]string
+	if len(detail) != 2 || json.Unmarshal(detail["fields"], &fields) != nil || fields == nil {
+		return false
+	}
+	for _, messages := range fields {
+		if len(messages) == 0 {
+			return false
+		}
+	}
+	return true
+}

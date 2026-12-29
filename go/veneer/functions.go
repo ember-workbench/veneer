@@ -127,7 +127,11 @@ func (client *Client) dispatch(request *http.Request, entry functionEntry, input
 	if err := entry.validators.args.Validate(args); err != nil {
 		return argumentError(err, entry.Args, input)
 	}
-	return runGo(request, entry, handlerValue(args).(Props))
+	checked := handlerValue(args).(Props)
+	if entry.Runtime == runtimeJS {
+		return client.forward(request, entry, checked)
+	}
+	return runGo(request, entry, checked)
 }
 
 func runGo(request *http.Request, entry functionEntry, args Props) (reply functionReply) {
@@ -144,11 +148,15 @@ func runGo(request *http.Request, entry functionEntry, args Props) (reply functi
 	if !ok {
 		return failureReply()
 	}
+	return successReply(value, result.Refresh)
+}
+
+func successReply(value any, refresh bool) functionReply {
 	return encodeReply(http.StatusOK, struct {
 		OK      bool `json:"ok"`
 		Value   any  `json:"value"`
 		Refresh bool `json:"refresh"`
-	}{true, value, result.Refresh})
+	}{true, value, refresh})
 }
 
 func shapeResult(schema *jsonschema.Schema, input any) (any, bool) {
