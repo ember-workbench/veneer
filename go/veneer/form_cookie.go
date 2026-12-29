@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -109,20 +110,11 @@ func validFormError(raw json.RawMessage) bool {
 
 func onlyKeys(fields map[string]json.RawMessage, allowed ...string) bool {
 	for key := range fields {
-		if !contains(allowed, key) {
+		if !slices.Contains(allowed, key) {
 			return false
 		}
 	}
 	return true
-}
-
-func contains(items []string, value string) bool {
-	for _, item := range items {
-		if item == value {
-			return true
-		}
-	}
-	return false
 }
 
 func textObject(raw json.RawMessage, allowString bool) bool {
