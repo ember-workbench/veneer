@@ -3,11 +3,19 @@ package veneer
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"net/http"
 	"regexp"
+	"strings"
 )
 
 var islandName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]*$`)
+
+var islandTemplate = template.Must(template.New("island").Parse(
+	`<div data-veneer-island="{{.Name}}">` +
+		`<script type="application/json" data-veneer-props>{{.Props}}</script>` +
+		`<div data-veneer-root></div></div>`,
+))
 
 // Island returns rendered markup or the escaped props for a browser-only island.
 func (client *Client) Island(request *http.Request, name string, props Props) (string, error) {
@@ -37,7 +45,13 @@ func (client *Client) Island(request *http.Request, name string, props Props) (s
 	if !client.fallback(request.Context(), "island", err) {
 		return "", err
 	}
-	return `<div data-veneer-island="` + name + `">` +
-		`<script type="application/json" data-veneer-props>` + string(encoded) + `</script>` +
-		`<div data-veneer-root></div></div>`, nil
+	var rendered strings.Builder
+	data := struct {
+		Name  string
+		Props template.JS
+	}{name, template.JS(encoded)}
+	if err := islandTemplate.Execute(&rendered, data); err != nil {
+		return "", err
+	}
+	return rendered.String(), nil
 }
