@@ -90,7 +90,9 @@ func forwardedReply(status int, body []byte, schema *jsonschema.Schema) function
 func forwardedSuccess(object map[string]json.RawMessage, body []byte, schema *jsonschema.Schema) functionReply {
 	var refresh *bool
 	var value any
-	if len(object) != 3 || string(object["ok"]) != "true" || json.Unmarshal(object["refresh"], &refresh) != nil || refresh == nil || json.Unmarshal(object["value"], &value) != nil {
+	if len(object) != 3 || string(object["ok"]) != "true" ||
+		json.Unmarshal(object["refresh"], &refresh) != nil || refresh == nil ||
+		json.Unmarshal(object["value"], &value) != nil {
 		return failureReply()
 	}
 	shaped, ok := shapeResult(schema, value)
