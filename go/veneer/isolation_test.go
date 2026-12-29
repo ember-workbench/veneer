@@ -33,7 +33,13 @@ func TestConcurrentRequestsStaySeparate(t *testing.T) {
 		case <-request.Context().Done():
 			return
 		}
-		_ = json.NewEncoder(writer).Encode(map[string]any{"status": http.StatusOK, "head": "", "body": "", "headers": map[string]string{}, "state": state})
+		_ = json.NewEncoder(writer).Encode(map[string]any{
+			"status":  http.StatusOK,
+			"head":    "",
+			"body":    "",
+			"headers": map[string]string{},
+			"state":   state,
+		})
 	}))
 	defer server.Close()
 	client := clientFor(t, veneer.Config{SidecarURL: server.URL, Timeout: 5 * time.Second})
@@ -70,7 +76,17 @@ func TestIndependentRegistries(t *testing.T) {
 			}
 			for range 32 {
 				writer := httptest.NewRecorder()
-				client.FunctionHandler(reg).ServeHTTP(writer, fixtureHTTP(fixtureRequest{Method: http.MethodPost, Path: "/_veneer/fn/echo", Body: `{"args":{}}`, Headers: map[string]string{"Origin": "http://app.test", "Content-Type": "application/json", "Veneer-Function": "1"}}))
+				request := fixtureHTTP(fixtureRequest{
+					Method: http.MethodPost,
+					Path:   "/_veneer/fn/echo",
+					Body:   `{"args":{}}`,
+					Headers: map[string]string{
+						"Origin":          "http://app.test",
+						"Content-Type":    "application/json",
+						"Veneer-Function": "1",
+					},
+				})
+				client.FunctionHandler(reg).ServeHTTP(writer, request)
 				if writer.Code != http.StatusOK || writer.Body.String() != fmt.Sprintf(`{"ok":true,"value":%q,"refresh":false}`, value) {
 					t.Fatalf("unexpected reply %s", writer.Body.String())
 				}

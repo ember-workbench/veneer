@@ -70,9 +70,19 @@ func TestNativeFormCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	schema := veneer.Schema{
-		Args: veneer.Node{"type": "object", "additionalProperties": false, "required": []string{"details"}, "properties": map[string]any{
-			"details": veneer.Node{"type": []string{"object", "null"}, "additionalProperties": false, "required": []string{"name"}, "properties": map[string]any{"name": veneer.Node{"type": "string"}}},
-		}},
+		Args: veneer.Node{
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{"details"},
+			"properties": map[string]any{
+				"details": veneer.Node{
+					"type":                 []string{"object", "null"},
+					"additionalProperties": false,
+					"required":             []string{"name"},
+					"properties":           map[string]any{"name": veneer.Node{"type": "string"}},
+				},
+			},
+		},
 		Result: veneer.Node{"type": "null"},
 	}
 	var details any
@@ -82,9 +92,17 @@ func TestNativeFormCompatibility(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	client := clientFor(t, veneer.Config{Token: "test-token", HTTPClient: &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"ok":false,"error":{"kind":"not-found"}}`))}, nil
-	})}})
+	transport := transportFunc(func(_ *http.Request) (*http.Response, error) {
+		const notFoundBody = `{"ok":false,"error":{"kind":"not-found"}}`
+		return &http.Response{
+			StatusCode: http.StatusNotFound,
+			Body:       io.NopCloser(strings.NewReader(notFoundBody)),
+		}, nil
+	})
+	client := clientFor(t, veneer.Config{
+		Token:      "test-token",
+		HTTPClient: &http.Client{Transport: transport},
+	})
 	for _, sample := range []struct {
 		name, path, contentType, body string
 		status                        int

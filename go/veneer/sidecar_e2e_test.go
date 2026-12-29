@@ -24,7 +24,12 @@ func startSidecar(t *testing.T) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
-	process := exec.CommandContext(ctx, "node", "packages/ssr/dist/cli.js", "packages/ssr/tests/fixtures/blog-app.mjs", "--port", "0", "--functions", "packages/ssr/tests/functions/js-functions.ts")
+	process := exec.CommandContext(ctx, "node",
+		"packages/ssr/dist/cli.js",
+		"packages/ssr/tests/fixtures/blog-app.mjs",
+		"--port", "0",
+		"--functions", "packages/ssr/tests/functions/js-functions.ts",
+	)
 	process.Dir = "../.."
 	process.Env = append(os.Environ(), "VENEER_SIDECAR_TOKEN="+sidecarTestToken)
 	output, err := process.StdoutPipe()
@@ -92,7 +97,17 @@ func TestRealSidecar(t *testing.T) {
 		t.Fatal(err)
 	}
 	writer := httptest.NewRecorder()
-	client.FunctionHandler(reg).ServeHTTP(writer, fixtureHTTP(fixtureRequest{Method: http.MethodPost, Path: "/_veneer/fn/refresh-js", Body: `{"args":{}}`, Headers: map[string]string{"Origin": "http://app.test", "Content-Type": "application/json", "Veneer-Function": "1"}}))
+	call := fixtureHTTP(fixtureRequest{
+		Method: http.MethodPost,
+		Path:   "/_veneer/fn/refresh-js",
+		Body:   `{"args":{}}`,
+		Headers: map[string]string{
+			"Origin":          "http://app.test",
+			"Content-Type":    "application/json",
+			"Veneer-Function": "1",
+		},
+	})
+	client.FunctionHandler(reg).ServeHTTP(writer, call)
 	if writer.Code != http.StatusOK || writer.Body.String() != `{"ok":true,"value":null,"refresh":true}` {
 		t.Fatalf("wrong JS reply: %d %s", writer.Code, writer.Body.String())
 	}
