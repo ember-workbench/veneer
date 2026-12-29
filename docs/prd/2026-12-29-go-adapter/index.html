@@ -1015,7 +1015,17 @@ FunctionHandler --> Registry : resolves
 <section id="work-items">
 <h2>Work items</h2>
 <p>Eight proposed pull requests cover the module, its tests and the documentation. Write each test first and verify that it fails.</p>
-<p>The implementation is in a local stack. GitHub rejected the atomic push because the integration cannot update workflow files. No draft pull request or CI run started.</p>
+<p>The implementation is open for draft review. Each pull request links its GitHub Actions checks:</p>
+<ul>
+<li><a href="https://github.com/ember-workbench/veneer/pull/66">WI-1: Go host contract</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/67">WI-2: Sidecar client</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/68">WI-3: Page and props results</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/69">WI-4: Island markup</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/70">WI-5: Go function dispatch</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/71">WI-6: JavaScript forwarding</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/72">WI-7: Integration and guide</a></li>
+<li><a href="https://github.com/ember-workbench/veneer/pull/73">WI-8: Independent Go release verification</a></li>
+</ul>
 <article class="work" id="WI-1" data-depends="" data-reqs="FR-1 FR-2 FR-4 NFR-4" data-team="Veneer" data-issue=""><h3><span class="work-id">WI-1</span>Define the Go host contract</h3><details class="more"><summary>Show more</summary><div class="more-body"><p>Create <code>go/go.mod</code> with module path <code>github.com/ember-workbench/veneer/go</code>. Put package <code>veneer</code> in <code>go/veneer/</code>. Set the Go health threshold and test scores of 94 and 95. Verify that a missing score fails. Keep all other package thresholds unchanged. Define Config, Props, Result, Schema, Handler, FunctionResult and the error types. Check the public signatures in Go package tests with the standard library and Veneer. Load the shared fixtures without copies.</p><p><strong>Progress:</strong> The contract and Go health threshold pass local checks on 4881518.</p></div></details></article>
 <article class="work" id="WI-2" data-depends="WI-1" data-reqs="FR-3 FR-7 NFR-1 NFR-2" data-team="Veneer" data-issue=""><h3><span class="work-id">WI-2</span>Implement the sidecar client</h3><details class="more"><summary>Show more</summary><div class="more-body"><p>Check default and custom durations, the supplied HTTP client, errors.Is and errors.As. Test GET /health without a render. Test token redaction, header selection, timeouts, cancellation, concurrent users and refusal errors.</p><p><strong>Progress:</strong> The client and health endpoint pass local checks on 68be134.</p></div></details></article>
 <article class="work" id="WI-3" data-depends="WI-2" data-reqs="FR-1 FR-3 FR-6" data-team="Veneer" data-issue=""><h3><span class="work-id">WI-3</span>Build page and props results</h3><details class="more"><summary>Show more</summary><div class="more-body"><p>Check page bytes, local redirects, 404 results, props negotiation and fallback. Test WriteResponse with repeated headers and a writer that fails.</p><p><strong>Progress:</strong> The page bytes, redirects, props negotiation and response writer pass local checks on 97c5299.</p></div></details></article>
@@ -1084,7 +1094,8 @@ FunctionHandler --> Registry : resolves
 <tr><td>2026-12-29</td><td>Kenneth Buck (agent)</td><td>Separated guide snippets from the Go host tests. The tests reuse the shared Ember blog fixture.</td></tr>
 <tr><td>2026-12-29</td><td>Kenneth Buck (agent)</td><td>Confirmed the public import path and updated the Go example and release test. The module and tag prefix stay the same.</td></tr>
 <tr><td>2026-12-29</td><td>Kenneth Buck (agent)</td><td>Recorded Kenneth Buck’s approval of the PRD.</td></tr>
-<tr><td>2026-12-29</td><td>Kenneth Buck (agent)</td><td>Recorded local implementation and verification. Draft publication waits for GitHub workflow permission.</td></tr>
+<tr><td>2026-12-29</td><td>Kenneth Buck (agent)</td><td>Recorded local implementation and verification. Draft publication waited for GitHub workflow permission.</td></tr>
+<tr><td>2026-12-29</td><td>Kenneth Buck (agent)</td><td>Published the eight-branch stack for draft review and started GitHub Actions checks.</td></tr>
 </tbody></table></div></div></details>
 </section>
 <p class="foot">The <code>prd</code> skill of skillsaw wrote this page. The HTML in this file is the source of truth. The diagrams are the Mermaid sources in it.</p>
