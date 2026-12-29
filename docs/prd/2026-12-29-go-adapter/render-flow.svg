@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 156" font-family="system-ui,sans-serif" text-anchor="middle" font-size="15" fill="#17364a">
+<rect width="540" height="156" fill="#f6f8fa"/>
+<rect x="15" y="42" width="142" height="72" rx="10" fill="#dceaf3"/>
+<rect x="383" y="42" width="142" height="72" rx="10" fill="#dceaf3"/>
+<text x="86" y="83">Go adapter</text><text x="454" y="83">SSR service</text>
+<path d="M157 59H375l-7 -6m7 6 -7 6M383 97H165l7 -6m-7 6 7 6" stroke="#356181" stroke-width="2" fill="none"/>
+<text x="270" y="43">Render request</text><text x="270" y="124">HTML or error</text>
+</svg>
