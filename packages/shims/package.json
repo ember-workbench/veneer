@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/shims",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Veneer shims on private Ember APIs, each pinned to the Ember versions that CI tests.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",

@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/hono",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Veneer for Hono: render an Ember page or an island in a Hono route, with Web Request and Response.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
