@@ -86,9 +86,6 @@ func (err *RenderError) Error() string {
 
 var errNotReady = errors.New("veneer: operation not ready")
 
-// Page produces the HTTP result for a page request.
-func (*Client) Page(request *http.Request, props Props) (*Result, error) { return nil, errNotReady }
-
 // Island returns the markup of one island.
 func (*Client) Island(request *http.Request, name string, props Props) (string, error) {
 	return "", errNotReady
