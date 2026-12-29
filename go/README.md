@@ -89,3 +89,18 @@ shared Server Functions guide for a registry and router example.
 
 To adopt the adapter, start with one page. Check the sidecar, then enable islands and function
 routes. To roll back, restore the previous app and browser assets together and remove unused routes.
+
+## Checks
+
+From the repository root, run `pnpm test:go`. Build the Node packages with `pnpm build`, then run `pnpm test:go:e2e` to test the adapter against the real render sidecar.
+
+## Release the Go module
+
+The Go module has its own version. An npm release does not need a Go tag. A Go tag does not match the `v*` tag filter of the npm release workflow. A push to `main` can still start that workflow.
+
+1. Select the tested commit and a Go module version. Run the shared tests and the sidecar test before you release.
+2. Check whether `go/vX.Y.Z` exists on the remote. If it does, verify that it points to the selected commit. Stop if it points to a different commit. Do not move it.
+3. If the tag does not exist, create `go/vX.Y.Z` at the selected commit and push only that tag. The `go/` prefix is required because `go.mod` is in the `go/` directory. Do not create an npm tag for this release.
+4. In a clean Go project, run `go get github.com/ember-workbench/veneer/go@vX.Y.Z`. Import `github.com/ember-workbench/veneer/go/veneer` without an alias and build a call to `veneer.NewClient`.
+
+`go test ./... -run TestIndependentGoRelease` checks this process in a local Git fixture. It does not push tags or contact a module registry.
