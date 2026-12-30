@@ -11,6 +11,8 @@ import (
 	"sync"
 )
 
+var errInvalidFunctionSchema = errors.New("veneer: invalid function schema")
+
 var functionName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$`)
 
 type runtimeKind string
@@ -22,9 +24,10 @@ const (
 
 type functionEntry struct {
 	Schema
-	Name    string      `json:"name"`
-	Runtime runtimeKind `json:"runtime"`
-	handler Handler
+	Name       string      `json:"name"`
+	Runtime    runtimeKind `json:"runtime"`
+	handler    Handler
+	validators functionValidators
 }
 
 // Registry stores function declarations. Register functions before serving requests.
@@ -50,7 +53,13 @@ func (reg *Registry) Register(name string, schema Schema, handler Handler) error
 	if err != nil {
 		return err
 	}
-	return reg.add(functionEntry{Schema: checked, Name: name, Runtime: runtimeGo, handler: handler})
+	validators, err := compileSchema(checked)
+	if err != nil {
+		return errInvalidFunctionSchema
+	}
+	return reg.add(functionEntry{
+		Schema: checked, Name: name, Runtime: runtimeGo, handler: handler, validators: validators,
+	})
 }
 
 func copySchema(schema Schema) (Schema, error) {
@@ -59,8 +68,8 @@ func copySchema(schema Schema) (Schema, error) {
 	if err != nil {
 		return checked, errors.New("veneer: schema must contain JSON values")
 	}
-	if err := json.Unmarshal(data, &checked); err != nil || !validSchema(checked) {
-		return checked, errors.New("veneer: invalid function schema")
+	if err := json.Unmarshal(data, &checked); err != nil {
+		return checked, errInvalidFunctionSchema
 	}
 	return checked, nil
 }

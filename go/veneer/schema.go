@@ -1,14 +1,11 @@
 package veneer
 
 import (
-	"encoding/json"
-	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"strconv"
-	"strings"
-	"unicode/utf8"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 type schemaKind string
@@ -166,156 +163,75 @@ func sortRequired(required []any, properties map[string]any) bool {
 	return true
 }
 
+const maxSafeInteger = 1<<53 - 1
+
 func safeInteger(number float64) bool {
-	return math.Abs(number) <= 1<<53-1 && math.Trunc(number) == number
+	return math.Abs(number) <= maxSafeInteger && math.Trunc(number) == number
 }
 
-type issue struct{ path, message string }
-
-type validation struct {
-	issues []issue
-	shape  bool
+type functionValidators struct {
+	args, result *jsonschema.Schema
 }
 
-func (check *validation) value(schema Node, value any, path string) any {
-	if message := valueError(schema, value); message != "" {
-		check.issues = append(check.issues, issue{path, message})
-		return nil
-	}
-	switch typed := value.(type) {
-	case orderedObject:
-		return check.object(schema, typed, path)
-	case []any:
-		items, _ := schema["items"].(map[string]any)
-		for index, item := range typed {
-			typed[index] = check.value(items, item, fieldPath(path, strconv.Itoa(index)))
-		}
-	}
-	return value
+func compileSchema(schema Schema) (functionValidators, error) {
+	return compileSchemaWithLimit(schema, math.MaxInt)
 }
 
-func (check *validation) object(schema Node, object orderedObject, path string) Props {
-	properties, _ := schema["properties"].(map[string]any)
-	required, _ := schema["required"].([]any)
-	out := make(Props)
-	for _, key := range slices.Sorted(maps.Keys(properties)) {
-		next := fieldPath(path, key)
-		value, exists := object.values[key]
-		if exists {
-			child, _ := properties[key].(map[string]any)
-			out[key] = check.value(child, value, next)
-		} else if slices.Contains(required, any(key)) {
-			check.issues = append(check.issues, issue{next, "is required"})
-		}
+func compileSchemaWithLimit(schema Schema, maxCount int64) (functionValidators, error) {
+	if !validSchema(schema) {
+		return functionValidators{}, errInvalidFunctionSchema
 	}
-	if !check.shape {
-		for _, key := range object.keys {
-			if properties[key] == nil {
-				check.issues = append(check.issues, issue{fieldPath(path, key), "is not allowed"})
-			}
-		}
+	compiler := jsonschema.NewCompiler()
+	compiler.DefaultDraft(jsonschema.Draft2020)
+	const resource = "urn:veneer:function"
+	err := compiler.AddResource(resource, map[string]any{
+		"$defs": map[string]any{
+			"args":   schemaDocument(schema.Args, maxCount),
+			"result": schemaDocument(schema.Result, maxCount),
+		},
+	})
+	if err != nil {
+		return functionValidators{}, err
 	}
-	return out
+	args, err := compiler.Compile(resource + "#/$defs/args")
+	if err != nil {
+		return functionValidators{}, err
+	}
+	result, err := compiler.Compile(resource + "#/$defs/result")
+	return functionValidators{args: args, result: result}, err
 }
 
-func fieldPath(path, key string) string {
-	if path == "" {
-		return key
-	}
-	return path + "." + key
-}
-
-func valueError(schema Node, value any) string {
-	if valid, ok := schema["enum"].([]any); ok {
-		return enumError(valid, value)
-	}
-	name, nullable := schemaType(schema)
-	if nullable && value == nil {
-		return ""
-	}
-	if !hasType(name, value) {
-		suffix := ""
-		if nullable {
-			suffix = " or null"
-		}
-		return "must be " + schemaNouns[name] + suffix
-	}
-	return boundError(schema, limits[name], value)
-}
-
-func enumError(valid []any, value any) string {
-	switch value.(type) {
-	case string, float64:
-		if slices.Contains(valid, value) {
-			return ""
-		}
-	}
-	choices := make([]string, 0, len(valid))
-	for _, item := range valid {
-		encoded, _ := wireJSON(item)
-		choices = append(choices, string(encoded))
-	}
-	return "must be one of " + strings.Join(choices, ", ")
-}
-
-func hasType(name schemaKind, value any) bool {
+// The manifest retains the caller's bounds. The compiled document also enforces JavaScript's safe integer range.
+func schemaDocument(node Node, maxCount int64) map[string]any {
+	document := maps.Clone(map[string]any(node))
+	name, _ := schemaType(node)
 	switch name {
-	case kindString:
-		_, ok := value.(string)
-		return ok
 	case kindInteger:
-		number, ok := value.(float64)
-		return ok && safeInteger(number)
-	case kindNumber:
-		_, ok := value.(float64)
-		return ok
-	case kindBoolean:
-		_, ok := value.(bool)
-		return ok
-	case kindNull:
-		return value == nil
-	case kindArray:
-		_, ok := value.([]any)
-		return ok
-	case kindObject:
-		_, ok := value.(orderedObject)
-		return ok
-	default:
-		return false
-	}
-}
-
-func boundError(schema Node, bound bounds, value any) string {
-	var actual float64
-	switch value := value.(type) {
-	case float64:
-		actual = value
-	case string:
-		actual = float64(utf8.RuneCountInString(value))
-	case []any:
-		actual = float64(len(value))
-	default:
-		return ""
-	}
-	if min, ok := schema[bound.min].(float64); ok && actual < min {
-		return boundMessage(bound.noun, min, "more")
-	}
-	if max, ok := schema[bound.max].(float64); ok && actual > max {
-		return boundMessage(bound.noun, max, "fewer")
-	}
-	return ""
-}
-
-func boundMessage(noun string, value float64, direction string) string {
-	if noun == "" {
-		if direction == "fewer" {
-			direction = "less"
+		if minimum, ok := node["minimum"].(float64); !ok || minimum < -maxSafeInteger {
+			document["minimum"] = float64(-maxSafeInteger)
 		}
-		number, _ := json.Marshal(value)
-		return fmt.Sprintf("must be %s or %s", number, direction)
+		if maximum, ok := node["maximum"].(float64); !ok || maximum > maxSafeInteger {
+			document["maximum"] = float64(maxSafeInteger)
+		}
+	case kindObject:
+		properties := node["properties"].(map[string]any)
+		children := make(map[string]any, len(properties))
+		for key, child := range properties {
+			children[key] = schemaDocument(child.(map[string]any), maxCount)
+		}
+		document["properties"] = children
+	case kindArray:
+		document["items"] = schemaDocument(node["items"].(map[string]any), maxCount)
 	}
-	if value != 1 {
-		noun += "s"
+	bound := limits[name]
+	if bound.noun != "" {
+		if minimum, ok := node[bound.min].(float64); ok && minimum > float64(maxCount) {
+			delete(document, bound.min)
+			document["not"] = map[string]any{"type": string(name)}
+		}
+		if maximum, ok := node[bound.max].(float64); ok && maximum > float64(maxCount) {
+			delete(document, bound.max)
+		}
 	}
-	return fmt.Sprintf("must have %.0f %s or %s", value, noun, direction)
+	return document
 }

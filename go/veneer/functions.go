@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const (
@@ -121,12 +123,11 @@ func readArgs(data []byte) (orderedObject, bool) {
 }
 
 func (client *Client) dispatch(request *http.Request, entry functionEntry, input orderedObject) functionReply {
-	var check validation
-	args := check.object(entry.Args, input, "")
-	if len(check.issues) != 0 {
-		return errorReply(http.StatusUnprocessableEntity, invalid, check.issues)
+	args := schemaInstance(input, nil).(map[string]any)
+	if err := entry.validators.args.Validate(args); err != nil {
+		return argumentError(err, entry.Args, input)
 	}
-	return runGo(request, entry, args)
+	return runGo(request, entry, handlerValue(args).(Props))
 }
 
 func runGo(request *http.Request, entry functionEntry, args Props) (reply functionReply) {
@@ -139,7 +140,7 @@ func runGo(request *http.Request, entry functionEntry, args Props) (reply functi
 	if err != nil {
 		return failureReply()
 	}
-	value, ok := shapeResult(entry.Result, result.Value)
+	value, ok := shapeResult(entry.validators.result, result.Value)
 	if !ok {
 		return failureReply()
 	}
@@ -150,7 +151,7 @@ func runGo(request *http.Request, entry functionEntry, args Props) (reply functi
 	}{true, value, result.Refresh})
 }
 
-func shapeResult(schema Node, input any) (any, bool) {
+func shapeResult(schema *jsonschema.Schema, input any) (any, bool) {
 	encoded, err := wireJSON(input)
 	if err != nil {
 		return nil, false
@@ -159,9 +160,11 @@ func shapeResult(schema Node, input any) (any, bool) {
 	if err != nil {
 		return nil, false
 	}
-	check := validation{shape: true}
-	out := check.value(schema, value, "")
-	return out, len(check.issues) == 0
+	shaped := schemaInstance(value, schema)
+	if schema.Validate(shaped) != nil {
+		return nil, false
+	}
+	return handlerValue(shaped), true
 }
 
 func errorReply(status int, kind errorKind, fields []issue) functionReply {
