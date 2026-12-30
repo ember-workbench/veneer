@@ -38,7 +38,7 @@
     "test:python:e2e": "sh python/test.sh e2e",
     "test:laravel": "cd php/veneer-laravel && composer install --no-interaction --quiet && vendor/bin/pest",
     "test:laravel:e2e": "cd php/veneer-laravel && composer install --no-interaction --quiet && vendor/bin/pest --testsuite=e2e",
-    "test:go": "cd go && go vet ./... && go test -race ./...",
+    "test:go": "cd go && go mod download github.com/dlclark/regexp2 && go vet ./... && go test -race ./...",
     "test:go:e2e": "cd go && go test -race -tags=e2e -count=1 -run '^TestRealSidecar$' ./...",
     "test:hosts:e2e": "pnpm test:ruby:e2e && pnpm test:python:e2e && pnpm test:laravel:e2e && pnpm test:go:e2e"
   },

@@ -99,7 +99,7 @@ From the repository root, run `pnpm test:go`. Build the Node packages with `pnpm
 - `html/template` renders pages and island fallbacks. The page template keeps the shared attribute spellings (`&quot;` and literal apostrophes) and the original asset URL bytes. It inserts trusted app and sidecar markup, and only inserts state into a script after `encoding/json` has escaped it.
 - The adapter uses Go HTTP types and `httpguts` for headers. Veneer decides which headers belong to the host response, accepts only local redirect paths, and recognizes an explicit props media type without weighting it against HTML.
 - Go decodes the individual form fields and cookies. Veneer keeps form field order because it affects dotted field conflicts and validation errors. The adapter also consumes the first matching form cookie even if it is invalid, and writes the cookie attributes in the order used by the other hosts.
-- The function helpers enforce Veneer's schema and response envelopes. Ordered JSON preserves field order and JavaScript string bytes where `encoding/json` would sort keys or escape line separators.
+- Function registration and JavaScript manifest loading check Veneer's schema subset and compile it with `jsonschema/v6` (Draft 2020-12). Veneer converts form values, drops undeclared result fields before validation, and maps structured errors to the existing field messages and order. The compiled schema enforces the JavaScript safe-integer range without changing the exported manifest.
 
 ## Release the Go module
 
@@ -110,4 +110,4 @@ The Go module has its own version. An npm release does not need a Go tag. A Go t
 3. If the tag does not exist, create `go/vX.Y.Z` at the selected commit and push only that tag. The `go/` prefix is required because `go.mod` is in the `go/` directory. Do not create an npm tag for this release.
 4. In a clean Go project, run `go get github.com/ember-workbench/veneer/go@vX.Y.Z`. Import `github.com/ember-workbench/veneer/go/veneer` without an alias, run `go mod tidy`, and build a call to `veneer.NewClient`.
 
-From the `go/` directory, run `go test ./... -run '^TestIndependentGoRelease$'` to check this process in a local Git fixture. It does not push tags or contact a module registry.
+From `go/`, run `go mod download` and `go mod download github.com/dlclark/regexp2` to prepare the module cache. The second command fetches a test dependency of `jsonschema/v6` that the clean consumer's `go mod tidy` needs. Then run `GOPROXY=off GOSUMDB=off go test ./... -run '^TestIndependentGoRelease$'`. The test uses a local Git fixture and makes no network requests.
