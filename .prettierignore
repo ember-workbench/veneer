@@ -10,6 +10,7 @@ docs/links.json
 docs/one-pagers/
 docs/ideas/
 docs/prd/
+docs/qa-steps/
 .skillsaw/
 # The kits are copies. A formatter that changes a copy makes its check fail.
 scripts/release-kit/
