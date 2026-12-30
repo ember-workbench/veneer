@@ -61,12 +61,57 @@ func (client *Client) forward(request *http.Request, entry functionEntry, args P
 }
 
 func replyContainsToken(body []byte, token string) bool {
-	if bytes.Contains(body, []byte(token)) {
-		return true
-	}
-	if bytes.IndexByte(body, '\\') == -1 {
+	if !bytes.Contains(body, []byte(token)) && bytes.IndexByte(body, '\\') == -1 {
 		return false
 	}
+	return replyObjectContainsToken(body, token, false)
+}
+
+func replyObjectContainsToken(body []byte, token string, errorObject bool) bool {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	if opening, err := decoder.Token(); err != nil || opening != json.Delim('{') {
+		return jsonStringsContainToken(body, token)
+	}
+	for decoder.More() {
+		field, err := decoder.Token()
+		name, isName := field.(string)
+		if err != nil || !isName {
+			return false
+		}
+		var value json.RawMessage
+		if decoder.Decode(&value) != nil {
+			return false
+		}
+		if replyFieldContainsToken(name, value, token, errorObject) {
+			return true
+		}
+	}
+	return false
+}
+
+func replyFieldContainsToken(name string, value json.RawMessage, token string, errorObject bool) bool {
+	if !replyProtocolKey(name, errorObject) && strings.Contains(name, token) {
+		return true
+	}
+	if !errorObject && name == "error" {
+		return replyObjectContainsToken(value, token, true)
+	}
+	return jsonStringsContainToken(value, token)
+}
+
+func replyProtocolKey(name string, errorObject bool) bool {
+	if errorObject {
+		return name == "kind" || name == "fields"
+	}
+	switch name {
+	case "ok", "value", "refresh", "error":
+		return true
+	default:
+		return false
+	}
+}
+
+func jsonStringsContainToken(body []byte, token string) bool {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	for item, err := decoder.Token(); err == nil; item, err = decoder.Token() {

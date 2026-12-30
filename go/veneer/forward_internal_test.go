@@ -23,6 +23,24 @@ func TestReplyContainsToken(testingContext *testing.T) {
 		{"field name", escapedToken, map[string]string{escapedToken: "message"}, true},
 		{"unrelated escape", escapedToken, "<public>", false},
 		{"no escape", escapedToken, "public", false},
+		{
+			"success envelope field is public",
+			"ok",
+			map[string]any{"ok": true, "value": "public", "refresh": false},
+			false,
+		},
+		{
+			"error envelope field is public",
+			"kind",
+			map[string]any{"ok": false, "error": map[string]string{"kind": "not_found"}},
+			false,
+		},
+		{
+			"payload field is not part of the envelope",
+			"ok",
+			map[string]any{"ok": true, "value": map[string]string{"ok": "public"}},
+			true,
+		},
 	}
 	for _, test := range tests {
 		testingContext.Run(test.name, func(subtest *testing.T) {
