@@ -129,24 +129,36 @@ func (fields *fieldErrors) appendIssues(issues []issue, schema Node, input any, 
 	}
 	switch value := input.(type) {
 	case orderedObject:
-		properties, _ := schema["properties"].(map[string]any)
-		for _, key := range slices.Sorted(maps.Keys(properties)) {
-			if child := fields.children[key]; child != nil {
-				issues = child.appendIssues(issues, properties[key].(map[string]any), value.values[key], fieldPath(path, key))
-			}
-		}
-		for _, key := range value.keys {
-			if child := fields.children[key]; child != nil && properties[key] == nil {
-				issues = child.appendIssues(issues, nil, value.values[key], fieldPath(path, key))
-			}
-		}
+		return fields.appendObjectIssues(issues, schema, value, path)
 	case []any:
-		item, _ := schema["items"].(map[string]any)
-		for index, element := range value {
-			key := strconv.Itoa(index)
-			if child := fields.children[key]; child != nil {
-				issues = child.appendIssues(issues, item, element, fieldPath(path, key))
-			}
+		return fields.appendItemIssues(issues, schema, value, path)
+	default:
+		return issues
+	}
+}
+
+func (fields *fieldErrors) appendObjectIssues(issues []issue, schema Node, object orderedObject, path string) []issue {
+	properties := schema["properties"].(map[string]any)
+	for _, key := range slices.Sorted(maps.Keys(properties)) {
+		if child := fields.children[key]; child != nil {
+			property := properties[key].(map[string]any)
+			issues = child.appendIssues(issues, property, object.values[key], fieldPath(path, key))
+		}
+	}
+	for _, key := range object.keys {
+		if child := fields.children[key]; child != nil && properties[key] == nil {
+			issues = append(issues, issue{fieldPath(path, key), child.message})
+		}
+	}
+	return issues
+}
+
+func (fields *fieldErrors) appendItemIssues(issues []issue, schema Node, list []any, path string) []issue {
+	item := schema["items"].(map[string]any)
+	for index, element := range list {
+		key := strconv.Itoa(index)
+		if child := fields.children[key]; child != nil {
+			issues = child.appendIssues(issues, item, element, fieldPath(path, key))
 		}
 	}
 	return issues
@@ -161,40 +173,41 @@ func fieldPath(path, key string) string {
 
 func validationMessage(failure jsonschema.ErrorKind, schema Node, input any) string {
 	name, nullable := schemaType(schema)
+	bound := limits[name]
 	switch failure := failure.(type) {
 	case *kind.Type:
 		return typeMessage(name, nullable)
 	case *kind.Enum:
-		choices := make([]string, 0, len(failure.Want))
-		for _, item := range failure.Want {
-			encoded, _ := wireJSON(item)
-			choices = append(choices, string(encoded))
-		}
-		return "must be one of " + strings.Join(choices, ", ")
-	case *kind.Not:
-		bound := limits[name]
+		return enumMessage(failure.Want)
+	case *kind.MinLength, *kind.MinItems, *kind.Not:
 		return countMessage(bound.noun, int64(schema[bound.min].(float64)), "more")
-	case *kind.MinLength:
-		return countMessage("character", int64(failure.Want), "more")
-	case *kind.MaxLength:
-		return countMessage("character", int64(failure.Want), "fewer")
-	case *kind.MinItems:
-		return countMessage("item", int64(failure.Want), "more")
-	case *kind.MaxItems:
-		return countMessage("item", int64(failure.Want), "fewer")
-	case *kind.Minimum, *kind.Maximum:
-		if number, ok := input.(float64); name == kindInteger && ok && math.Abs(number) > maxSafeInteger {
-			return typeMessage(name, nullable)
-		}
-		if minimum, ok := failure.(*kind.Minimum); ok {
-			number, _ := minimum.Want.Float64()
-			return numberMessage(number, "more")
-		}
-		number, _ := failure.(*kind.Maximum).Want.Float64()
-		return numberMessage(number, "less")
+	case *kind.MaxLength, *kind.MaxItems:
+		return countMessage(bound.noun, int64(schema[bound.max].(float64)), "fewer")
+	case *kind.Minimum:
+		return numericMessage(schema, input, bound.min, "more")
+	case *kind.Maximum:
+		return numericMessage(schema, input, bound.max, "less")
 	default:
 		return "is invalid"
 	}
+}
+
+func enumMessage(choices []any) string {
+	quoted := make([]string, 0, len(choices))
+	for _, item := range choices {
+		encoded, _ := wireJSON(item)
+		quoted = append(quoted, string(encoded))
+	}
+	return "must be one of " + strings.Join(quoted, ", ")
+}
+
+func numericMessage(schema Node, input any, bound, direction string) string {
+	name, nullable := schemaType(schema)
+	if name == kindInteger && math.Abs(input.(float64)) > maxSafeInteger {
+		return typeMessage(name, nullable)
+	}
+	encoded, _ := json.Marshal(schema[bound])
+	return fmt.Sprintf("must be %s or %s", encoded, direction)
 }
 
 func typeMessage(name schemaKind, nullable bool) string {
@@ -210,9 +223,4 @@ func countMessage(noun string, limit int64, direction string) string {
 		noun += "s"
 	}
 	return fmt.Sprintf("must have %d %s or %s", limit, noun, direction)
-}
-
-func numberMessage(limit float64, direction string) string {
-	number, _ := json.Marshal(limit)
-	return fmt.Sprintf("must be %s or %s", number, direction)
 }

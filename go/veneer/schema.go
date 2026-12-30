@@ -207,12 +207,7 @@ func schemaDocument(node Node, maxCount int64) map[string]any {
 	name, _ := schemaType(node)
 	switch name {
 	case kindInteger:
-		if minimum, ok := node["minimum"].(float64); !ok || minimum < -maxSafeInteger {
-			document["minimum"] = float64(-maxSafeInteger)
-		}
-		if maximum, ok := node["maximum"].(float64); !ok || maximum > maxSafeInteger {
-			document["maximum"] = float64(maxSafeInteger)
-		}
+		setSafeIntegerBounds(document)
 	case kindObject:
 		properties := node["properties"].(map[string]any)
 		children := make(map[string]any, len(properties))
@@ -223,15 +218,27 @@ func schemaDocument(node Node, maxCount int64) map[string]any {
 	case kindArray:
 		document["items"] = schemaDocument(node["items"].(map[string]any), maxCount)
 	}
-	bound := limits[name]
-	if bound.noun != "" {
-		if minimum, ok := node[bound.min].(float64); ok && minimum > float64(maxCount) {
-			delete(document, bound.min)
-			document["not"] = map[string]any{"type": string(name)}
-		}
-		if maximum, ok := node[bound.max].(float64); ok && maximum > float64(maxCount) {
-			delete(document, bound.max)
-		}
+	if bound := limits[name]; bound.noun != "" {
+		fitCountBounds(document, name, bound, maxCount)
 	}
 	return document
+}
+
+func setSafeIntegerBounds(document map[string]any) {
+	if minimum, ok := document["minimum"].(float64); !ok || minimum < -maxSafeInteger {
+		document["minimum"] = float64(-maxSafeInteger)
+	}
+	if maximum, ok := document["maximum"].(float64); !ok || maximum > maxSafeInteger {
+		document["maximum"] = float64(maxSafeInteger)
+	}
+}
+
+func fitCountBounds(document map[string]any, name schemaKind, bound bounds, maxCount int64) {
+	if minimum, _ := document[bound.min].(float64); minimum > float64(maxCount) {
+		delete(document, bound.min)
+		document["not"] = map[string]any{"type": string(name)}
+	}
+	if maximum, _ := document[bound.max].(float64); maximum > float64(maxCount) {
+		delete(document, bound.max)
+	}
 }
