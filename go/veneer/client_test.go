@@ -42,8 +42,26 @@ func TestHealthy(t *testing.T) {
 	if client.Healthy(ctx) {
 		t.Fatal("canceled health check reported healthy")
 	}
-	if strings.Contains(fmt.Sprintf("%#v %+v", client, veneer.Config{Token: "test-secret"}), "test-secret") {
-		t.Fatal("diagnostic exposed token")
+}
+
+func TestClientFormattingRedactsConfiguration(testRunner *testing.T) {
+	const secret = "test-secret"
+	config := veneer.Config{SidecarURL: "http://localhost:4300", Token: secret}
+	client := clientFor(testRunner, config)
+	for _, test := range []struct {
+		name  string
+		value fmt.Formatter
+	}{
+		{"client pointer", client},
+		{"client value", *client},
+		{"config value", config},
+	} {
+		testRunner.Run(test.name, func(subtest *testing.T) {
+			const format = "%#v %+v %v"
+			if strings.Contains(fmt.Sprintf(format, test.value, test.value, test.value), secret) {
+				subtest.Fatal("diagnostic exposed token")
+			}
+		})
 	}
 }
 

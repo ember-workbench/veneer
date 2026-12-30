@@ -47,13 +47,18 @@ var sidecarTransport = &http.Transport{
 
 // Client connects to a sidecar and is safe for concurrent requests.
 type Client struct {
+	clientFormatter
 	cfg  Config
 	base string
 	http http.Client
 }
 
+type clientFormatter struct{}
+
 // Format hides all configured values, even when printed with %#v.
-func (client Client) Format(out fmt.State, verb rune) { fmt.Fprint(out, "veneer.Client{[redacted]}") }
+func (clientFormatter) Format(out fmt.State, _ rune) {
+	fmt.Fprint(out, "veneer.Client{[redacted]}")
+}
 
 // NewClient validates the configuration and applies defaults.
 func NewClient(cfg Config) (*Client, error) {
