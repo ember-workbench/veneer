@@ -33,6 +33,10 @@
       "types": "./dist/server-form.d.ts",
       "default": "./dist/server-form.js"
     },
+    "./app/services/veneer.js": "./app/services/veneer.js",
+    "./app/instance-initializers/veneer.js": "./app/instance-initializers/veneer.js",
+    "./app/components/head.js": "./app/components/head.js",
+    "./app/components/server-form.js": "./app/components/server-form.js",
     "./addon-main.cjs": "./addon-main.cjs",
     "./package.json": "./package.json"
   },
