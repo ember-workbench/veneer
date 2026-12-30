@@ -1932,10 +1932,67 @@
           <section class="guide-host" id="host-go" aria-labelledby="host-go-title">
             <h3 id="host-go-title">Go with net/http <span class="tag">Built</span></h3>
             <p>
-              Register the function and its schema with <code>Registry.Register</code>, serve
-              <code>client.FunctionHandler(registry)</code> at <code>/_veneer/fn/</code>, and export
-              the manifest with <code>registry.Manifest()</code>.
-              <a href="../go/index.html#functions">See the Go server-function example</a>.
+              Register a function with its kebab-case name, argument schema, and result schema.
+              Mount the handler on your app's router and use the returned manifest in the client
+              build. See the
+              <a href="https://github.com/ember-workbench/veneer/tree/main/go">Go README</a>
+              to install and configure the client.
+            </p>
+            <pre
+              data-lang="go"
+            ><code><span class="line"><span style="color:#CF9BEE">package</span><span style="color:#E6B962"> example</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">import</span><span style="color:#EDEDEE"> (</span></span>
+<span class="line"><span style="color:#7BCF9D">    "</span><span style="color:#E6B962">context</span><span style="color:#7BCF9D">"</span></span>
+<span class="line"><span style="color:#7BCF9D">    "</span><span style="color:#E6B962">net/http</span><span style="color:#7BCF9D">"</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7BCF9D">    "</span><span style="color:#E6B962">github.com/ember-workbench/veneer/go/veneer</span><span style="color:#7BCF9D">"</span></span>
+<span class="line"><span style="color:#EDEDEE">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#CF9BEE">func</span><span style="color:#8FB7F0"> mountFunctions</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">mux</span><span style="color:#CF9BEE"> *</span><span style="color:#E6B962">http</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">ServeMux</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">client</span><span style="color:#CF9BEE"> *</span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Client</span><span style="color:#EDEDEE">) ([]</span><span style="color:#CF9BEE">byte</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">error</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#EDEDEE">    registry, err </span><span style="color:#CF9BEE">:=</span><span style="color:#EDEDEE"> veneer.</span><span style="color:#8FB7F0">NewRegistry</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">nil</span><span style="color:#EDEDEE">)</span></span>
+<span class="line"><span style="color:#CF9BEE">    if</span><span style="color:#EDEDEE"> err </span><span style="color:#CF9BEE">!=</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#CF9BEE">        return</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE">, err</span></span>
+<span class="line"><span style="color:#EDEDEE">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#EDEDEE">    schema </span><span style="color:#CF9BEE">:=</span><span style="color:#E6B962"> veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Schema</span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#EDEDEE">        Args: </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Node</span><span style="color:#EDEDEE">{</span></span>
+<span class="line"><span style="color:#7BCF9D">            "type"</span><span style="color:#EDEDEE">:                 </span><span style="color:#7BCF9D">"object"</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#7BCF9D">            "additionalProperties"</span><span style="color:#EDEDEE">: </span><span style="color:#E6B962">false</span><span style="color:#EDEDEE">,</span></span>
+<span class="line"><span style="color:#7BCF9D">            "properties"</span><span style="color:#EDEDEE">:           </span><span style="color:#CF9BEE">map</span><span style="color:#EDEDEE">[</span><span style="color:#CF9BEE">string</span><span style="color:#EDEDEE">]</span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Node</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"text"</span><span style="color:#EDEDEE">: {</span><span style="color:#7BCF9D">"type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"string"</span><span style="color:#EDEDEE">}},</span></span>
+<span class="line"><span style="color:#7BCF9D">            "required"</span><span style="color:#EDEDEE">:             []</span><span style="color:#CF9BEE">string</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"text"</span><span style="color:#EDEDEE">},</span></span>
+<span class="line"><span style="color:#EDEDEE">        },</span></span>
+<span class="line"><span style="color:#EDEDEE">        Result: </span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Node</span><span style="color:#EDEDEE">{</span><span style="color:#7BCF9D">"type"</span><span style="color:#EDEDEE">: </span><span style="color:#7BCF9D">"string"</span><span style="color:#EDEDEE">},</span></span>
+<span class="line"><span style="color:#EDEDEE">    }</span></span>
+<span class="line"><span style="color:#EDEDEE">    err </span><span style="color:#CF9BEE">=</span><span style="color:#EDEDEE"> registry.</span><span style="color:#8FB7F0">Register</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"echo"</span><span style="color:#EDEDEE">, schema,</span></span>
+<span class="line"><span style="color:#CF9BEE">        func</span><span style="color:#EDEDEE">(</span><span style="color:#E6B962">ctx</span><span style="color:#E6B962"> context</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Context</span><span style="color:#EDEDEE">, </span><span style="color:#E6B962">args</span><span style="color:#E6B962"> veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">Props</span><span style="color:#EDEDEE">) (</span><span style="color:#E6B962">veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">FunctionResult</span><span style="color:#EDEDEE">, </span><span style="color:#CF9BEE">error</span><span style="color:#EDEDEE">) {</span></span>
+<span class="line"><span style="color:#CF9BEE">            return</span><span style="color:#E6B962"> veneer</span><span style="color:#EDEDEE">.</span><span style="color:#E6B962">FunctionResult</span><span style="color:#EDEDEE">{Value: args[</span><span style="color:#7BCF9D">"text"</span><span style="color:#EDEDEE">]}, </span><span style="color:#E6B962">nil</span></span>
+<span class="line"><span style="color:#EDEDEE">        },</span></span>
+<span class="line"><span style="color:#EDEDEE">    )</span></span>
+<span class="line"><span style="color:#CF9BEE">    if</span><span style="color:#EDEDEE"> err </span><span style="color:#CF9BEE">!=</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE"> {</span></span>
+<span class="line"><span style="color:#CF9BEE">        return</span><span style="color:#E6B962"> nil</span><span style="color:#EDEDEE">, err</span></span>
+<span class="line"><span style="color:#EDEDEE">    }</span></span>
+<span class="line"><span style="color:#EDEDEE">    mux.</span><span style="color:#8FB7F0">Handle</span><span style="color:#EDEDEE">(</span><span style="color:#7BCF9D">"/_veneer/fn/"</span><span style="color:#EDEDEE">, client.</span><span style="color:#8FB7F0">FunctionHandler</span><span style="color:#EDEDEE">(registry))</span></span>
+<span class="line"><span style="color:#CF9BEE">    return</span><span style="color:#EDEDEE"> registry.</span><span style="color:#8FB7F0">Manifest</span><span style="color:#EDEDEE">()</span></span>
+<span class="line"><span style="color:#EDEDEE">}</span></span></code></pre>
+            <p>
+              Mount the handler behind app authentication and authorization. JSON calls need an
+              approved <code>Origin</code> and <code>Veneer-Function: 1</code>. URL-encoded forms
+              need the origin but not the custom header. The app must authorize each action.
+            </p>
+            <p>
+              For JavaScript functions, pass the JavaScript manifest to <code>NewRegistry</code> and
+              start the sidecar with <code>--functions</code>. Use <code>FunctionContext</code>
+              to send user data from the authenticated request to JavaScript.
+            </p>
+            <p>
+              Set <code>Refresh: true</code> when a function changes page data. The next props
+              request calls <code>Page</code> without calling the sidecar. A failed plain form
+              redirects with a short-lived error cookie. The next page reads and deletes it.
+            </p>
+            <p>
+              The <a href="#demo">live demo</a> uses Hono. In Go, mount
+              <code>FunctionHandler</code> and use <code>Page</code> to answer refresh requests.
             </p>
           </section>
         </section>

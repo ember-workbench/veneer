@@ -24,8 +24,7 @@
         "demos/server-functions/index.html",
         "guide/server-functions/index.html",
         "guide/copy/index.html",
-        "guide/engines/index.html",
-        "guide/go/index.html"
+        "guide/engines/index.html"
       ]
     }
   ]
