@@ -86,12 +86,6 @@ func (err *RenderError) Error() string {
 
 var errNotReady = errors.New("veneer: operation not ready")
 
-// Client connects to one render sidecar.
-type Client struct{}
-
-// NewClient configures a client.
-func NewClient(cfg Config) (*Client, error) { return nil, errNotReady }
-
 // Page produces the HTTP result for a page request.
 func (*Client) Page(request *http.Request, props Props) (*Result, error) { return nil, errNotReady }
 
@@ -99,9 +93,6 @@ func (*Client) Page(request *http.Request, props Props) (*Result, error) { retur
 func (*Client) Island(request *http.Request, name string, props Props) (string, error) {
 	return "", errNotReady
 }
-
-// Healthy checks the sidecar without requesting a render.
-func (*Client) Healthy(ctx context.Context) bool { return false }
 
 // Registry stores Go and JavaScript function declarations.
 type Registry struct{}
