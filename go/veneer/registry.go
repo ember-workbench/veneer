@@ -38,10 +38,13 @@ type Registry struct {
 
 // NewRegistry creates an independent registry. Pass nil for a Go-only registry.
 func NewRegistry(jsManifest []byte) (*Registry, error) {
+	reg := &Registry{entries: make(map[string]functionEntry)}
 	if jsManifest != nil {
-		return nil, errNotReady
+		if err := readManifest(jsManifest, reg); err != nil {
+			return nil, err
+		}
 	}
-	return &Registry{entries: make(map[string]functionEntry)}, nil
+	return reg, nil
 }
 
 // Register adds a Go function with a unique kebab-case wire name.

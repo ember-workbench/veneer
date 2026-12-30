@@ -83,5 +83,3 @@ type RenderError struct{ StatusCode int }
 func (err *RenderError) Error() string {
 	return fmt.Sprintf("veneer: sidecar refused request (%d)", err.StatusCode)
 }
-
-var errNotReady = errors.New("veneer: operation not ready")
