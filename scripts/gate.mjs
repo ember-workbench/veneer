@@ -29,6 +29,7 @@ export const STEPS = [
   ['ruby', 'pnpm test:ruby'],
   ['python', 'pnpm test:python'],
   ['laravel', 'pnpm test:laravel'],
+  ['go', 'pnpm test:go'],
   // Each host adapter against the real render sidecar (Node). It needs the build.
   ['hosts-e2e', 'pnpm test:hosts:e2e'],
   ['docs', 'pnpm docs:check'],

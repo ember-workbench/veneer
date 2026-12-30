@@ -27,7 +27,7 @@ func TestCompileSchemaPreservesLargeBoundsWith32BitCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = validators.args.Validate(schemaInstance(input, nil))
-	reply := argumentError(err, args, input.(orderedObject))
+	reply := argumentError(err, args, input.(*orderedObject))
 	const want = `{"ok":false,"error":{"kind":"invalid","fields":{"long":["must have 2147483648 characters or more"]}}}`
 	if reply.status != http.StatusUnprocessableEntity || string(reply.body) != want {
 		t.Fatalf("got %d %s; want 422 %s", reply.status, reply.body, want)

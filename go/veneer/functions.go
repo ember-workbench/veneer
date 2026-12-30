@@ -33,17 +33,20 @@ type functionError struct {
 }
 
 type functionReply struct {
-	status int
-	body   []byte
+	status  int
+	body    []byte
+	headers http.Header
 }
 
 // FunctionHandler serves declared functions under /_veneer/fn/.
 func (client *Client) FunctionHandler(reg *Registry) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		reply := client.handleFunction(writer, request, reg)
-		writer.Header().Set(headerContentType, jsonMediaType)
+		if reply.body != nil {
+			writer.Header().Set(headerContentType, jsonMediaType)
+		}
 		writer.Header().Set(headerCacheControl, cacheNoStore)
-		result := Result{StatusCode: reply.status, Body: reply.body}
+		result := Result{StatusCode: reply.status, Header: reply.headers, Body: reply.body}
 		_ = result.WriteResponse(writer)
 	})
 }
@@ -54,18 +57,31 @@ func (client *Client) handleFunction(
 	if request.Method != http.MethodPost {
 		return errorReply(http.StatusMethodNotAllowed, invalid, nil)
 	}
-	if !client.allowedOrigin(request) || request.Header.Get(headerVeneerFunction) != "1" {
+	media, _, _ := mime.ParseMediaType(request.Header.Get(headerContentType))
+	if !client.allowedOrigin(request) {
 		return errorReply(http.StatusForbidden, forbidden, nil)
+	}
+	if media == multipartMediaType {
+		return errorReply(http.StatusUnsupportedMediaType, invalid, nil)
+	}
+	if media != formMediaType && request.Header.Get(headerVeneerFunction) != "1" {
+		return errorReply(http.StatusForbidden, forbidden, nil)
+	}
+	if media == formMediaType {
+		data, err := functionBody(writer, request)
+		if err != nil {
+			return bodyError(err)
+		}
+		return client.postForm(request, reg, data)
 	}
 	entry, found := findFunction(reg, request.URL.Path)
 	if !found {
 		return errorReply(http.StatusNotFound, notFound, nil)
 	}
-	media, _, _ := mime.ParseMediaType(request.Header.Get(headerContentType))
 	if media != jsonMediaType {
 		return errorReply(http.StatusUnsupportedMediaType, invalid, nil)
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(writer, request.Body, maxFunctionBody))
+	data, err := functionBody(writer, request)
 	if err != nil {
 		return bodyError(err)
 	}
@@ -74,6 +90,13 @@ func (client *Client) handleFunction(
 		return errorReply(http.StatusBadRequest, invalid, nil)
 	}
 	return client.dispatch(request, entry, args)
+}
+
+func functionBody(writer http.ResponseWriter, request *http.Request) ([]byte, error) {
+	if request.Body == nil {
+		return nil, nil
+	}
+	return io.ReadAll(http.MaxBytesReader(writer, request.Body, maxFunctionBody))
 }
 
 func findFunction(reg *Registry, path string) (functionEntry, bool) {
@@ -112,17 +135,17 @@ func bodyError(err error) functionReply {
 	return errorReply(http.StatusBadRequest, invalid, nil)
 }
 
-func readArgs(data []byte) (orderedObject, bool) {
+func readArgs(data []byte) (*orderedObject, bool) {
 	value, err := readValue(data)
-	body, ok := value.(orderedObject)
+	body, ok := value.(*orderedObject)
 	if err != nil || !ok || len(body.keys) != 1 {
-		return orderedObject{}, false
+		return nil, false
 	}
-	args, ok := body.values["args"].(orderedObject)
+	args, ok := body.values["args"].(*orderedObject)
 	return args, ok
 }
 
-func (client *Client) dispatch(request *http.Request, entry functionEntry, input orderedObject) functionReply {
+func (client *Client) dispatch(request *http.Request, entry functionEntry, input *orderedObject) functionReply {
 	args := schemaInstance(input, nil).(map[string]any)
 	if err := entry.validators.args.Validate(args); err != nil {
 		return argumentError(err, entry.Args, input)

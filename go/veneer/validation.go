@@ -18,7 +18,7 @@ import (
 // A result schema projects declared fields before validation. A nil schema keeps all input fields.
 func schemaInstance(value any, result *jsonschema.Schema) any {
 	switch value := value.(type) {
-	case orderedObject:
+	case *orderedObject:
 		object := make(map[string]any, len(value.values))
 		for key, child := range value.values {
 			var property *jsonschema.Schema
@@ -69,7 +69,7 @@ type fieldErrors struct {
 	children map[string]*fieldErrors
 }
 
-func argumentError(err error, schema Node, input orderedObject) functionReply {
+func argumentError(err error, schema Node, input *orderedObject) functionReply {
 	var validationErr *jsonschema.ValidationError
 	if !errors.As(err, &validationErr) {
 		return failureReply()
@@ -128,7 +128,7 @@ func (fields *fieldErrors) appendIssues(issues []issue, schema Node, input any, 
 		return append(issues, issue{path, validationMessage(fields.failure, schema, input)})
 	}
 	switch value := input.(type) {
-	case orderedObject:
+	case *orderedObject:
 		return fields.appendObjectIssues(issues, schema, value, path)
 	case []any:
 		return fields.appendItemIssues(issues, schema, value, path)
@@ -137,7 +137,9 @@ func (fields *fieldErrors) appendIssues(issues []issue, schema Node, input any, 
 	}
 }
 
-func (fields *fieldErrors) appendObjectIssues(issues []issue, schema Node, object orderedObject, path string) []issue {
+func (fields *fieldErrors) appendObjectIssues(
+	issues []issue, schema Node, object *orderedObject, path string,
+) []issue {
 	properties := schema["properties"].(map[string]any)
 	for _, key := range slices.Sorted(maps.Keys(properties)) {
 		if child := fields.children[key]; child != nil {

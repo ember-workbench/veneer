@@ -17,6 +17,17 @@ type orderedObject struct {
 	keys   []string
 }
 
+func newObject() *orderedObject {
+	return &orderedObject{values: make(map[string]any)}
+}
+
+func (object *orderedObject) set(key string, value any) {
+	if _, exists := object.values[key]; !exists {
+		object.keys = append(object.keys, key)
+	}
+	object.values[key] = value
+}
+
 func readValue(data []byte) (any, error) {
 	if !utf8.Valid(data) {
 		return nil, errInvalidJSON
@@ -51,21 +62,19 @@ func readToken(decoder *json.Decoder, depth int) (any, error) {
 	}
 }
 
-func readObject(decoder *json.Decoder, depth int) (orderedObject, error) {
-	object := orderedObject{values: make(map[string]any)}
+func readObject(decoder *json.Decoder, depth int) (*orderedObject, error) {
+	object := newObject()
 	for decoder.More() {
 		token, err := decoder.Token()
 		key, ok := token.(string)
 		if err != nil || !ok {
 			return object, errInvalidJSON
 		}
-		if _, exists := object.values[key]; !exists {
-			object.keys = append(object.keys, key)
-		}
-		object.values[key], err = readToken(decoder, depth+1)
+		value, err := readToken(decoder, depth+1)
 		if err != nil {
 			return object, err
 		}
+		object.set(key, value)
 	}
 	_, err := decoder.Token()
 	return object, err
