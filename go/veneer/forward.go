@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -53,10 +54,27 @@ func (client *Client) forward(request *http.Request, entry functionEntry, args P
 		return failureReply()
 	}
 	status, body, err := client.call(request.Context(), "/function", data, client.cfg.FunctionTimeout)
-	if err != nil || bytes.Contains(body, []byte(client.cfg.Token)) {
+	if err != nil || replyContainsToken(body, client.cfg.Token) {
 		return failureReply()
 	}
 	return forwardedReply(status, body, entry.validators.result)
+}
+
+func replyContainsToken(body []byte, token string) bool {
+	if bytes.Contains(body, []byte(token)) {
+		return true
+	}
+	if bytes.IndexByte(body, '\\') == -1 {
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	for item, err := decoder.Token(); err == nil; item, err = decoder.Token() {
+		if text, ok := item.(string); ok && strings.Contains(text, token) {
+			return true
+		}
+	}
+	return false
 }
 
 func (client *Client) functionContext(request *http.Request) (Props, error) {
