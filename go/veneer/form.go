@@ -50,16 +50,7 @@ func readForm(data []byte) (formFields, error) {
 	return fields, nil
 }
 
-func newObject() orderedObject { return orderedObject{values: make(map[string]any)} }
-
-func (object *orderedObject) set(key string, value any) {
-	if _, exists := object.values[key]; !exists {
-		object.keys = append(object.keys, key)
-	}
-	object.values[key] = value
-}
-
-func (object orderedObject) MarshalJSON() ([]byte, error) {
+func (object *orderedObject) MarshalJSON() ([]byte, error) {
 	var data bytes.Buffer
 	data.WriteByte('{')
 	for index, key := range object.keys {
@@ -79,7 +70,7 @@ func (object orderedObject) MarshalJSON() ([]byte, error) {
 	return data.Bytes(), nil
 }
 
-func readFormArgs(schema Node, fields formFields) orderedObject {
+func readFormArgs(schema Node, fields formFields) *orderedObject {
 	out := newObject()
 	for _, name := range fields.names {
 		if strings.HasPrefix(name, "_veneer_") {
@@ -89,11 +80,11 @@ func readFormArgs(schema Node, fields formFields) orderedObject {
 		leaf, optional := formSchema(schema, keys)
 		texts := fields.values[name]
 		last := texts[len(texts)-1]
-		if leaf == nil || !setFormField(&out, keys, leaf, optional, texts) {
+		if leaf == nil || !setFormField(out, keys, leaf, optional, texts) {
 			out.set(name, last)
 		}
 	}
-	defaultsForBoxes(schema, &out)
+	defaultsForBoxes(schema, out)
 	return out
 }
 
@@ -116,16 +107,15 @@ func setFormField(object *orderedObject, keys []string, leaf Node, optional bool
 	key := keys[0]
 	existing, exists := object.values[key]
 	if len(keys) > 1 {
-		child, ok := existing.(orderedObject)
+		child, ok := existing.(*orderedObject)
 		if !ok {
 			if exists && existing != nil {
 				return false
 			}
 			child = newObject()
+			object.set(key, child)
 		}
-		ok = setFormField(&child, keys[1:], leaf, optional, texts)
-		object.set(key, child)
-		return ok
+		return setFormField(child, keys[1:], leaf, optional, texts)
 	}
 	if exists {
 		return false
@@ -155,9 +145,8 @@ func defaultsForBoxes(node Node, object *orderedObject) {
 		if !exists && kind == kindBoolean {
 			object.set(key, false)
 		}
-		if nested, ok := existing.(orderedObject); ok {
-			defaultsForBoxes(child, &nested)
-			object.set(key, nested)
+		if nested, ok := existing.(*orderedObject); ok {
+			defaultsForBoxes(child, nested)
 		}
 	}
 }
@@ -243,7 +232,7 @@ func formRedirect(
 	return functionReply{status: http.StatusSeeOther, headers: headers}
 }
 
-func cookieValues(schema Node, fields formFields) orderedObject {
+func cookieValues(schema Node, fields formFields) *orderedObject {
 	values := newObject()
 	for _, name := range fields.names {
 		tail := name[strings.LastIndex(name, ".")+1:]

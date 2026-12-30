@@ -135,17 +135,17 @@ func bodyError(err error) functionReply {
 	return errorReply(http.StatusBadRequest, invalid, nil)
 }
 
-func readArgs(data []byte) (orderedObject, bool) {
+func readArgs(data []byte) (*orderedObject, bool) {
 	value, err := readValue(data)
-	body, ok := value.(orderedObject)
+	body, ok := value.(*orderedObject)
 	if err != nil || !ok || len(body.keys) != 1 {
-		return orderedObject{}, false
+		return nil, false
 	}
-	args, ok := body.values["args"].(orderedObject)
+	args, ok := body.values["args"].(*orderedObject)
 	return args, ok
 }
 
-func (client *Client) dispatch(request *http.Request, entry functionEntry, input orderedObject) functionReply {
+func (client *Client) dispatch(request *http.Request, entry functionEntry, input *orderedObject) functionReply {
 	args := schemaInstance(input, nil).(map[string]any)
 	if err := entry.validators.args.Validate(args); err != nil {
 		return argumentError(err, entry.Args, input)
