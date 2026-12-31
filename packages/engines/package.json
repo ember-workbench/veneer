@@ -1,6 +1,6 @@
 {
   "name": "@veneer-ts/engines",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lazy v2 Ember engines in one host app: the Engine base class, LinkToExternal, the router service of an engine, and test helpers.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
