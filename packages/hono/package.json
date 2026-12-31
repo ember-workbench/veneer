@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@hono/node-server": "^2.1.11",
-    "hono": "^4.13.23",
+    "hono": "^4.13.26",
     "tsup": "^8.5.1"
   },
   "publishConfig": {
