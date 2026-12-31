@@ -1,5 +1,11 @@
 # @veneer-ts/express
 
+## 0.1.1
+
+### Patch Changes
+
+- @veneer-ts/ssr@0.1.1
+
 ## 0.1.0
 
 ### Patch Changes
