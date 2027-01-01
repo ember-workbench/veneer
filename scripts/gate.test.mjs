@@ -12,6 +12,8 @@ test('the gate runs each check of CI, format first and the site last', () => {
       'format',
       'build',
       'lint',
+      'lint-ruby',
+      'lint-go',
       'typecheck',
       'unit',
       'browser',

@@ -14,6 +14,9 @@ export const STEPS = [
   ['format', 'pnpm format:check'],
   ['build', 'pnpm build'],
   ['lint', 'pnpm lint'],
+  // RuboCop on the two gems (Ruby and Bundler), and golangci-lint on the Go package.
+  ['lint-ruby', 'pnpm lint:ruby'],
+  ['lint-go', 'pnpm lint:go'],
   ['typecheck', 'pnpm typecheck'],
   ['unit', 'pnpm test'],
   // Rehydration in Chromium (Playwright). It needs the build. CI installs Chromium first.

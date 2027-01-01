@@ -39,14 +39,15 @@ volta run --node 24.11.1 pnpm install
 volta run --node 24.11.1 pnpm gate
 ```
 
-`pnpm gate` runs each check that CI runs, in the same order: format, build, lint, typecheck,
-unit tests, the browser tests (rehydration and lazy engines in Chromium, with Playwright), the
-runtime tests of Hono and Next.js (`pnpm test:edge`: Node, Bun, Deno, workerd and the Vercel Edge VM), the tests
-of the Ruby gems, the Python packages and the Laravel package (Ruby 3.2 or later with Bundler,
-Python 3.10 or later, and PHP 8.2 or later with Composer must be on the machine), each host
-adapter against the real render sidecar (`pnpm test:hosts:e2e`), the docs check (skillsaw) and the site
-(`pnpm site:gate`, as `pages.yml` builds it). Playwright is a pinned dev dependency: CI installs
-its Chromium before the gate. Do not install another Playwright version.
+`pnpm gate` runs each check that CI runs, in the same order: format, build, lint (ESLint, RuboCop
+and golangci-lint), typecheck, unit tests, the browser tests (rehydration and lazy engines in
+Chromium, with Playwright), the runtime tests of Hono and Next.js (`pnpm test:edge`: Node, Bun,
+Deno, workerd and the Vercel Edge VM), the tests of the Ruby gems, the Python packages and the
+Laravel package (Ruby 3.2 or later with Bundler, Python 3.10 or later, and PHP 8.2 or later with
+Composer must be on the machine; the Go package needs Go and golangci-lint 2.14.0), each host
+adapter against the real render sidecar (`pnpm test:hosts:e2e`), the docs check (skillsaw) and the
+site (`pnpm site:gate`, as `pages.yml` builds it). Playwright is a pinned dev dependency: CI
+installs its Chromium before the gate. Do not install another Playwright version.
 CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a later step.
 
 ## The packages

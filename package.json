@@ -17,6 +17,8 @@
     "typecheck": "tsc --build && tsc -p tsconfig.tools.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "lint:ruby": "cd ruby/veneer-core && bundle config set --local path vendor/bundle && bundle install --quiet && bundle exec rubocop --config ../.rubocop.yml ..",
+    "lint:go": "cd go && golangci-lint run ./...",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run && node --test scripts/*.test.mjs ember-source/*.test.mjs demos/tests/*.test.mjs bench/lib/*.test.mjs packages/codemod/tests/*.test.mjs",
