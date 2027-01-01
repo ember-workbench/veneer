@@ -24,10 +24,10 @@ module Veneer
   # Veneer::RenderError: a fallback does not help.
   def self.render_page(url:, headers: {}, props: {}, csrf: nil, form: nil, client: Client.new)
     client.render(url:, headers:, props:, csrf:, form:)
-  rescue Unavailable => error
+  rescue Unavailable => e
     raise unless config.fallback
 
-    yield error if block_given?
+    yield e if block_given?
     Result.fallback(url:, props:)
   end
 
@@ -51,10 +51,10 @@ module Veneer
     props = island_props(props)
     begin
       html_safe(client.island(name:, props:, headers:))
-    rescue Unavailable => error
+    rescue Unavailable => e
       raise unless config.fallback
 
-      yield error if block_given?
+      yield e if block_given?
       island_markup(name, props, "")
     end
   end

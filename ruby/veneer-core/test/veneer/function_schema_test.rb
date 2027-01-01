@@ -38,6 +38,6 @@ class FunctionSchemaTest < Minitest::Test
   end
 
   def test_json_writes_numbers_as_js_does
-    assert_equal '[2,0.25,100000000000000000000,-1]', Veneer::Schema.json([2.0, 0.25, 1e20, -1.0])
+    assert_equal "[2,0.25,100000000000000000000,-1]", Veneer::Schema.json([2.0, 0.25, 1e20, -1.0])
   end
 end

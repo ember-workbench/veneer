@@ -36,8 +36,8 @@ module Veneer
 
       status, json = Veneer::Functions.answer(
         veneer_table, name: request.path_parameters[:name],
-        content_type: request.get_header("CONTENT_TYPE"), input: request.body, log: ->(text) { logger&.error(text) },
-        context: -> { veneer_context }
+                      content_type: request.get_header("CONTENT_TYPE"), input: request.body,
+                      log: ->(text) { logger&.error(text) }, context: -> { veneer_context }
       ) { |klass| klass.new(env: request.env, controller: self) }
       veneer_json(status, json)
     end
@@ -57,29 +57,36 @@ module Veneer
       Veneer::Form.content_type?(request.get_header("CONTENT_TYPE"))
     end
 
-    # The answer to a form post (Veneer::Functions.form_answer). A csrf host checks the token
-    # after the parse of the body: the X-CSRF-Token header, or the last value of the field
-    # request_forgery_protection_token (normally authenticity_token). The 303 sets the Location
-    # header as it is (redirect_to makes it a full URL) and adds the veneer-form cookie with its
-    # own bytes (the cookie jar writes other attributes).
+    # The answer to a form post (Veneer::Functions.form_answer).
     def veneer_form_answer
       field = self.class.request_forgery_protection_token.to_s if veneer_csrf?
-      csrf_ok = lambda do |fields|
-        field.nil? || valid_authenticity_token?(session, request.x_csrf_token) ||
-          valid_authenticity_token?(session, fields.reverse.find { |name, _| name == field }&.last)
-      end
-      # Rack::MethodOverride of the middleware of Rails reads a form body for _method and does
-      # not rewind it (method_override_param and Request#form_pairs in
-      # rack-3.2.9/lib/rack/method_override.rb and lib/rack/request.rb).
-      input = request.body
-      input.rewind if input.respond_to?(:rewind)
+      csrf_ok = ->(fields) { field.nil? || veneer_form_token_ok?(fields, field) }
       status, headers, body = Veneer::Functions.form_answer(
-        veneer_table, name: request.path_parameters[:name], input:,
+        veneer_table, name: request.path_parameters[:name], input: veneer_form_body,
                       js: request.get_header("HTTP_VENEER_FUNCTION") == "1", secure: request.ssl?,
                       log: ->(text) { logger&.error(text) }, csrf_field: field, csrf_ok:, context: -> { veneer_context }
       ) { |klass| klass.new(env: request.env, controller: self) }
-      return veneer_json(status, body) unless status == 303
+      status == 303 ? veneer_form_redirect(headers) : veneer_json(status, body)
+    end
 
+    # A csrf host checks the token of a form post after the parse of the body: the X-CSRF-Token
+    # header, or the last value of the field request_forgery_protection_token (normally
+    # authenticity_token).
+    def veneer_form_token_ok?(fields, field)
+      valid_authenticity_token?(session, request.x_csrf_token) ||
+        valid_authenticity_token?(session, fields.reverse.find { |name, _| name == field }&.last)
+    end
+
+    # Rack::MethodOverride of the middleware of Rails reads a form body for _method and does not
+    # rewind it (method_override_param and Request#form_pairs in
+    # rack-3.2.9/lib/rack/method_override.rb and lib/rack/request.rb).
+    def veneer_form_body
+      request.body.tap { |input| input.rewind if input.respond_to?(:rewind) }
+    end
+
+    # The 303 of a form post. It sets the Location header as it is (redirect_to makes it a full URL)
+    # and adds the veneer-form cookie with its own bytes (the cookie jar writes other attributes).
+    def veneer_form_redirect(headers)
       response.cache_control.replace(no_store: true)
       response.set_header("location", headers.fetch("location"))
       # shortcut: add_header appends a list on Rack 3; Rack 2 joins with a comma. Change it if a
@@ -107,7 +114,9 @@ module Veneer
     # parameters change.
     def veneer_token_ok?
       origin = request.origin
-      (origin.nil? || veneer_allowed_origin?(origin)) && (veneer_form? || valid_authenticity_token?(session, request.x_csrf_token))
+      return false unless origin.nil? || veneer_allowed_origin?(origin)
+
+      veneer_form? || valid_authenticity_token?(session, request.x_csrf_token)
     end
 
     # An origin host (no forgery protection): the Origin must be present, and Veneer-Function: 1

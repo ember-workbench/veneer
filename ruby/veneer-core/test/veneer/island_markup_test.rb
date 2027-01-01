@@ -35,7 +35,8 @@ class IslandMarkupTest < Minitest::Test
     state = Veneer.state_tag({ props: }).to_str
     markup = Veneer.island_markup("Card", props, "").to_str
 
-    assert_equal state[/\{"props":(.*)\}</, 1], markup[/data-veneer-props>(.*)<\/script>/, 1]
+    assert_equal state.partition('{"props":').last.rpartition("}<").first,
+                 markup.partition("data-veneer-props>").last.rpartition("</script>").first
   end
 
   def test_the_markup_is_utf_8

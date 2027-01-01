@@ -22,8 +22,8 @@ class RackForwardTest < Minitest::Test
   # A Rack env for a request of the fixture, as RackFunctionsTest.env makes it.
   def env(request, errors: StringIO.new)
     env = Rack::MockRequest.env_for("http://app.test#{request.fetch("path")}", method: request.fetch("method"),
-                                                                              input: request.fetch("body"),
-                                                                              "rack.errors" => errors)
+                                                                               input: request.fetch("body"),
+                                                                               "rack.errors" => errors)
     request.fetch("headers").each do |name, value|
       env[name == "content-type" ? "CONTENT_TYPE" : "HTTP_#{name.upcase.tr("-", "_")}"] = value
     end
@@ -58,7 +58,11 @@ class RackForwardTest < Minitest::Test
   def give(answer)
     case answer
     when "refused" then Veneer.config.sidecar_url = closed_url
-    when "timeout" then @sidecar.answer { sleep 1; [200, {}, "{}"] }
+    when "timeout"
+      @sidecar.answer do
+        sleep 1
+        [200, {}, "{}"]
+      end
     when Hash then @sidecar.answer { [answer.fetch("status"), {}, answer.fetch("body")] }
     end
   end
@@ -98,7 +102,7 @@ class RackForwardTest < Minitest::Test
 
       passed = entry["sidecarAnswer"].is_a?(Hash) && entry["sidecarAnswer"].values_at("status", "body") == [status, body]
       lines = errors.string.lines.grep(/\Aveneer:/)
-      assert_equal((expected.nil? || passed) ? 0 : 1, lines.size, errors.string)
+      assert_equal(expected.nil? || passed ? 0 : 1, lines.size, errors.string)
       refute_includes errors.string, HOST.fetch("token")
     end
   end
@@ -129,7 +133,7 @@ class RackForwardTest < Minitest::Test
 
   def test_a_context_that_is_not_an_object_gives_500_and_sends_no_request
     errors = StringIO.new
-    status, _headers, body = call(env(request, errors:), ["not", "an", "object"])
+    status, _headers, body = call(env(request, errors:), %w[not an object])
 
     assert_equal [500, '{"ok":false,"error":{"kind":"failed"}}'], [status, body]
     assert_empty @sidecar.requests
@@ -150,7 +154,10 @@ class RackForwardTest < Minitest::Test
   def test_the_time_limit_is_function_timeout_not_the_render_timeout
     Veneer.config.timeout = 0.05
     Veneer.config.function_timeout = 1
-    @sidecar.answer { sleep 0.2; [200, {}, '{"ok":true,"value":null,"refresh":true}'] }
+    @sidecar.answer do
+      sleep 0.2
+      [200, {}, '{"ok":true,"value":null,"refresh":true}']
+    end
 
     status, = call(env(request), {})
 

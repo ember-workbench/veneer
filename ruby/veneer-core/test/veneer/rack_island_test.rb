@@ -8,17 +8,17 @@ require "rack"
 class RackIslandTest < Minitest::Test
   include Veneer::ResetConfiguration
 
-  PROPS = { "post" => { "title" => "From Rack", "tags" => ["a", "b"] } }.freeze
+  PROPS = { "post" => { "title" => "From Rack", "tags" => %w[a b] } }.freeze
 
   PROPS_SCRIPT = '<script type="application/json" data-veneer-props>' \
                  '{"post":{"title":"From Rack","tags":["a","b"]}}</script>'
 
   # The markup that the sidecar sends.
-  HTML = %(<div data-veneer-island="PostCard">#{PROPS_SCRIPT}) +
-         "<div data-veneer-root><article><h1>From Rack</h1></article></div></div>"
+  HTML = "<div data-veneer-island=\"PostCard\">#{PROPS_SCRIPT}" \
+         "<div data-veneer-root><article><h1>From Rack</h1></article></div></div>".freeze
 
   # The markup of the fallback: the same props, and an empty body.
-  FALLBACK = %(<div data-veneer-island="PostCard">#{PROPS_SCRIPT}<div data-veneer-root></div></div>)
+  FALLBACK = %(<div data-veneer-island="PostCard">#{PROPS_SCRIPT}<div data-veneer-root></div></div>).freeze
 
   # A view of a framework that gives the Rack env as #env, as Sinatra and Roda do.
   class EnvView
@@ -28,7 +28,7 @@ class RackIslandTest < Minitest::Test
 
     def initialize(env)
       @env = env
-      @post = { post: { title: "From Rack", tags: ["a", "b"] } }
+      @post = { post: { title: "From Rack", tags: %w[a b] } }
     end
 
     def render(template) = ERB.new(template).result(binding)
@@ -73,7 +73,7 @@ class RackIslandTest < Minitest::Test
     @sidecar.answer_json(200, { "status" => 200, "html" => HTML })
 
     Veneer::Rack.island(env("HTTP_ACCEPT_LANGUAGE" => "fr-CA", "HTTP_COOKIE" => "session=secret"),
-                        :PostCard, post: { title: "From Rack", tags: ["a", "b"] })
+                        :PostCard, post: { title: "From Rack", tags: %w[a b] })
 
     assert_equal({ "name" => "PostCard", "props" => PROPS, "headers" => { "accept-language" => "fr-CA" } },
                  @sidecar.requests.last.json)

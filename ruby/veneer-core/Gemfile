@@ -7,7 +7,9 @@ gemspec
 group :development, :test do
   # The tests of Veneer::Rack use Rack::MockRequest and Rack::Lint. The gem itself does not load
   # Rack. RACK_VERSION selects the Rack version, for example RACK_VERSION="~> 2.2".
-  gem "rack", ENV.fetch("RACK_VERSION", ">= 2.2")
   gem "minitest", "~> 5.20"
+  gem "rack", ENV.fetch("RACK_VERSION", ">= 2.2")
   gem "rake", "~> 13.0"
+  # RuboCop lints the two gems from here (`pnpm lint:ruby`). A minor version can add a cop.
+  gem "rubocop", "~> 1.93.0", require: false
 end

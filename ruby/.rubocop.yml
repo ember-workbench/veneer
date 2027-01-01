@@ -1,0 +1,69 @@
+# The RuboCop rules of the two gems. `pnpm lint:ruby` names this file: RuboCop does not look above
+# the folder of a Gemfile.
+AllCops:
+  # The lowest Ruby of the gems (`required_ruby_version`).
+  TargetRubyVersion: 3.2
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - '**/vendor/**/*'
+    - '**/tmp/**/*'
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+Layout/LineLength:
+  Max: 130
+  # The expected bytes of each case, as the rake tasks of veneer-core print them.
+  Exclude:
+    - '**/test/support/*_cases.rb'
+
+# The same limits as the other Workbench gems. A test method has the steps and the checks of one
+# case, so the limits are for the product code.
+Metrics:
+  Exclude:
+    - '**/test/**/*'
+Metrics/AbcSize:
+  Max: 35
+Metrics/MethodLength:
+  Max: 16
+Metrics/CyclomaticComplexity:
+  Max: 10
+Metrics/PerceivedComplexity:
+  Max: 10
+Metrics/ModuleLength:
+  Max: 150
+Metrics/ClassLength:
+  Max: 150
+Metrics/ParameterLists:
+  Max: 6
+  # A call names each keyword, so a long list of them is clear.
+  CountKeywordArgs: false
+
+# Bundler.require loads each gem by its name.
+Naming/FileName:
+  Exclude:
+    - veneer-core/lib/veneer-core.rb
+    - veneer-rails/lib/veneer-rails.rb
+
+# `js` is the header Veneer-Function: 1. The others are the default.
+Naming/MethodParameterName:
+  AllowedNames: [as, at, by, cc, db, id, if, in, io, ip, js, 'on', op, of, os, pp, to]
+
+# The name of a test can end with an HTTP status or with `utf_8`.
+Naming/VariableNumber:
+  CheckMethodNames: false
+
+# Each file of the core opens the module Veneer again. veneer.rb has its comment.
+Style/Documentation:
+  AllowedConstants:
+    - Veneer
+  Exclude:
+    - '**/test/**/*'
+
+# The small Rails app of the tests is one file, and so are the fixtures of the server functions.
+Style/OneClassPerFile:
+  Exclude:
+    - '**/test/support/*.rb'

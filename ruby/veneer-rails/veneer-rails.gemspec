@@ -31,7 +31,7 @@ Gem::Specification.new do |spec|
   # and the fallback. It uses the Ruby standard library only. The controller concern, the layout
   # helpers and veneer_island use Action Pack. The engine (the controller of the server functions
   # and the rake task) uses Railties.
-  spec.add_dependency "veneer-core", Veneer::VERSION
   spec.add_dependency "actionpack", ">= 7.1"
   spec.add_dependency "railties", ">= 7.1"
+  spec.add_dependency "veneer-core", Veneer::VERSION
 end

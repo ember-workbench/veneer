@@ -39,14 +39,14 @@ class FunctionsTest < Minitest::Test
   def session_and_token
     @sidecar.answer_json(200, PAGE)
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
-    token = response.body[/,"csrf":"([^"]+)","csrfField":"authenticity_token"\}<\/script>/, 1]
+    token = response.body[%r{,"csrf":"([^"]+)","csrfField":"authenticity_token"\}</script>}, 1]
     assert token, response.body
     [response.headers["set-cookie"].split(";").first, token]
   end
 
   def call(request, cookie:, token:, scheme: request["secure"] ? "https" : "http")
     env = Rack::MockRequest.env_for("#{scheme}://app.test#{request.fetch("path")}", method: request.fetch("method"),
-                                                                              input: FunctionFixtures.body(request))
+                                                                                    input: FunctionFixtures.body(request))
     env["HTTP_COOKIE"] = cookie if cookie
     request.fetch("headers").each do |name, value|
       key = name == "content-type" ? "CONTENT_TYPE" : "HTTP_#{name.upcase.tr("-", "_")}"
@@ -103,7 +103,7 @@ class FunctionsTest < Minitest::Test
   def test_actionpack_has_valid_authenticity_token_with_two_parameters
     method = ActionController::RequestForgeryProtection.instance_method(:valid_authenticity_token?)
 
-    assert_equal [[:req, :session], [:req, :encoded_masked_token]], method.parameters
+    assert_equal [%i[req session], %i[req encoded_masked_token]], method.parameters
   end
 
   def request(path: "/_veneer/fn/nothing", **headers)
@@ -135,7 +135,7 @@ class FunctionsTest < Minitest::Test
     assert_equal entry.fetch("form"), state.fetch("form")
     assert_equal entry.fetch("form"), request.fetch("form")
     assert_equal({ "field" => "authenticity_token", "token" => state.fetch("csrf") }, request.fetch("csrf"))
-    assert_includes set_cookies(response.headers), FormFixtures::FIXTURE.fetch("deleteCookie")
+    assert_includes cookies_of(response.headers), FormFixtures::FIXTURE.fetch("deleteCookie")
   end
 
   # On HTTPS the page reads only __Host-veneer-form, and deletes it with Secure.
@@ -147,8 +147,8 @@ class FunctionsTest < Minitest::Test
     response = Rack::MockRequest.new(Rails.application).get("https://app.test/posts/1", "HTTP_COOKIE" => cookie)
 
     assert_equal form, @sidecar.requests.last.json.fetch("form")
-    assert_includes set_cookies(response.headers), Veneer::Form::SECURE_COOKIE_DELETE
-    assert_empty set_cookies(response.headers).grep(/\Aveneer-form=/)
+    assert_includes cookies_of(response.headers), Veneer::Form::SECURE_COOKIE_DELETE
+    assert_empty cookies_of(response.headers).grep(/\Aveneer-form=/)
   end
 
   def test_a_page_on_https_ignores_a_plain_cookie
@@ -158,7 +158,7 @@ class FunctionsTest < Minitest::Test
     response = Rack::MockRequest.new(Rails.application).get("https://app.test/posts/1", "HTTP_COOKIE" => cookie)
 
     refute @sidecar.requests.last.json.key?("form")
-    assert_empty set_cookies(response.headers).grep(/veneer-form=/)
+    assert_empty cookies_of(response.headers).grep(/veneer-form=/)
   end
 
   def test_a_page_on_http_ignores_the_host_cookie
@@ -169,7 +169,7 @@ class FunctionsTest < Minitest::Test
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1", "HTTP_COOKIE" => cookie)
 
     refute @sidecar.requests.last.json.key?("form")
-    assert_empty set_cookies(response.headers).grep(/veneer-form=/)
+    assert_empty cookies_of(response.headers).grep(/veneer-form=/)
   end
 
   def test_a_page_with_no_cookie_sets_no_form_cookie
@@ -178,11 +178,11 @@ class FunctionsTest < Minitest::Test
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
 
     refute @sidecar.requests.last.json.key?("form")
-    assert_empty set_cookies(response.headers).grep(/\Aveneer-form=/)
+    assert_empty cookies_of(response.headers).grep(/\Aveneer-form=/)
   end
 
   # Each Set-Cookie value: Rack 3 gives an Array or a String with a newline between the values.
-  def set_cookies(headers)
+  def cookies_of(headers)
     Array(headers["set-cookie"]).flat_map { |value| value.split("\n") }
   end
 
@@ -198,7 +198,7 @@ class FunctionsTest < Minitest::Test
       assert_equal expected.fetch("location"), headers["location"]
     end
     assert_equal "no-store", headers["cache-control"]
-    assert_equal [expected["set-cookie"]].compact, set_cookies(headers).grep(/\A(__Host-)?veneer-form=/)
+    assert_equal [expected["set-cookie"]].compact, cookies_of(headers).grep(/\A(__Host-)?veneer-form=/)
   end
 
   FormFixtures.cases("csrf").each do |entry|
@@ -229,8 +229,8 @@ class FunctionsTest < Minitest::Test
 
     assert_equal 303, status
     assert_equal "/posts", headers["location"]
-    assert_empty set_cookies(headers).grep(/\Aveneer-form=/)
-    assert set_cookies(headers).grep(/\A__Host-veneer-form=/).first.end_with?("; HttpOnly; Secure")
+    assert_empty cookies_of(headers).grep(/\Aveneer-form=/)
+    assert cookies_of(headers).grep(/\A__Host-veneer-form=/).first.end_with?("; HttpOnly; Secure")
   end
 
   def test_the_state_script_has_no_csrf_token_when_the_app_has_no_forgery_protection
@@ -248,7 +248,8 @@ class FunctionsTest < Minitest::Test
 
     assert_equal 500, status
     refute_includes body, "hunter2"
-    assert_includes VeneerTestApp::LOG.string, "veneer: the server function fail failed: RuntimeError: secret: the password is hunter2"
+    assert_includes VeneerTestApp::LOG.string,
+                    "veneer: the server function fail failed: RuntimeError: secret: the password is hunter2"
   end
 
   def test_an_origin_of_the_configuration_is_allowed

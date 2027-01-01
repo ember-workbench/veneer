@@ -31,14 +31,14 @@ class ForwardedHeadersTest < Minitest::Test
   end
 
   def test_a_name_of_the_configuration_gives_the_http_key_of_the_rack_env
-    Veneer.config.forward_headers = ["X-Request-Id", "accept-language"]
+    Veneer.config.forward_headers = %w[X-Request-Id accept-language]
 
     assert_equal({ "x-request-id" => "abc", "accept-language" => "fr-CA" },
                  Veneer.forwarded_headers(ENV_WITH_HEADERS))
   end
 
   def test_content_type_and_content_length_have_no_http_prefix
-    Veneer.config.forward_headers = ["content-type", "content-length"]
+    Veneer.config.forward_headers = %w[content-type content-length]
 
     headers = Veneer.forwarded_headers({ "CONTENT_TYPE" => "text/plain", "CONTENT_LENGTH" => "4",
                                          "HTTP_CONTENT_TYPE" => "text/html" })

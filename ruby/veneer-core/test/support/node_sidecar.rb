@@ -35,7 +35,7 @@ class NodeSidecar
 
     node = ENV.fetch("VENEER_NODE", "node")
     env = { "VENEER_SIDECAR_TOKEN" => token }
-    io = IO.popen([env, node, CLI, APP, "--port", "0"], err: [:child, :out], external_encoding: Encoding::UTF_8)
+    io = IO.popen([env, node, CLI, APP, "--port", "0"], err: %i[child out], external_encoding: Encoding::UTF_8)
     new(io, read_url(io))
   rescue Errno::ENOENT
     raise "The command #{node.inspect} is not there. Put Node 24 on the PATH, or set VENEER_NODE."

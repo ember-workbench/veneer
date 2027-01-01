@@ -81,8 +81,8 @@ module Veneer
   # body and the state tag with the props. It has the same bytes as fallbackPageHtml() of
   # @veneer-ts/ssr. state is { "url" => ..., "props" => ... }. The options are the options of
   # Veneer.page_html.
-  def self.fallback_page_html(state, **options)
-    page_html(Result.new(status: 200, head: "", body: "", headers: {}, state:), **options)
+  def self.fallback_page_html(state, **)
+    page_html(Result.new(status: 200, head: "", body: "", headers: {}, state:), **)
   end
 
   # True when url is a path on this site: it starts with one "/", and it has no backslash, no
@@ -101,9 +101,7 @@ module Veneer
 
     assets = assets.transform_keys(&:to_sym)
     unknown = assets.keys - ASSET_KEYS
-    unless unknown.empty?
-      raise ArgumentError, "assets has no key #{unknown.join(", ")}. The keys are #{ASSET_KEYS.join(", ")}."
-    end
+    raise ArgumentError, "assets has no key #{unknown.join(", ")}. The keys are #{ASSET_KEYS.join(", ")}." unless unknown.empty?
 
     %i[styles scripts].each { |key| check_urls(assets.fetch(key, []), key) }
     %i[head body].each { |key| page_string(assets.fetch(key, ""), "assets[:#{key}]") }

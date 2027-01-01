@@ -57,7 +57,7 @@ type clientFormatter struct{}
 
 // Format hides all configured values, even when printed with %#v.
 func (clientFormatter) Format(out fmt.State, _ rune) {
-	fmt.Fprint(out, "veneer.Client{[redacted]}")
+	_, _ = fmt.Fprint(out, "veneer.Client{[redacted]}")
 }
 
 // NewClient validates the configuration and applies defaults.

@@ -32,7 +32,9 @@ type Config struct {
 }
 
 // Format hides the token and all caller-supplied values in diagnostics.
-func (cfg Config) Format(out fmt.State, verb rune) { fmt.Fprint(out, "veneer.Config{[redacted]}") }
+func (cfg Config) Format(out fmt.State, verb rune) {
+	_, _ = fmt.Fprint(out, "veneer.Config{[redacted]}")
+}
 
 // Result contains a page response that the app can edit before writing it.
 type Result struct {

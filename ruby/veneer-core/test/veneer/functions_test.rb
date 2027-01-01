@@ -76,8 +76,11 @@ class FunctionsTest < Minitest::Test
       proc { enum :a, %w[x x] } => "a: enum has a value two times",
       proc { array :a } => "a: an array needs a block with the type of its items",
       proc { string :postId } => "\"postId\" is not a name in snake case",
-      proc { string :a; string :a } => "a: the key is declared two times",
-      proc { string } => "a schema of keys needs a name for each key",
+      proc {
+        string :a
+        string :a
+      } => "a: the key is declared two times",
+      proc { string } => "a schema of keys needs a name for each key"
     }.each do |block, message|
       error = assert_raises(ArgumentError) { schema_of(&block) }
       assert_equal message, error.message
@@ -110,10 +113,10 @@ class FunctionsTest < Minitest::Test
       out = File.join(dir, "out/server-functions.json")
       lib = File.expand_path("../../lib", __dir__)
 
-      _output, status = Open3.capture2e(RbConfig.ruby, "-I", lib, "-S", "rake", "-f", rakefile,
-                                        "veneer:functions", "OUT=#{out}")
+      output, status = Open3.capture2e(RbConfig.ruby, "-I", lib, "-S", "rake", "-f", rakefile,
+                                       "veneer:functions", "OUT=#{out}")
 
-      assert status.success?, _output
+      assert status.success?, output
       assert_equal FunctionFixtures::MANIFEST, File.read(out)
     end
   end

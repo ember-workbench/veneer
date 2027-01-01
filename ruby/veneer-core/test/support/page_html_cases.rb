@@ -28,7 +28,7 @@ module PageHtmlCases
       page: {
         head: "",
         body: "",
-        state: { "url" => "/posts/1?tab=comments", "props" => { "post" => { "title" => "Hello", "tags" => ["a", "b"] } } }
+        state: { "url" => "/posts/1?tab=comments", "props" => { "post" => { "title" => "Hello", "tags" => %w[a b] } } }
       },
       options: {},
       html:

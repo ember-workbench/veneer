@@ -52,13 +52,12 @@ class PropsTest < Minitest::Test
       env = entry.key?("accept") ? { "HTTP_ACCEPT" => entry.fetch("accept") } : {}
       response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1", env)
 
+      assert_equal 200, response.status
       if entry.fetch("props")
-        assert_equal 200, response.status
         assert_props_headers(response.headers)
         assert_equal '{"url":"/posts/1","props":{"post":{"title":"From Rails","tags":["a","b"]}}}', response.body
         assert_empty @sidecar.requests
       else
-        assert_equal 200, response.status
         assert_match %r{\Atext/html(;|\z)}, response.headers["content-type"]
         assert_includes vary(response.headers), "Accept"
         assert_equal 1, @sidecar.requests.size
@@ -88,7 +87,7 @@ class PropsTest < Minitest::Test
 
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
 
-    assert_equal ["Accept-Language", "Accept"], vary(response.headers).first(2)
+    assert_equal %w[Accept-Language Accept], vary(response.headers).first(2)
   end
 
   # Rails adds Accept to Vary only when the format comes from the Accept header
@@ -101,7 +100,7 @@ class PropsTest < Minitest::Test
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1.html")
 
     assert_equal 200, response.status
-    assert_equal ["Accept-Language", "Accept"], vary(response.headers)
+    assert_equal %w[Accept-Language Accept], vary(response.headers)
   end
 
   # A path that starts with // or /\ is not a path on this site (Veneer.site_path?): 404, with no

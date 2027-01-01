@@ -6,7 +6,7 @@ require_relative "../support/rails_app"
 class RenderingTest < ActionDispatch::IntegrationTest
   include Veneer::ResetConfiguration
 
-  PROPS = { "post" => { "title" => "From Rails", "tags" => ["a", "b"] } }.freeze
+  PROPS = { "post" => { "title" => "From Rails", "tags" => %w[a b] } }.freeze
 
   PAGE = {
     "status" => 200,
@@ -42,7 +42,7 @@ class RenderingTest < ActionDispatch::IntegrationTest
 
     assert_response 200
     assert_equal "text/html", response.media_type
-    assert_match %r{\A<!DOCTYPE html>\n<html>}, response.body
+    assert_match(/\A<!DOCTYPE html>\n<html>/, response.body)
     assert_match %r{<head>.*<title>From Rails</title>.*</head>}m, response.body
     assert_includes response.body, "<body><main><h1>From Rails</h1></main>#{STATE_TAG}</body>"
   end

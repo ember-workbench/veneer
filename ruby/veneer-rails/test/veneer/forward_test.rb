@@ -51,14 +51,14 @@ class ForwardTest < Minitest::Test
   # The session cookie and the CSRF token of the state script of a page.
   def session_and_token
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
-    token = response.body[/,"csrf":"([^"]+)","csrfField":"authenticity_token"\}<\/script>/, 1]
+    token = response.body[%r{,"csrf":"([^"]+)","csrfField":"authenticity_token"\}</script>}, 1]
     assert token, response.body
     [response.headers["set-cookie"].split(";").first, token]
   end
 
   def call(request, cookie: nil, token: nil)
     env = Rack::MockRequest.env_for("http://app.test#{request.fetch("path")}", method: request.fetch("method"),
-                                                                              input: request.fetch("body"))
+                                                                               input: request.fetch("body"))
     env["HTTP_COOKIE"] = cookie if cookie
     request.fetch("headers").each do |name, value|
       key = name == "content-type" ? "CONTENT_TYPE" : "HTTP_#{name.upcase.tr("-", "_")}"
@@ -82,7 +82,11 @@ class ForwardTest < Minitest::Test
   def give(answer)
     case answer
     when "refused" then Veneer.config.sidecar_url = closed_url
-    when "timeout" then @sidecar.answer { sleep 1; [200, {}, "{}"] }
+    when "timeout"
+      @sidecar.answer do
+        sleep 1
+        [200, {}, "{}"]
+      end
     when Hash then @sidecar.answer { [answer.fetch("status"), {}, answer.fetch("body")] }
     end
   end
@@ -107,7 +111,7 @@ class ForwardTest < Minitest::Test
 
     log = VeneerTestApp::LOG.string
     passed = entry["sidecarAnswer"].is_a?(Hash) && entry["sidecarAnswer"].values_at("status", "body") == [status, body]
-    assert_equal((expected.nil? || passed) ? 0 : 1, log.lines.grep(/veneer: the /).size, log)
+    assert_equal(expected.nil? || passed ? 0 : 1, log.lines.grep(/veneer: the /).size, log)
     refute_includes log, HOST.fetch("token")
   end
 
@@ -158,7 +162,8 @@ class ForwardTest < Minitest::Test
 
     assert_equal [500, '{"ok":false,"error":{"kind":"failed"}}'], [status, body]
     assert_empty @sidecar.requests
-    assert_includes VeneerTestApp::LOG.string, "veneer: the context of the server function refresh-js is not a JSON object (String)"
+    assert_includes VeneerTestApp::LOG.string,
+                    "veneer: the context of the server function refresh-js is not a JSON object (String)"
   end
 
   def test_the_rake_task_merges_the_js_manifest

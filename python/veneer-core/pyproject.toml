@@ -42,4 +42,6 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
+# The last four find an `except` that only has `pass`, a request with no timeout, a shell command,
+# and a blocking sleep in async code.
+select = ["E", "F", "W", "I", "UP", "B", "S110", "S113", "S602", "ASYNC251"]

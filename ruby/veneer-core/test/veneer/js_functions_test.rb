@@ -113,7 +113,7 @@ class JsFunctionsTest < Minitest::Test
       { "version" => 1, "functions" => [entry(result: schema.merge("additionalProperties" => true))] } =>
         "echo-js.result: additionalProperties must be false",
       { "version" => 1, "functions" => [entry(result: schema.merge("required" => ["x"]))] } =>
-        "echo-js.result: required has \"x\", not a property",
+        "echo-js.result: required has \"x\", not a property"
     }.each do |manifest, message|
       with_manifest(manifest) do |path|
         error = assert_raises(Veneer::ManifestError) { Veneer::Functions.table([]) }

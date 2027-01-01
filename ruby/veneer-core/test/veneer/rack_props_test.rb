@@ -165,7 +165,7 @@ class RackPropsTest < Minitest::Test
     ->(env) { Veneer::Rack.page(env, **options) }
   end
 
-  def get(path, env, **options)
-    Rack::MockRequest.new(Rack::Lint.new(app(**options))).get(path, env)
+  def get(path, env, **)
+    Rack::MockRequest.new(Rack::Lint.new(app(**))).get(path, env)
   end
 end

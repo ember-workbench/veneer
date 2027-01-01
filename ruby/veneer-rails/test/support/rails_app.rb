@@ -91,7 +91,7 @@ class PostsController < ApplicationController
   include Veneer::Rendering
 
   def show
-    render_veneer(props: { post: { title: "From Rails", tags: ["a", "b"] } })
+    render_veneer(props: { post: { title: "From Rails", tags: %w[a b] } })
   end
 
   def presented
@@ -143,7 +143,7 @@ end
 # A controller with no Veneer::Rendering: veneer_island is a helper of each view.
 class IslandsController < ActionController::Base
   def show
-    @post = { title: "From Rails", tags: ["a", "b"] }
+    @post = { title: "From Rails", tags: %w[a b] }
   end
 
   def presented

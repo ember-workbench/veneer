@@ -138,10 +138,10 @@ module Veneer
         request.body = body
       end
       connection(uri).start { |http| http.request(request) }
-    rescue Timeout::Error => error
-      raise Unavailable, "#{unavailable} timeout after #{@timeout} seconds (#{error.class})"
-    rescue *CONNECTION_ERRORS => error
-      raise Unavailable, "#{unavailable} #{error.message} (#{error.class})"
+    rescue Timeout::Error => e
+      raise Unavailable, "#{unavailable} timeout after #{@timeout} seconds (#{e.class})"
+    rescue *CONNECTION_ERRORS => e
+      raise Unavailable, "#{unavailable} #{e.message} (#{e.class})"
     end
 
     def unavailable = "the sidecar at #{@sidecar_url} is not available:"

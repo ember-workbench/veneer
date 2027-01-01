@@ -25,8 +25,9 @@ module Veneer
     # A form post (Content-Type application/x-www-form-urlencoded) needs the Origin check only:
     # a plain HTML form cannot send Veneer-Function. Then the checks of
     # Veneer::Functions.form_answer: with Veneer-Function: 1 the answer is JSON, else a 303 to the
-    # return path (the veneer-form cookie on a 422 or a 500: __Host-veneer-form with Secure on HTTPS). A request that is not a POST under the path
-    # goes to the app. A function gets the Rack env as env.
+    # return path (the veneer-form cookie on a 422 or a 500: __Host-veneer-form with Secure on
+    # HTTPS). A request that is not a POST under the path goes to the app. A function gets the Rack
+    # env as env.
     #
     # When a function raises, the message and the backtrace go to env["rack.logger"] (error),
     # or else to env["rack.errors"]. The answer does not contain them.

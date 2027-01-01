@@ -1,10 +1,19 @@
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
+import ember from 'eslint-plugin-ember/recommended'
+import emberTemplates from 'eslint-plugin-ember/configs/template-lint-migration'
 import prettier from 'eslint-config-prettier'
 import globals from 'globals'
 
-// All the packages are plain TypeScript now. An Ember package adds eslint-plugin-ember here,
-// as in Dovetail.
+// The Ember code. All the packages are plain TypeScript: only the blog of the benchmark and the apps
+// of the browser tests of @veneer-ts/engines have templates.
+const emberFiles = [
+  'packages/{ember,engines,query-params,router,shims}/src/**/*.ts',
+  'packages/engines/tests/apps/**/*.js',
+  'bench/{fastboot/app,veneer}/**/*.js',
+]
+const templateFiles = ['bench/shared/**/*.gjs', 'packages/engines/tests/apps/**/*.gjs']
+
 export default tseslint.config(
   {
     ignores: [
@@ -140,6 +149,21 @@ export default tseslint.config(
     files: ['bench/fastboot/ember-cli-build.js', 'bench/fastboot/config/*.js'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  { ...ember.configs.base, files: emberFiles },
+  // `.gjs` needs the Ember parser. The template rules are the rules of ember-template-lint, as
+  // rules of eslint-plugin-ember.
+  ...[ember.configs.base, ember.configs.gjs, ...emberTemplates].map(config => ({
+    ...config,
+    files: templateFiles,
+  })),
+  {
+    files: templateFiles,
+    languageOptions: {
+      parser: ember.parser,
+      parserOptions: { projectService: false, project: null },
+      globals: globals.browser,
+    },
   },
   prettier,
 )
