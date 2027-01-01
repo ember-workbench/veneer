@@ -1,5 +1,8 @@
-// The cases of fixtures/function-forward.json: `POST /function` of the sidecar, and the
-// reference forwarder of a Ruby, Python or PHP host against a fake sidecar.
+// The cases of fixtures/function-forward.json. The sidecar cases test `POST /function` of the
+// product. The host cases have no product code in TypeScript, because a Node host runs its
+// functions itself: here they check only the fixture, with the reference forwarder of
+// functions/forward-host.ts. The tests of the Ruby, Python, PHP and Go hosts run the same cases
+// on their product code.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -225,7 +228,7 @@ async function fakeSidecar(answer: ForwardCase['sidecarAnswer']) {
   return { url, requests }
 }
 
-describe('a host that forwards a js function to the sidecar', () => {
+describe('the fixture: each host case agrees with the reference forwarder', () => {
   const cases = host.cases.flatMap(c => [
     [`${c.name} (csrf)`, c, 'csrf'] as const,
     [`${c.name} (origin)`, c, 'origin'] as const,

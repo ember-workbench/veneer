@@ -158,7 +158,8 @@ describe('formArgs', () => {
       'author.age': ['is not allowed'],
       'text.x': ['is not allowed'],
       authenticity_token: ['is not allowed'],
-      __proto__: ['is not allowed'],
+      // A plain `__proto__:` in a literal sets the prototype, and then no key is compared.
+      ['__proto__']: ['is not allowed'],
       '__proto__.admin': ['is not allowed'],
     })
   })

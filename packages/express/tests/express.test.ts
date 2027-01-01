@@ -75,7 +75,9 @@ describe('createVeneer (Express)', () => {
     }
   })
 
-  it('answers a HEAD request with the headers of the page and no body', async () => {
+  // Node sends no body for a HEAD request, whatever the adapter does, so the test does not read
+  // the body. The length is the length of the page of a GET.
+  it('answers a HEAD request with the status and the headers of the page', async () => {
     const render = async () => ({
       status: 200,
       head: '',
@@ -85,10 +87,12 @@ describe('createVeneer (Express)', () => {
     })
     const app = await start(createVeneer({ render }))
     try {
+      const page = await (await fetch(`${app.url}/`)).arrayBuffer()
       const response = await fetch(`${app.url}/`, { method: 'HEAD' })
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
-      expect(await response.text()).toBe('')
+      expect(page.byteLength).toBeGreaterThan(0)
+      expect(response.headers.get('content-length')).toBe(String(page.byteLength))
     } finally {
       await app.close()
     }
