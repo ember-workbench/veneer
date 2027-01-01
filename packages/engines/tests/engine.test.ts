@@ -116,6 +116,34 @@ describe('Engine', () => {
     )
   })
 
+  it('names the external route when the host gives only services', async () => {
+    const engine = await build(
+      'blog',
+      { externalRoutes: ['home'] },
+      { blog: { dependencies: { services: ['session'] } } },
+    )
+    expect(() => engine.boot()).toThrow(
+      "Engine 'blog' needs the external route 'home', and its host does not map it.",
+    )
+  })
+
+  it('boots an engine that needs nothing in a host with no `engines`', async () => {
+    host = await bootHost({
+      engines: undefined,
+      modules: { './engines/blog': engineClass('blog') },
+    })
+    expect(Reflect.get(host.base, 'engines')).toBeUndefined()
+    const engine = host.buildChildEngineInstance('blog')
+    await engine.boot()
+    expect(engine.lookup('service:router')).toBeInstanceOf(EngineRouterService)
+  })
+
+  it('stops the boot of an engine with no host', () => {
+    const Blog = engineClass('blog')
+    const engine = Blog.create().buildInstance()
+    expect(() => engine.boot()).toThrow("Engine 'blog' has no host.")
+  })
+
   it('stops the boot when the host has no entry for an engine that needs something', async () => {
     const engine = await build('blog', { services: ['session'] })
     expect(() => engine.boot()).toThrow("Engine 'blog' needs the service 'session'")

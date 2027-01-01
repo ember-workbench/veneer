@@ -20,7 +20,7 @@ export interface HostOptions {
 }
 
 /** The class of a host app. Each call gives a new class, with a router of its own. */
-export function hostClass({ map, engines = {}, modules = {} }: HostOptions): typeof Application {
+export function hostClass({ map, engines, modules = {} }: HostOptions): typeof Application {
   class Router extends EmberRouter {
     override location = 'none'
     override rootURL = '/'
