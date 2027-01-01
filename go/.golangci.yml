@@ -1,0 +1,21 @@
+version: '2'
+
+# The standard linters: errcheck, govet, ineffassign, staticcheck and unused.
+linters:
+  default: standard
+  exclusions:
+    rules:
+      # The client has read the body when the function returns. No caller can use the error of Close.
+      - linters: [errcheck]
+        text: 'Close` is not checked'
+        source: '^\s*defer '
+
+run:
+  # Lint the e2e test too. `pnpm test:go:e2e` runs it with this tag.
+  build-tags:
+    - e2e
+
+issues:
+  # Show each problem. The defaults hide repeated ones.
+  max-issues-per-linter: 0
+  max-same-issues: 0

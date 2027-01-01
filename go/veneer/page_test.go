@@ -44,7 +44,7 @@ func TestPageFixtures(t *testing.T) {
 					sent.Headers["accept-language"] != "en" || len(sent.Headers) != 1 {
 					t.Errorf("wrong render request: %v", decodeErr)
 				}
-				json.NewEncoder(writer).Encode(map[string]any{
+				_ = json.NewEncoder(writer).Encode(map[string]any{
 					"status": http.StatusNotFound,
 					"head":   sample.Page.Head,
 					"body":   sample.Page.Body,
@@ -94,7 +94,7 @@ func TestPageRefusalAndFallback(t *testing.T) {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				writer.WriteHeader(status)
-				io.WriteString(writer, "secret-from-sidecar")
+				_, _ = io.WriteString(writer, "secret-from-sidecar")
 			}))
 			defer server.Close()
 			request := httptest.NewRequest(http.MethodGet, "/posts?tab=all", nil)
@@ -122,7 +122,7 @@ func TestPageRedirect(t *testing.T) {
 	for _, location := range []string{"/posts/2", "//other.example", "/\\other.example", "https://other.example", "/%2fother.example"} {
 		t.Run(location, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				json.NewEncoder(writer).Encode(map[string]any{
+				_ = json.NewEncoder(writer).Encode(map[string]any{
 					"status":  http.StatusFound,
 					"head":    "",
 					"body":    "",
