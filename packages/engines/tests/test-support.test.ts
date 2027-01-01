@@ -68,7 +68,8 @@ describe('loadEngine', () => {
     const engine = await loadEngine('blog')
     expect(engine.routable).toBe(true)
     expect(engine.mountPoint).toBe('blog')
-    expect(engineRouter(engine)).toBeDefined()
+    // `home` is the route `index` of the host.
+    expect(engineRouter(engine).urlForExternal('home')).toBe('/')
   })
 
   it('gives a new instance for each call', async () => {

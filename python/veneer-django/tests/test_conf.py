@@ -51,7 +51,13 @@ def test_an_unknown_key_is_an_error(settings):
         veneer_settings()
 
 
-def test_the_debug_page_of_django_hides_the_token(settings):
-    settings.VENEER = {"TOKEN": "a-secret-token-0123456789abcdef0123"}
+def test_the_debug_page_of_django_hides_the_token(monkeypatch, settings):
+    # Django hides a setting by its key. The key comes from the package, not from this test: the
+    # settings of the package have the token of the env var.
+    token = "a-secret-token-0123456789abcdef0123"
+    monkeypatch.setenv("VENEER_TOKEN", token)
+    settings.VENEER = veneer_settings()
+    assert token in repr(settings.VENEER)
     safe = SafeExceptionReporterFilter().get_safe_settings()
-    assert safe["VENEER"]["TOKEN"] == SafeExceptionReporterFilter.cleansed_substitute
+    assert safe["VENEER"].keys() == settings.VENEER.keys()
+    assert token not in repr(safe["VENEER"])
