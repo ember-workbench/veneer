@@ -17,7 +17,7 @@
     "@veneer-ts/shims": "workspace:*",
     "@veneer-ts/ssr": "workspace:*",
     "ember-source": "7.4.2",
-    "hono": "^4.13.26",
+    "hono": "^5.0.8",
     "zod": "^4.6.7"
   }
 }
