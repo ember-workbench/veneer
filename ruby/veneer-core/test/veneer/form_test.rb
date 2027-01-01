@@ -73,7 +73,7 @@ class FormTest < Minitest::Test
 
   def test_the_values_leave_out_each_password_field
     names = %w[password password-confirmation current-password new-password user.password]
-    fields = [["body", "x"], ["passwords", "p"], ["my-passwordish", "q"], *names.map { |name| [name, "secret"] }]
+    fields = [%w[body x], %w[passwords p], %w[my-passwordish q], *names.map { |name| [name, "secret"] }]
 
     assert_equal({ "body" => "x", "passwords" => "p", "my-passwordish" => "q" }, Veneer::Form.values(SCHEMA, fields))
     assert_equal "secret", Veneer::Form.args(SCHEMA, fields).fetch("password")
@@ -103,7 +103,7 @@ class FormTest < Minitest::Test
 
   def test_the_form_body
     assert_equal [["a b", "c+d"], ["e", ""], ["f", ""], ["", "g"]], Veneer::Form.parse_body("a+b=c%2Bd&&e&f=&=g".b)
-    assert_equal [["t", "é"]], Veneer::Form.parse_body("t=%C3%A9".b)
+    assert_equal [%w[t é]], Veneer::Form.parse_body("t=%C3%A9".b)
     ["t=%FF", "t=%zz", "t=%", "t=\xff".b, "t=%ED%A0%80"].each do |body|
       assert_nil Veneer::Form.parse_body(body.b), body.inspect
     end

@@ -8,7 +8,7 @@ require "rack"
 class RackPageTest < Minitest::Test
   include Veneer::ResetConfiguration
 
-  PROPS = { "post" => { "title" => "From Rack", "tags" => ["a", "b"] } }.freeze
+  PROPS = { "post" => { "title" => "From Rack", "tags" => %w[a b] } }.freeze
 
   PAGE = {
     "status" => 200,
@@ -27,16 +27,16 @@ class RackPageTest < Minitest::Test
               "</script>"
 
   # The page that the app sends for PAGE.
-  DOCUMENT = "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n" \
-             "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" \
-             "    <title>From Rack</title>\n    #{SCRIPT}\n  </head>\n" \
-             "  <body><main><h1>From Rack</h1></main>#{STATE_TAG}</body>\n</html>\n".freeze
+  DOCUMENT = "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n    " \
+             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    " \
+             "<title>From Rack</title>\n    #{SCRIPT}\n  </head>\n  " \
+             "<body><main><h1>From Rack</h1></main>#{STATE_TAG}</body>\n</html>\n".freeze
 
   # The page for the browser when the sidecar is not available: no head HTML and no body HTML.
-  FALLBACK = "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n" \
-             "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" \
-             "    #{SCRIPT}\n  </head>\n" \
-             "  <body>#{STATE_TAG}</body>\n</html>\n".freeze
+  FALLBACK = "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n    " \
+             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    " \
+             "#{SCRIPT}\n  </head>\n  " \
+             "<body>#{STATE_TAG}</body>\n</html>\n".freeze
 
   # A logger for rack.logger: Rack::Lint checks that it has these methods.
   class Log
@@ -340,7 +340,7 @@ class RackPageTest < Minitest::Test
   def test_symbol_keys_give_the_same_request_as_string_keys
     @sidecar.answer_json(200, PAGE)
 
-    get("/posts/1", app: ->(env) { Veneer::Rack.page(env, props: { post: { title: "From Rack", tags: ["a", "b"] } }) })
+    get("/posts/1", app: ->(env) { Veneer::Rack.page(env, props: { post: { title: "From Rack", tags: %w[a b] } }) })
 
     assert_equal PROPS, @sidecar.requests.last.json["props"]
   end

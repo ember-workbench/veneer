@@ -6,7 +6,7 @@ require "socket"
 # A small HTTP server in the test process, on 127.0.0.1 and a free port. It acts as the render
 # sidecar: it keeps each request, and it sends the answer that the test sets with #answer.
 class FakeSidecar
-  Request = Struct.new(:method, :path, :headers, :body, keyword_init: true) do
+  Request = Data.define(:http_method, :path, :headers, :body) do
     def json = JSON.parse(body)
   end
 
@@ -67,14 +67,14 @@ class FakeSidecar
 
   def read_request(socket)
     line = socket.gets or return
-    method, path, = line.split(" ", 3)
+    http_method, path, = line.split(" ", 3)
     headers = {}
     while (header = socket.gets) && header != "\r\n"
       name, value = header.split(":", 2)
       headers[name.strip.downcase] = value.strip
     end
     body = socket.read(headers.fetch("content-length", "0").to_i).to_s
-    Request.new(method:, path:, headers:, body: body.force_encoding(Encoding::UTF_8))
+    Request.new(http_method:, path:, headers:, body: body.force_encoding(Encoding::UTF_8))
   end
 
   def response(status, headers, body)

@@ -14,7 +14,7 @@ module IslandMarkupCases
   ALL = {
     "a post card" => {
       name: "PostCard",
-      props: { post: { title: "Hello", tags: ["a", "b"] } },
+      props: { post: { title: "Hello", tags: %w[a b] } },
       body: "<article><h1>Hello</h1></article>",
       markup:
         "<div data-veneer-island=\"PostCard\"><script type=\"application/json\" data-veneer-props>{\"post\":{\"title\":\"Hello\",\"tags\":[\"a\",\"b\"]}}</script><div data-veneer-root><article><h1>Hello</h1></article></div></div>"

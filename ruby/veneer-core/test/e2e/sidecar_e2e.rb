@@ -11,7 +11,7 @@ class SidecarE2E < Minitest::Test
   include Veneer::ResetConfiguration
 
   BODY = '<main><article><h1>From Rack</h1><ul class="tags"><li>a</li><li>b</li></ul></article></main>'
-  PROPS = { "post" => { "title" => "From Rack", "tags" => ["a", "b"] } }.freeze
+  PROPS = { "post" => { "title" => "From Rack", "tags" => %w[a b] } }.freeze
   ASSETS = { scripts: ["/assets/app.js"] }.freeze
 
   # The markup of the PostCard island of the blog app for PROPS.
@@ -41,7 +41,7 @@ class SidecarE2E < Minitest::Test
     when "/host/unknown-island"
       [200, { "content-type" => "text/html; charset=utf-8" }, [View.new(env).render('<%= veneer_island "Nope" %>')]]
     when %r{\A/posts/}
-      Veneer::Rack.page(env, props: { post: { title: "From Rack", tags: ["a", "b"] } })
+      Veneer::Rack.page(env, props: { post: { title: "From Rack", tags: %w[a b] } })
     else
       Veneer::Rack.page(env)
     end
@@ -62,7 +62,7 @@ class SidecarE2E < Minitest::Test
   end
 
   def test_renders_a_post_with_the_props_of_the_host
-    result = @client.render(url: "/posts/3", headers: {}, props: { post: { title: "From Rack", tags: ["a", "b"] } })
+    result = @client.render(url: "/posts/3", headers: {}, props: { post: { title: "From Rack", tags: %w[a b] } })
 
     assert_equal 200, result.status
     assert_equal BODY, result.body
@@ -97,7 +97,8 @@ class SidecarE2E < Minitest::Test
     response = get("/posts/3", { "HTTP_COOKIE" => cookie })
 
     assert_equal 200, response.status
-    assert_includes response.body, "<body>#{BODY}#{Veneer.state_tag({ "url" => "/posts/3", "props" => PROPS, "form" => form })}</body>"
+    assert_includes response.body,
+                    "<body>#{BODY}#{Veneer.state_tag({ "url" => "/posts/3", "props" => PROPS, "form" => form })}</body>"
     assert_equal Veneer::Form::COOKIE_DELETE, response.headers["set-cookie"]
   end
 
@@ -117,7 +118,7 @@ class SidecarE2E < Minitest::Test
   end
 
   def test_renders_the_post_card_island
-    html = @client.island(name: "PostCard", props: { post: { title: "From Rack", tags: ["a", "b"] } })
+    html = @client.island(name: "PostCard", props: { post: { title: "From Rack", tags: %w[a b] } })
 
     assert_equal ISLAND, html
   end

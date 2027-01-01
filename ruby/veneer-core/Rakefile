@@ -38,7 +38,7 @@ def veneer_node(script, input)
     node.close_write
     node.read
   end
-  abort "node failed" unless $?.success?
+  abort "node failed" unless Process.last_status.success?
   JSON.parse(output)
 end
 

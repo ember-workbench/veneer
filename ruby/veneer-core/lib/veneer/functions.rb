@@ -4,6 +4,8 @@ require "json"
 require_relative "names"
 require_relative "schema"
 require_relative "js_functions"
+require_relative "functions/form_answer"
+require_relative "functions/manifest"
 
 module Veneer
   # The base class of the server functions of a Ruby host. A subclass declares each function,
@@ -46,8 +48,8 @@ module Veneer
 
     class << self
       # Declares a function. See the class comment.
-      def function(name, &block)
-        definition = DefinitionBuilder.new(Veneer.snake_to_kebab(name)).build(&block)
+      def function(name, &)
+        definition = DefinitionBuilder.new(Veneer.snake_to_kebab(name)).build(&)
         own_functions[definition.name] = definition
       end
 
@@ -89,24 +91,6 @@ module Veneer
         end
       end
 
-      # The manifest of the functions of classes and of the JS manifest: the bytes of manifestJson()
-      # of @veneer-ts/ssr.
-      # The keys of each object are in sorted order, required is sorted, the functions are in
-      # the order of their names, two spaces for each level and a newline at the end.
-      def manifest_json(classes)
-        functions = table(classes).sort.map do |name, (klass, definition)|
-          { "name" => name, "runtime" => klass == :js ? "js" : "host", "args" => definition.args, "result" => definition.result }
-        end
-        "#{pretty(canonical({ "version" => 1, "functions" => functions }))}\n"
-      end
-
-      # Writes the manifest of classes to the file path, and makes its folder.
-      def write_manifest(path, classes)
-        require "fileutils"
-        FileUtils.mkdir_p(File.dirname(path))
-        File.write(path, manifest_json(classes))
-      end
-
       # The answer to a call after the checks of the host (the Origin, and the CSRF token or
       # Veneer-Function: 1): [status, JSON]. The checks, in order: a declared name (404), the
       # content type (415), the size (413), the body (400), the schema (422), then the run (500
@@ -135,33 +119,6 @@ module Veneer
         return Veneer::JsFunctions.forward(definition, value, context, log) if klass == :js
 
         run(definition, yield(klass), value, log)
-      end
-
-      # The answer to a form post (Content-Type application/x-www-form-urlencoded) after the
-      # Origin check of the host: [status, headers, body]. The checks, in the order of the "about"
-      # of form-calls.json: the size (413), the form body (400), the CSRF token (403: csrf_ok gets
-      # the fields), the name (404), the args (422), then the run (500). With js (the header
-      # Veneer-Function: 1), the answer is the JSON of #answer. Else it is a 303 to the return
-      # path, with the veneer-form cookie on a 422 or a 500 (Secure when secure). 400, 403, 404
-      # and 413 are always JSON. csrf_field is the CSRF field that the args leave out.
-      def form_answer(table, name:, input:, js:, secure:, log:, csrf_field: nil, csrf_ok: ->(_fields) { true },
-                      context: -> { {} }, &instance)
-        fields, refused = form_fields(input, csrf_ok)
-        return json_answer(*refused) if refused
-
-        klass, definition = entry(table, name)
-        return json_answer(*refusal(404, "not-found")) unless definition
-
-        ok, value = Veneer::Schema.check_args(definition.args, Veneer::Form.args(definition.args, fields, csrf_field))
-        status, json = if !ok then invalid(value)
-                       elsif klass == :js then Veneer::JsFunctions.forward(definition, value, context, log)
-                       else run(definition, instance.call(klass), value, log)
-                       end
-        return json_answer(status, json) if js
-
-        error = ok ? { "kind" => "failed" } : { "kind" => "invalid", "fields" => value }
-        cookie = form_cookie(definition, error, fields, csrf_field, secure) unless status == 200
-        form_redirect(fields, cookie)
       end
 
       def refusal(status, kind)
@@ -194,35 +151,6 @@ module Veneer
       # The answer to args that the schema refuses: 422 with the messages of each bad field.
       def invalid(fields)
         [422, JSON.generate({ "ok" => false, "error" => { "kind" => "invalid", "fields" => fields } })]
-      end
-
-      def json_answer(status, json)
-        [status, HEADERS.dup, json]
-      end
-
-      # [fields, nil] of a form post, or [nil, refusal]: the size, the form body, the CSRF token.
-      def form_fields(input, csrf_ok)
-        bytes = read_limited(input)
-        return [nil, refusal(413, "invalid")] unless bytes
-
-        fields = Veneer::Form.parse_body(bytes)
-        return [nil, refusal(400, "invalid")] unless fields
-
-        csrf_ok.call(fields) ? [fields, nil] : [nil, refusal(403, "forbidden")]
-      end
-
-      # The veneer-form cookie of a form post that failed.
-      def form_cookie(definition, error, fields, csrf_field, secure)
-        values = Veneer::Form.values(definition.args, fields, csrf_field)
-        Veneer::Form.cookie({ "name" => definition.name, "error" => error, "values" => values }, secure:)
-      end
-
-      # The 303 of a form post to the return path, with the veneer-form cookie when error is set.
-      def form_redirect(fields, cookie)
-        path = Veneer::Form.return_path(fields.reverse.find { |field, _| field == "_veneer_return" }&.last)
-        headers = { "location" => path, "cache-control" => "no-store" }
-        headers["set-cookie"] = cookie if cookie
-        [303, headers, ""]
       end
 
       def own_functions
@@ -272,31 +200,6 @@ module Veneer
                  "#{Array(e.backtrace).first(20).join("\n")}")
         refusal(500, "failed")
       end
-
-      def canonical(value, key = nil)
-        case value
-        when Hash then value.keys.sort.to_h { |name| [name, canonical(value[name], name)] }
-        when Array then key == "required" ? value.sort : value.map { |item| canonical(item) }
-        else value
-        end
-      end
-
-      # The text of JSON.stringify(value, null, 2). (JSON.pretty_generate of the json gem 2.7
-      # writes an empty object on two lines.)
-      def pretty(value, indent = "")
-        inner = "#{indent}  "
-        case value
-        when Hash
-          return "{}" if value.empty?
-
-          "{\n#{value.map { |key, item| "#{inner}#{JSON.generate(key)}: #{pretty(item, inner)}" }.join(",\n")}\n#{indent}}"
-        when Array
-          return "[]" if value.empty?
-
-          "[\n#{value.map { |item| "#{inner}#{pretty(item, inner)}" }.join(",\n")}\n#{indent}]"
-        else Veneer::Schema.json(value)
-        end
-      end
     end
 
     # The Rack env of the call. nil when the host gives none.
@@ -326,33 +229,33 @@ module Veneer
     # A method that the class does not have goes to the controller, private methods too (for
     # example current_user).
     def method_missing(name, ...)
-      return super unless controller&.respond_to?(name, true)
+      return super if controller.nil? || !controller.respond_to?(name, true)
 
       controller.send(name, ...)
     end
 
     def respond_to_missing?(name, include_private = false)
-      controller&.respond_to?(name, true) || super
+      (!controller.nil? && controller.respond_to?(name, true)) || super
     end
 
     # Reads the block of Veneer::Functions.function.
     class DefinitionBuilder
       def initialize(name)
         @name = name
-        @args = SchemaBuilder.object_of {}
+        @args = SchemaBuilder.object_of
         @result = { "type" => "null" }
       end
 
-      def build(&block)
-        instance_eval(&block)
+      def build(&)
+        instance_eval(&)
         raise ArgumentError, "the server function #{@name} has no run block" unless @run
 
         Definition.new(name: @name, args: @args, result: @result, run: @run)
       end
 
       # The keys of the args, in the DSL of Veneer::Functions::SchemaBuilder.
-      def params(&block)
-        @args = SchemaBuilder.object_of(&block)
+      def params(&)
+        @args = SchemaBuilder.object_of(&)
       end
 
       # The result: a type and its options (returns :integer, returns(:array, max: 3) { string }),
@@ -390,9 +293,9 @@ module Veneer
       end
 
       # The schema of the one type with no name of the block.
-      def self.one(&block)
+      def self.one(&)
         builder = new
-        builder.instance_eval(&block)
+        builder.instance_eval(&)
         builder.bare or raise ArgumentError, "the block must declare a type"
       end
 

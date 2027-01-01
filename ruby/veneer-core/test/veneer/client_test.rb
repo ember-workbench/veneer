@@ -33,7 +33,7 @@ class ClientTest < Minitest::Test
     )
 
     request = @sidecar.requests.last
-    assert_equal "POST", request.method
+    assert_equal "POST", request.http_method
     assert_equal "/render", request.path
     assert_equal "application/json", request.headers["content-type"]
     assert_equal(
@@ -210,7 +210,7 @@ class ClientTest < Minitest::Test
     @sidecar.answer { |request| [request.path == "/health" ? 200 : 404, {}, "ok"] }
 
     assert_predicate @client, :healthy?
-    assert_equal "GET", @sidecar.requests.last.method
+    assert_equal "GET", @sidecar.requests.last.http_method
     assert_equal "/health", @sidecar.requests.last.path
   end
 
@@ -235,7 +235,7 @@ class ClientTest < Minitest::Test
     @client.island(name: "PostCard", props: { post: { title: "Post 1" } }, headers: { "accept-language" => "fr" })
 
     request = @sidecar.requests.last
-    assert_equal "POST", request.method
+    assert_equal "POST", request.http_method
     assert_equal "/island", request.path
     assert_equal "application/json", request.headers["content-type"]
     assert_equal(
@@ -392,7 +392,7 @@ class ClientTest < Minitest::Test
     @client.render(url: "/")
     Veneer::Client.new(sidecar_url: @sidecar.url, timeout: 0.5, token: "").render(url: "/")
 
-    assert_equal [nil, nil], @sidecar.requests.map { |request| request.headers["authorization"] }
+    assert_equal([nil, nil], @sidecar.requests.map { |request| request.headers["authorization"] })
   end
 
   def test_the_token_comes_from_the_configuration

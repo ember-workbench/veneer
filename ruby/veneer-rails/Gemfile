@@ -11,7 +11,7 @@ gem "veneer-core", path: "../veneer-core"
 group :development, :test do
   # The tests boot a small Rails app. Railties pins Action Pack to the same version.
   # RAILS_VERSION selects the Rails version, for example RAILS_VERSION="~> 7.1.0".
-  gem "railties", ENV.fetch("RAILS_VERSION", ">= 7.1")
   gem "minitest", "~> 5.20"
+  gem "railties", ENV.fetch("RAILS_VERSION", ">= 7.1")
   gem "rake", "~> 13.0"
 end

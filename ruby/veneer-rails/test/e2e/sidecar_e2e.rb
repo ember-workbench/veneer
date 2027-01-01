@@ -10,7 +10,7 @@ class SidecarE2E < ActionDispatch::IntegrationTest
   include Veneer::ResetConfiguration
 
   BODY = '<main><article><h1>From Rails</h1><ul class="tags"><li>a</li><li>b</li></ul></article></main>'
-  PROPS = { "post" => { "title" => "From Rails", "tags" => ["a", "b"] } }.freeze
+  PROPS = { "post" => { "title" => "From Rails", "tags" => %w[a b] } }.freeze
 
   # The markup of the PostCard island of the blog app for PROPS.
   ISLAND = '<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>' \
@@ -32,7 +32,7 @@ class SidecarE2E < ActionDispatch::IntegrationTest
   end
 
   def test_renders_a_post_with_the_props_of_rails
-    props = { post: { title: "From Rails", tags: ["a", "b"] } }
+    props = { post: { title: "From Rails", tags: %w[a b] } }
     result = @client.render(url: "/posts/3", headers: {}, props:)
 
     assert_equal 200, result.status
@@ -56,7 +56,7 @@ class SidecarE2E < ActionDispatch::IntegrationTest
   end
 
   def test_renders_the_post_card_island
-    html = @client.island(name: "PostCard", props: { post: { title: "From Rails", tags: ["a", "b"] } })
+    html = @client.island(name: "PostCard", props: { post: { title: "From Rails", tags: %w[a b] } })
 
     assert_equal ISLAND, html
   end

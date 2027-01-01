@@ -53,7 +53,7 @@ class ConfigurationTest < Minitest::Test
   def test_forward_headers_are_in_lower_case
     Veneer.configure { |config| config.forward_headers = ["Accept-Language", :"X-Request-Id"] }
 
-    assert_equal ["accept-language", "x-request-id"], Veneer.config.forward_headers
+    assert_equal %w[accept-language x-request-id], Veneer.config.forward_headers
   end
 
   def test_reset_configuration_gives_the_defaults_again

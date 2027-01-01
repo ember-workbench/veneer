@@ -7,17 +7,17 @@ require_relative "../support/rails_app"
 class IslandHelperTest < ActionDispatch::IntegrationTest
   include Veneer::ResetConfiguration
 
-  PROPS = { "post" => { "title" => "From Rails", "tags" => ["a", "b"] } }.freeze
+  PROPS = { "post" => { "title" => "From Rails", "tags" => %w[a b] } }.freeze
 
   PROPS_SCRIPT = '<script type="application/json" data-veneer-props>' \
                  '{"post":{"title":"From Rails","tags":["a","b"]}}</script>'
 
   # The markup that the sidecar sends.
-  HTML = %(<div data-veneer-island="PostCard">#{PROPS_SCRIPT}) +
-         "<div data-veneer-root><article><h1>From Rails</h1></article></div></div>"
+  HTML = "<div data-veneer-island=\"PostCard\">#{PROPS_SCRIPT}" \
+         "<div data-veneer-root><article><h1>From Rails</h1></article></div></div>".freeze
 
   # The markup of the fallback: the same props, and an empty body.
-  FALLBACK = %(<div data-veneer-island="PostCard">#{PROPS_SCRIPT}<div data-veneer-root></div></div>)
+  FALLBACK = %(<div data-veneer-island="PostCard">#{PROPS_SCRIPT}<div data-veneer-root></div></div>).freeze
 
   def setup
     @sidecar = FakeSidecar.new

@@ -78,7 +78,7 @@ module Veneer
       "integer" => ->(value) { safe_integer?(value) },
       "number" => ->(value) { value.is_a?(Integer) || (value.is_a?(Float) && value.finite?) },
       "boolean" => ->(value) { [true, false].include?(value) },
-      "null" => ->(value) { value.nil? },
+      "null" => lambda(&:nil?),
       "array" => ->(value) { value.is_a?(Array) },
       "object" => ->(value) { value.is_a?(Hash) }
     }.freeze

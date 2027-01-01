@@ -152,7 +152,7 @@ module Veneer
 
     # The path and the query of the request, as Rack::Request#fullpath gives them.
     def self.fullpath(env)
-      path = "#{env['SCRIPT_NAME']}#{env['PATH_INFO']}"
+      path = "#{env["SCRIPT_NAME"]}#{env["PATH_INFO"]}"
       query = env["QUERY_STRING"].to_s
       query.empty? ? path : "#{path}?#{query}"
     end

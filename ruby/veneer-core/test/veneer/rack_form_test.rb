@@ -18,7 +18,7 @@ class RackFormTest < Minitest::Test
   def rack_env(request)
     scheme = request["secure"] ? "https" : "http"
     env = Rack::MockRequest.env_for("#{scheme}://app.test#{request.fetch("path")}", method: request.fetch("method"),
-                                                                                   input: FunctionFixtures.body(request))
+                                                                                    input: FunctionFixtures.body(request))
     request.fetch("headers").each do |name, value|
       env[name == "content-type" ? "CONTENT_TYPE" : "HTTP_#{name.upcase.tr("-", "_")}"] = value
     end
