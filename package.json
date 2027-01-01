@@ -52,7 +52,7 @@
     "deno": "2.9.6",
     "edge-runtime": "4.0.1",
     "ember-source": "7.4.2",
-    "esbuild": "0.28.1",
+    "esbuild": "0.28.2",
     "eslint": "^10.12.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.4.0",

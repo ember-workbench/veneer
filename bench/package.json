@@ -17,7 +17,7 @@
     "babel-plugin-ember-template-compilation": "2.4.1",
     "content-tag": "4.3.0",
     "ember-source": "7.4.2",
-    "esbuild": "0.27.7",
+    "esbuild": "0.28.1",
     "fastboot": "6.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
