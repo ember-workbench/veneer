@@ -21,7 +21,6 @@ export default tseslint.config(
       '**/*.d.ts',
       'docs/**',
       '.skillsaw/**',
-      'scripts/release-kit/**',
       'scripts/workbench-footer/**',
       // The copy of buildIndex from the Scribe bundle (scripts/scribe-palette/sync.mjs).
       'scripts/scribe-palette/build-index.mjs',

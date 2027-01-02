@@ -33,7 +33,6 @@
     "site:serve": "node scripts/site-links.mjs --serve",
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "changeset": "changeset",
-    "release": "pnpm build && node scripts/release-kit/publish.mjs",
     "test:ruby": "cd ruby/veneer-core && bundle config set --local path vendor/bundle && bundle install --quiet && bundle exec rake test && cd ../veneer-rails && bundle config set --local path vendor/bundle && bundle install --quiet && bundle exec rake test",
     "test:ruby:e2e": "cd ruby/veneer-core && bundle config set --local path vendor/bundle && bundle install --quiet && bundle exec rake e2e && cd ../veneer-rails && bundle config set --local path vendor/bundle && bundle install --quiet && bundle exec rake e2e",
     "test:python": "sh python/test.sh",
