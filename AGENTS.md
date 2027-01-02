@@ -146,8 +146,8 @@ sidecar (`createSidecarClient`).
 
 ## Shared files
 
-`scripts/release-kit/` and `scripts/workbench-footer/` are copies of the Ember Workbench kits.
-Do not edit them. To update a kit, run `node scripts/release-kit/release-kit.mjs --from <url>` or
+The release workflow in `.github/workflows/release.yml` pins the Workbench release kit.
+The footer kit in `scripts/workbench-footer/` is a copy. To update it, run
 `node scripts/workbench-footer/footer.mjs --from <url>`, with the folder of the kit in Ember
 Workbench or its raw URL. The header and the footer of each page of `docs/site/` come from
 `workbench-footer.json`: run `node scripts/workbench-footer/footer.mjs` after a change to that

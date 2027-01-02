@@ -69,7 +69,7 @@ as an artifact for 90 days.
 The bot does not publish. The Workbench release kit lets only `release.yml` publish, and
 `release.yml` publishes only the packages in `packages/*`. Before the first release of this
 package, the kit must learn to publish a tarball that a build makes. That is a change to the kit
-in Ember Workbench, not to the copy in `scripts/release-kit/`. Then the trusted publisher of
+in `ember-workbench/release-kit`. Then the trusted publisher of
 `@veneer-ts/ember-source` names `release.yml`, as for each other package.
 
 The bot does not run the test suite of ember.js yet. It checks that the build exports

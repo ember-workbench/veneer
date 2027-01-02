@@ -13,9 +13,7 @@ docs/prd/
 docs/qa-steps/
 .skillsaw/
 # The kits are copies. A formatter that changes a copy makes its check fail.
-scripts/release-kit/
 scripts/workbench-footer/
-.github/workflows/release.yml
 docs/site/workbench-footer.css
 docs/site/workbench-landing.css
 docs/site/workbench-guide.css
