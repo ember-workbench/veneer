@@ -32,8 +32,9 @@ test('the gate runs each check of CI, format first and the site last', () => {
 
 test('the site step builds and checks what pages.yml builds and checks', () => {
   const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8')
+  assert.match(pages, /build: pnpm build:pages/)
   for (const command of ['pnpm site:build', 'pnpm site:check']) {
-    assert.ok(pages.includes(`run: ${command}`), `pages.yml runs ${command}`)
+    assert.ok(scripts['build:pages'].split(' && ').includes(command), `build:pages runs ${command}`)
     assert.ok(scripts['site:gate']?.includes(command), `site:gate runs ${command}`)
   }
 })

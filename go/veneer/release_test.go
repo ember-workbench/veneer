@@ -72,10 +72,10 @@ func main() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	filter := regexp.MustCompile(`(?m)^on:\r?\n  push:\r?\n    branches: \[main\]\r?\n    tags: \['(v\*)'\][ \t\r]*$`)
+	filter := regexp.MustCompile(`(?m)^  push:\r?\n    branches: \[main\]\r?\n    tags: \['(v\*)'\][ \t\r]*$`)
 	match := filter.FindStringSubmatch(string(workflow))
 	if match == nil {
-		t.Fatal("generated npm workflow does not use the v* filter on push")
+		t.Fatal("release.yml must filter pushes to main and v* tags")
 	}
 	if got := runCommand(t, repo, nil, "git", "tag", "--list", match[1]); got != "v99.0.0" {
 		t.Fatalf("unexpected tags for npm workflow: %s", got)

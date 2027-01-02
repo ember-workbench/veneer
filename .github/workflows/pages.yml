@@ -1,14 +1,5 @@
 name: pages
 
-# Publishes docs/site to GitHub Pages at ember-workbench.dev/veneer/.
-#
-# docs/site/index.html is the landing page. `pnpm site:build` copies the knowledge base (the
-# skillsaw pages in docs/) into docs/site/docs, so the plan is at ember-workbench.dev/veneer/docs/.
-# `pnpm site:check` then checks that each local link of the landing page resolves, before the
-# upload.
-#
-# The deploy works only when the Pages source of the repository is "GitHub Actions"
-# (Settings, Pages).
 on:
   push:
     branches: [main]
@@ -17,51 +8,29 @@ on:
       - 'scripts/site-*.mjs'
       - 'scripts/scribe-palette/**'
       - '.github/workflows/pages.yml'
+      - 'package.json'
   workflow_dispatch:
   workflow_run:
     workflows: [release]
     types: [completed]
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 jobs:
-  deploy:
+  pages:
+    # Refresh Pages only after a successful tag run.
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       startsWith(github.event.workflow_run.head_branch, 'v'))
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24.11.1
-          # No `cache: pnpm`: unprivileged jobs can write that store, so a deploy job never
-          # restores it.
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm site:build
-      - run: pnpm site:check
-      # The search index of the Scribe palette in the site header (scripts/scribe-palette).
-      - run: node scripts/scribe-palette/index.mjs
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
-        with:
-          path: docs/site
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch, 'v')))
+    uses: ember-workbench/release-kit/.github/workflows/pages.yml@7891561277fdf22fed0f00abc9a292d80f93ffff
+    with:
+      build: pnpm build:pages
+      directory: docs/site
+      cache: false
+      node-version: '24.11.1'

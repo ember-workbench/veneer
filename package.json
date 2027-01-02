@@ -8,6 +8,7 @@
   },
   "license": "MIT",
   "scripts": {
+    "build:pages": "pnpm site:build && pnpm site:check && node scripts/scribe-palette/index.mjs",
     "gate": "node scripts/gate.mjs",
     "bench:install": "pnpm --dir bench install --frozen-lockfile",
     "bench:build": "pnpm --dir bench build",
